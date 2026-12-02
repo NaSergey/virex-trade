@@ -161,6 +161,7 @@ export const ChartPane = memo(function ChartPane({
         rsi={rsi}
         volume={volume}
         legend={legend}
+        reserveRightSpace
       />
     );
   else chart = <ChartSkeleton quiet />;

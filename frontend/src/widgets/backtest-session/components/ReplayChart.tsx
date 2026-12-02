@@ -19,6 +19,7 @@ import {
   resolveWindow,
   zoomStep,
   type ViewState,
+  type WindowBounds,
 } from '../lib/motion';
 import type { Candle, CandleGlide } from '../lib/candles';
 import { RSI_DEFAULTS, rsiSeries } from '../lib/rsi';
@@ -63,6 +64,8 @@ const DEFAULT_COUNT = 120;
 const MIN_COUNT = 80;
 /** Предел отдаления. Было 400 — владелец попросил сжимать сильнее (2026-09-30). */
 const MAX_COUNT = 600;
+const WINDOW_BOUNDS: WindowBounds = { minCount: MIN_COUNT, maxCount: MAX_COUNT };
+const TERMINAL_WINDOW_BOUNDS = { ...WINDOW_BOUNDS, rightPaddingRatio: 0.08 };
 /** Насколько близко к загруженному краю пан просит родителя догрузить историю. */
 const EDGE_THRESHOLD = 15;
 /** Наименьший экранный зазор между соседними линиями сетки цены — дальше
@@ -289,6 +292,7 @@ export const ReplayChart = memo(function ReplayChart({
   rsi = false,
   ranges,
   defaultCount = DEFAULT_COUNT,
+  reserveRightSpace = false,
   legend,
   volume = false,
 }: {
@@ -337,6 +341,8 @@ export const ReplayChart = memo(function ReplayChart({
   ranges?: ChartRange[];
   /** Сколько свечей видно на старте и после сброса вида; без него — обычное окно терминала. */
   defaultCount?: number;
+  /** Добавляет место после последней свечи в начальном и живом виде. */
+  reserveRightSpace?: boolean;
   /**
    * Первая строка легенды слева вверху — «BTCUSDT · 15м · Bybit». Под ней цены
    * свечи под перекрестием (без курсора — последней) и изменение; их пишет
@@ -347,6 +353,7 @@ export const ReplayChart = memo(function ReplayChart({
   volume?: boolean;
 }) {
   const t = useTranslations('backtest');
+  const windowBounds = reserveRightSpace ? TERMINAL_WINDOW_BOUNDS : WINDOW_BOUNDS;
   const svgRef = useRef<SVGSVGElement>(null);
   // Перекрестие — узлы, которые двигаются напрямую в DOM (см. updateCross): мышь
   // шлёт события чаще кадров, и рендер сотен узлов графика на каждое был бы
@@ -581,14 +588,11 @@ export const ReplayChart = memo(function ReplayChart({
       return;
     }
     const { frameStart: s, count: c, candles: cs } = latestRef.current;
-    setView(zoomStep(cs, s, c, xFrac, factor, { minCount: MIN_COUNT, maxCount: MAX_COUNT }));
-  }, []);
+    setView(zoomStep(cs, s, c, xFrac, factor, windowBounds));
+  }, [windowBounds]);
   useNonPassiveWheel(svgRef, onWheel);
 
-  const { frameStart, startIdx, endIdx, count, live } = resolveWindow(candles, view, {
-    minCount: MIN_COUNT,
-    maxCount: MAX_COUNT,
-  });
+  const { frameStart, startIdx, endIdx, count, live } = resolveWindow(candles, view, windowBounds);
   const shown = candles.slice(startIdx, endIdx);
 
   // Пан подошёл к загруженному краю — просим родителя догрузить историю
@@ -1115,7 +1119,7 @@ export const ReplayChart = memo(function ReplayChart({
       // указателя совпадают по координате в момент начала пинча.
       const ratio = pinch.dist === 0 ? 1 : dist / pinch.dist;
       const baseFrame = pinch.anchorT != null ? frameAtTime(candles, pinch.anchorT) : 0;
-      setView(zoomStep(candles, baseFrame, pinch.count, pinch.midFrac, 1 / ratio, { minCount: MIN_COUNT, maxCount: MAX_COUNT }));
+      setView(zoomStep(candles, baseFrame, pinch.count, pinch.midFrac, 1 / ratio, windowBounds));
       return;
     }
     const pan = panRef.current;
@@ -1159,10 +1163,7 @@ export const ReplayChart = memo(function ReplayChart({
     // прежде чем кадр вообще сдвинется с места.
     const { min: minFrame, max: maxFrame } = frameBounds(candles, pan.count);
     const newFrame = clamp(baseFrame - deltaSlots, minFrame, maxFrame);
-    // «Живой» — только вплотную к последним свечам, а не весь путь до
-    // maxFrame: тот теперь пускает дальше, в пустоту справа, и её нужно уметь
-    // удержать вместо того, чтобы тут же схлопнуться обратно в live.
-    const anchorTime = liveAnchorAt(candles, newFrame, pan.count);
+    const anchorTime = liveAnchorAt(candles, newFrame, pan.count, windowBounds.rightPaddingRatio);
     // Сверяемся с прежним состоянием: движение поперёк графика и любое,
     // упёршееся в границу, иначе гоняло бы перерисовку сотен узлов SVG
     // впустую — новый объект состояния React принял бы за изменение.

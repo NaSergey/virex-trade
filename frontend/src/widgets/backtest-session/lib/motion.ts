@@ -38,6 +38,7 @@ export interface ViewState {
 export interface WindowBounds {
   minCount: number;
   maxCount: number;
+  rightPaddingRatio?: number;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -94,15 +95,24 @@ export function anchorTimeAt(candles: { t: number }[], frameStart: number): numb
     график перестал бы возвращаться в живой режим сам. */
 const LIVE_SNAP = 0.25;
 
+function liveFrameStart(total: number, count: number, rightPaddingRatio: number): number {
+  return Math.max(0, total - count * (1 - rightPaddingRatio));
+}
+
 /**
  * Якорь для позиции кадра — но `null` (живой режим), если кадр фактически
- * стоит вплотную к последним свечам. Общий для пана и зума: решай они это
+ * стоит на живой позиции. Общий для пана и зума: решай они это
  * по-разному, жест, вернувший график к краю, оставлял бы кнопку «→ сейчас»
  * висеть над живым графиком.
  */
-export function liveAnchorAt(candles: { t: number }[], frameStart: number, count: number): number | null {
-  const flush = Math.max(0, candles.length - count);
-  return Math.abs(frameStart - flush) < LIVE_SNAP ? null : anchorTimeAt(candles, frameStart);
+export function liveAnchorAt(
+  candles: { t: number }[],
+  frameStart: number,
+  count: number,
+  rightPaddingRatio = 0,
+): number | null {
+  const liveStart = liveFrameStart(candles.length, count, rightPaddingRatio);
+  return Math.abs(frameStart - liveStart) < LIVE_SNAP ? null : anchorTimeAt(candles, frameStart);
 }
 
 /**
@@ -137,9 +147,8 @@ export function frameBounds(candles: { t: number }[], count: number, edgeMin = 3
  * границы массива) — иначе при короткой истории пан упирался бы в стену
  * намертво, а последние свечи было бы не оттащить от правого края холста.
  * «Живой» край (`anchorTime === null`) — это не предел `frameBounds`, а
- * конкретная позиция вплотную к последним свечам без пустоты справа: именно
- * туда встаёт кадр по умолчанию и по кнопке «→ сейчас», а в пустоту за этим
- * краем уводит только ручной пан.
+ * позиция последних свечей с отступом, заданным настройками графика.
+ * Она используется при загрузке и при возврате к последним свечам.
  */
 export function resolveWindow(
   candles: { t: number }[],
@@ -151,12 +160,10 @@ export function resolveWindow(
   const count = clamp(view.count, bounds.minCount, bounds.maxCount);
   const { min: minFrameStart, max: maxFrameStart } = frameBounds(candles, count, edgeMin);
   const live = view.anchorTime == null;
-  // Проверка написана заново (не через `live`), чтобы TS сузил anchorTime до number.
-  // «Живая» позиция — впритык к последним свечам (total - count), а не
-  // maxFrameStart: тот теперь шире (пускает пустоту справа), и подставлять
-  // его сюда сделало бы пустой правый отступ видом по умолчанию.
   const frameStart = clamp(
-    view.anchorTime == null ? Math.max(0, total - count) : frameAtTime(candles, view.anchorTime),
+    view.anchorTime == null
+      ? liveFrameStart(total, count, bounds.rightPaddingRatio ?? 0)
+      : frameAtTime(candles, view.anchorTime),
     minFrameStart,
     maxFrameStart,
   );
@@ -275,5 +282,5 @@ export function zoomStep(
   // Начало кадра не округляется: на щелчке колеса это сдвиг картинки на
   // полсвечи, а на пинче, где жест непрерывный, — те же рывки, что у пана.
   const newStart = clamp(focalIdx - focalFrac * count, minStart, maxStart);
-  return { count, anchorTime: liveAnchorAt(candles, newStart, count) };
+  return { count, anchorTime: liveAnchorAt(candles, newStart, count, bounds.rightPaddingRatio) };
 }

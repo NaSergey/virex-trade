@@ -566,7 +566,6 @@ export function Terminal({
   // Ширина правой колонки — разделителем между графиком и колонкой.
   const [panelWidth, setPanelWidth] = usePanelWidth();
   const gridRef = useRef<HTMLDivElement>(null);
-  const chartHeaderRef = useRef<HTMLDivElement>(null);
   // Знаки цены монеты — в эфире и у истории с видимой ценой; скрытую цену масштаб
   // приводит к 100–1000, и ей хватает общего правила.
   const coinDecimals = isLive || (session.dataSource === 'real' && (!session.hidePrice || reveal));
@@ -1432,6 +1431,7 @@ export function Terminal({
     ranges: chartRanges,
     legend: legendTitle,
     volume: volumeOn,
+    reserveRightSpace: multiChart && isLive,
   };
   // Скорость — свечей выбранного ТФ в секунду; чего ТФ не тянет — выключено, а не тихо медленнее.
   const speedOptions: SegOption<number>[] = [
@@ -1473,14 +1473,13 @@ export function Terminal({
         fullChart={!controlsRow}
         panelWidth={panelWidth}
         gridRef={gridRef}
-        chartHeaderRef={hasWatch ? chartHeaderRef : undefined}
       >
         <div className="terminal-main">
           <div className="terminal-chart" ref={chartRef}>
             {/* Верхняя панель графика, как у TradingView: монета, таймфреймы, справа —
                 действие страницы, звук, настройки и полный экран. Без заголовка
                 «Таймфрейм» — сами кнопки ТФ и есть подпись себе. */}
-            <div className="chart-top" ref={chartHeaderRef}>
+            <div className="chart-top">
               <div className="chart-top-l">
                 {/* Монета — только в эфире: у истории и тренажёра она одна. Пока
                     список едет — заглушка того же размера, а не пустое место. */}

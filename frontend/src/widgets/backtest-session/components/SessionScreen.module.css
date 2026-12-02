@@ -3,9 +3,28 @@
 }
 
 @media (min-width: 1101px) {
+  .liveTerminal:has(> :global(.marg) > :global(.panel-tabs)) {
+    --terminal-header-height: calc(31px + var(--s2) + 1px);
+  }
+
+  .liveTerminal:has(> :global(.marg) > :global(.panel-tabs)) :global(.chart-top),
   .liveTerminal :global(.panel-tabs) {
     flex-shrink: 0;
-    min-height: var(--chart-header-height, 30px);
+    min-height: var(--terminal-header-height);
+  }
+
+  .liveTerminal:has(> :global(.marg) > :global(.panel-tabs)) :global(.chart-top) {
+    flex-wrap: nowrap;
+  }
+
+  .liveTerminal :global(.chart-top-r) {
+    flex-shrink: 0;
+  }
+
+  .liveTerminal :global(.chart-top-l .seg) {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .liveTerminal:global(.asym.terminal):has(:global(.order-panel:is([data-order-tab="market"], [data-order-tab="limit"]))) {

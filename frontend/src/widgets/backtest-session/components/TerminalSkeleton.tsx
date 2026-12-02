@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/utils/css';
 import { formatPriceGrouped } from '@/shared/lib/utils/format';
 import { Button } from '@/shared/ui/Button';
 import { ErrorNote } from '@/shared/ui/ErrorNote';
-import { Field } from '@/shared/ui/Field';
+import { Field, FieldGroup } from '@/shared/ui/Field';
 import { KeyValue } from '@/shared/ui/Lookup';
 import { Seg } from '@/shared/ui/Seg';
 import { Skeleton } from '@/shared/ui/Skeleton';
@@ -21,6 +21,7 @@ import { useStoredLayout } from '../model/usePanes';
 import { paneCount } from '../lib/panes';
 import { LayoutPicker } from './LayoutPicker';
 import { TerminalFrame, TerminalRailTabs } from './TerminalFrame';
+import { TrailToggle } from './TrailToggle';
 import styles from './SessionScreen.module.css';
 
 /**
@@ -150,7 +151,6 @@ export function TerminalSkeleton({
   const [panelWidth] = usePanelWidth();
   const layout = useStoredLayout();
   const gridRef = useRef<HTMLDivElement>(null);
-  const chartHeaderRef = useRef<HTMLDivElement>(null);
   const hasWatch = live && watchlist;
   const watch = hasWatch && railPanel === 'watch';
 
@@ -162,11 +162,10 @@ export function TerminalSkeleton({
         fullChart={live}
         panelWidth={panelWidth}
         gridRef={gridRef}
-        chartHeaderRef={hasWatch ? chartHeaderRef : undefined}
       >
         <div className="terminal-main">
           <div className="terminal-chart">
-            <div className="chart-top" ref={chartHeaderRef}>
+            <div className="chart-top">
               <div className="chart-top-l">
                 {live && <CoinSkeleton />}
                 {live && <span className="chart-top-sep" aria-hidden />}
@@ -301,15 +300,18 @@ export function TerminalSkeleton({
             >
               <SliderSlot />
             </Field>
-            <Field
+            <FieldGroup
               label={
                 <span className="fld-head">
-                  <span>{t('stop')}</span>
+                  <span className="fld-left">
+                    <span>{t('stop')}</span>
+                    <TrailToggle on={false} onChange={noop} />
+                  </span>
                 </span>
               }
             >
               <SliderSlot />
-            </Field>
+            </FieldGroup>
             <div className="order-foot">
               <div className="size-preview">
                 <KeyValue label={t('sizeCoin')}>—</KeyValue>

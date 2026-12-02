@@ -68,6 +68,22 @@ describe('resolveWindow', () => {
     });
   });
 
+  it('оставляет заданный отступ справа по мере поступления свечей', () => {
+    const padded = { ...bounds, rightPaddingRatio: 0.1 };
+    const view = { count: 10, anchorTime: null };
+    const first = resolveWindow(cs, view, padded);
+    const next = resolveWindow([...cs, { t: 50 * 60_000 }], view, padded);
+
+    expect(first).toEqual({ frameStart: 41, startIdx: 41, endIdx: 50, count: 10, live: true });
+    expect(next.frameStart).toBe(42);
+    expect(next.endIdx).toBe(51);
+    expect(liveAnchorAt(cs, first.frameStart, view.count, padded.rightPaddingRatio)).toBeNull();
+    expect(zoomStep(cs, first.frameStart, view.count, 0.9, 2, padded)).toEqual({
+      count: 20,
+      anchorTime: null,
+    });
+  });
+
   it('якорь внутри диапазона — окно от него, не живое', () => {
     expect(resolveWindow(cs, { count: 10, anchorTime: 5 * 60_000 }, bounds)).toEqual({
       frameStart: 5,

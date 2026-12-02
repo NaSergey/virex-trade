@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/shared/lib/utils/css';
 import { Button } from '@/shared/ui/Button';
@@ -14,7 +14,6 @@ export function TerminalFrame({
   fullChart,
   loading,
   gridRef,
-  chartHeaderRef,
 }: {
   children: ReactNode;
   panelWidth: number;
@@ -22,23 +21,7 @@ export function TerminalFrame({
   fullChart: boolean;
   loading?: boolean;
   gridRef: RefObject<HTMLDivElement | null>;
-  chartHeaderRef?: RefObject<HTMLDivElement | null>;
 }) {
-  useLayoutEffect(() => {
-    const grid = gridRef.current;
-    const header = chartHeaderRef?.current;
-    if (!grid || !header) return;
-
-    const update = () => grid.style.setProperty('--chart-header-height', `${header.getBoundingClientRect().height}px`);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(header, { box: 'border-box' });
-    return () => {
-      observer.disconnect();
-      grid.style.removeProperty('--chart-header-height');
-    };
-  }, [gridRef, chartHeaderRef]);
-
   return (
     <div
       className={cn('asym terminal', fullChart && 'chart-full', live && styles.liveTerminal)}
