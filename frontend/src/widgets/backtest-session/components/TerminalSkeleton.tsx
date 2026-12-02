@@ -13,10 +13,6 @@ import { DEFAULT_TIMEFRAME, TIMEFRAMES } from '../lib/candles';
 import { SPEEDS } from '../model/useReplay';
 import { CoinPickerFace } from './CoinPicker';
 import { usePanelWidth, useRailPanel } from '../model/useChartSettings';
-import { useStoredLayout } from '../model/usePanes';
-import { LayoutPicker } from './LayoutPicker';
-import { paneCount } from '../lib/panes';
-import { useMediaQuery } from '@/shared/lib/hooks/useMediaQuery';
 import { DrawingToolbar } from './drawings/DrawingToolbar';
 import { SliderSlot } from './OrderPanel';
 
@@ -133,13 +129,18 @@ export function TerminalSkeleton({
   const [railPanel] = useRailPanel();
   // Ширина колонки — та же, что у терминала, иначе приход данных сдвигал бы её.
   const [panelWidth] = usePanelWidth();
-  // Сетка графиков — та же, что у терминала (и так же только на широком экране).
-  const storedLayout = useStoredLayout();
-  const wide = useMediaQuery('(min-width: 1101px)');
-  const multi = multiChart && live && wide;
-  const layout = multi ? storedLayout : '1';
   // Список монет бывает только в эфире; у истории запомненное «Монеты» — панель ордера, как у экрана.
   const watch = watchlist && live && railPanel === 'watch';
+
+  // При перезагрузке настройки из localStorage и данные рынка приходят позже SSR.
+  // До готовности экрана не рисуем колонки с временной шириной и вкладкой.
+  if (live && multiChart) {
+    return (
+      <div className="bt-live" aria-busy="true">
+        <Skeleton className="skel-canvas skel-flush min-h-[max(440px,var(--bt-screen))]" />
+      </div>
+    );
+  }
 
   return (
     <div className="bt-live" aria-busy="true" inert>
@@ -156,12 +157,6 @@ export function TerminalSkeleton({
                   onChange={noop}
                   ariaLabel={t('timeframe')}
                 />
-                {multi && (
-                  <>
-                    <span className="chart-top-sep" aria-hidden />
-                    <LayoutPicker value={layout} onChange={noop} />
-                  </>
-                )}
               </div>
               <div className="chart-top-r">
                 {leave && (
@@ -191,17 +186,7 @@ export function TerminalSkeleton({
                 onClear={noop}
               />
               <div className="chart-tools-main">
-                {layout === '1' ? (
-                  <ChartSkeleton />
-                ) : (
-                  <div className="panes" data-layout={layout}>
-                    {Array.from({ length: paneCount(layout) }, (_, i) => (
-                      <div key={i} className={cn('pane', i === 0 && 'on')}>
-                        <ChartSkeleton />
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <ChartSkeleton />
               </div>
             </div>
           </div>

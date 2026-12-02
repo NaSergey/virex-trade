@@ -20,7 +20,7 @@ import { ExchangeHistory } from './ExchangeHistory';
 /** Сколько последних закрытых сделок журнала отмечать стрелками на графике. */
 const MARKED_TRADES = 100;
 
-/** Пока список монет Bybit едет, монет нет вовсе — а не монеты эфира с рынка продукта. */
+/** Если список монет Bybit недоступен, монет нет вовсе — а не монеты эфира с рынка продукта. */
 const NO_SYMBOLS: TerminalSymbol[] = [];
 
 /**
@@ -55,6 +55,7 @@ const sounds = (was: SessionDetail, next: SessionDetail) =>
  */
 export function TerminalScreen() {
   const qc = useQueryClient();
+  const symbols = useTerminalSymbols();
   // Начало — из кэша: вернувшийся на терминал видит снимок сразу, без заглушки.
   const [data, setData] = useState(() => qc.getQueryData(terminalStateQuery.queryKey));
   const [error, setError] = useState<Error | null>(() => qc.getQueryState(terminalStateQuery.queryKey)?.error ?? null);
@@ -68,9 +69,9 @@ export function TerminalScreen() {
   return (
     <>
       <StateFeed onChange={feed} />
-      {data ? (
-        <ExchangeTerminal state={data} stale={error != null} />
-      ) : error ? (
+      {data && !symbols.isPending ? (
+        <ExchangeTerminal state={data} symbols={symbols.data?.symbols ?? NO_SYMBOLS} stale={error != null} />
+      ) : !data && error ? (
         <StateError error={error} />
       ) : (
         <TerminalSkeleton live leave={false} multiChart />
@@ -117,13 +118,16 @@ function StateError({ error }: { error: Error }) {
  * - стоп за тейками и стоп после исполнения сетки входа ведёт worker (не экран);
  * - кнопки «К списку» нет — уходить некуда.
  */
-function ExchangeTerminal({ state, stale }: { state: TerminalState; stale: boolean }) {
+function ExchangeTerminal({ state, symbols, stale }: {
+  state: TerminalState;
+  symbols: TerminalSymbol[];
+  stale: boolean;
+}) {
   const tt = useTranslations('terminal');
   // Источник цен в легенде графика — он же говорит, какой это счёт: «Bybit» — настоящий,
   // «Bybit Demo» — демо (подпись «Bybit · настоящий счёт» под графиком снята владельцем 2026-11-17).: у демо-ключа свой адрес биржи (Demo Trading).
   const sourceLabel = useTerminalAccess().data?.exchange === 'bybit-demo' ? 'Bybit Demo' : 'Bybit';
   const actions = useExchangeActions();
-  const { data: symbolsData } = useTerminalSymbols();
 
   // Теги и время открытия позиции знает не биржа, а мы — тем же запросом, что на обзоре.
   const metas = useQueries({
@@ -146,9 +150,9 @@ function ExchangeTerminal({ state, stale }: { state: TerminalState; stale: boole
     return toDetail(state, meta, journal?.trades ?? []);
   }, [state, journal, metas]);
 
-  const decimals = useMemo(() => new Map((symbolsData?.symbols ?? []).map((s) => [s.symbol, s.decimals])), [symbolsData]);
+  const decimals = useMemo(() => new Map(symbols.map((s) => [s.symbol, s.decimals])), [symbols]);
   const decimalsOf = useCallback((symbol: string) => decimals.get(symbol), [decimals]);
-  const qtySteps = useMemo(() => new Map((symbolsData?.symbols ?? []).map((s) => [s.symbol, s.qtyStep])), [symbolsData]);
+  const qtySteps = useMemo(() => new Map(symbols.map((s) => [s.symbol, s.qtyStep])), [symbols]);
   const qtyStepOf = useCallback((symbol: string) => qtySteps.get(symbol) ?? 0, [qtySteps]);
   // Цена монеты, которой нет на графике, — маркировка биржи из того же снимка счёта.
   const priceOf = (symbol: string) => state.positions.find((p) => p.symbol === symbol)?.markPrice ?? null;
@@ -162,7 +166,7 @@ function ExchangeTerminal({ state, stale }: { state: TerminalState; stale: boole
         detail={detail}
         actions={actions}
         source={EXCHANGE_SOURCE}
-        symbols={symbolsData?.symbols ?? NO_SYMBOLS}
+        symbols={symbols}
         decimalsOf={decimalsOf}
         qtyStepOf={qtyStepOf}
         priceOf={priceOf}

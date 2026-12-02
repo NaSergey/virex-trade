@@ -126,13 +126,16 @@ export function SessionScreen({
 }) {
   const t = useTranslations('backtest');
   const { data, error } = useBacktestSession(id);
+  const symbols = useLiveSymbols(live && multiChart);
   if (error)
     return (
       <Wrap page>
         <ErrorNote error={error} fallback={t('loadFailed')} />
       </Wrap>
     );
-  if (!data) return <TerminalSkeleton live={live} multiChart={multiChart} />;
+  if (!data || (live && multiChart && symbols.isPending)) {
+    return <TerminalSkeleton live={live} multiChart={multiChart} />;
+  }
   if (data.session.status === 'finished')
     return (
       <Wrap page>
