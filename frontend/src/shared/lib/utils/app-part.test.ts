@@ -14,6 +14,8 @@ describe('часть продукта', () => {
   it('адреса соседней части: с портом и без www', () => {
     expect(journalHost('trade-play.com')).toBe('journal.trade-play.com');
     expect(journalHost('www.trade-play.com')).toBe('journal.trade-play.com');
+    expect(journalHost('admin.trade-play.com')).toBe('journal.trade-play.com');
+    expect(journalHost('admin.localhost:8090')).toBe('journal.localhost:8090');
     expect(journalHost('localhost:8090')).toBe('journal.localhost:8090');
     expect(playHost('journal.trade-play.com')).toBe('trade-play.com');
     expect(playHost('journal.localhost:8090')).toBe('localhost:8090');

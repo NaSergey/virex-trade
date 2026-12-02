@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   ChevronDown,
   FlaskConical,
+  Terminal,
   Users,
   Wallet,
   type LucideIcon,
@@ -50,7 +51,7 @@ const toLogin = (path: string) => `/login?next=${encodeURIComponent(adminPath(pa
  * Право проверяет бэкенд на каждом запросе (AdminGuard); здесь — только чтобы
  * не рисовать пустые таблицы тому, кто вошёл не владельцем.
  */
-export function AdminChrome({ children }: { children: ReactNode }) {
+export function AdminChrome({ children, terminalHref }: { children: ReactNode; terminalHref: string }) {
   const t = useTranslations('adminShell');
   const { user, loading, logout } = useAuth();
   // На поддомене адрес переписан в /admin/*. Видимый или переписанный путь
@@ -59,7 +60,7 @@ export function AdminChrome({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <MobileNav path={path} email={user?.email} onLogout={user ? () => void logout() : undefined} />
+      <MobileNav path={path} terminalHref={terminalHref} email={user?.email} onLogout={user ? () => void logout() : undefined} />
       <header className="adm-top">
         <span className="adm-brand">{t('brand')}</span>
         <nav className="adm-nav">
@@ -68,6 +69,7 @@ export function AdminChrome({ children }: { children: ReactNode }) {
               {t(i.key)}
             </Link>
           ))}
+          <a href={terminalHref}>{t('terminal')}</a>
         </nav>
         <span className="adm-user muted">{user?.email}</span>
         {/* Кука языка — без Domain, как и кука сессии: выбор основного сайта на
@@ -99,7 +101,12 @@ export function AdminChrome({ children }: { children: ReactNode }) {
  * панель у учебника и плана — их собственные вкладки; переход между разделами —
  * только здесь, поэтому шапка одна на все разделы, а не своя у каждого.
  */
-function MobileNav({ path, email, onLogout }: { path: string; email?: string; onLogout?: () => void }) {
+function MobileNav({ path, terminalHref, email, onLogout }: {
+  path: string;
+  terminalHref: string;
+  email?: string;
+  onLogout?: () => void;
+}) {
   const t = useTranslations('adminShell');
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -150,6 +157,10 @@ function MobileNav({ path, email, onLogout }: { path: string; email?: string; on
               {t(key)}
             </Link>
           ))}
+          <a href={terminalHref}>
+            <Terminal size={18} aria-hidden />
+            {t('terminal')}
+          </a>
           <div className="adm-m-foot">
             <span className="muted">{email}</span>
             <LocaleSwitch className="seg-tight" />

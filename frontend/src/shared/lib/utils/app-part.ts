@@ -17,7 +17,7 @@ export function partOfHost(host: string | null | undefined): AppPart {
 export const HOME_OF: Record<AppPart, string> = { play: '/games', journal: '/terminal', admin: '/' };
 
 const bare = (host: string) => host.replace(/^(www|journal)\./i, '');
-export const journalHost = (host: string) => `journal.${bare(host)}`;
+export const journalHost = (host: string) => `journal.${bare(host.replace(/^admin\./i, ''))}`;
 export const playHost = bare;
 
 const under = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
