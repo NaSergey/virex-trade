@@ -64,13 +64,12 @@ import {
 } from '../lib/money';
 import type { TerminalSound } from '../lib/sounds';
 import { useSessionActions, type TerminalActions } from '../model/actions';
-import { useExpSettings, usePanelWidth, useRailPanel, useRangesOn, useRsiOn, useTagPromptOn, useVolumeOn, type RailPanel } from '../model/useChartSettings';
+import { useExpSettings, usePanelWidth, useRangesOn, useRsiOn, useTagPromptOn, useVolumeOn } from '../model/useChartSettings';
 import { PanelSplitter } from './PanelSplitter';
 import { usePanes } from '../model/usePanes';
 import { useMediaQuery } from '@/shared/lib/hooks/useMediaQuery';
 import { ChartPane, type ChartProps } from './ChartPane';
 import { LayoutPicker } from './LayoutPicker';
-import { Watchlist } from './Watchlist';
 import { useRangeCandles, type Load4h } from '../model/useRangeCandles';
 import { useMaxRisk } from '../model/useRiskSettings';
 import { useLiveSymbol } from '../model/useLiveSymbol';
@@ -96,8 +95,8 @@ import { ChartSettingsPanel } from './ChartSettingsPanel';
 import { ReplayChart, type Level, type LevelKind, type Marker } from './ReplayChart';
 import { SessionSummary } from './SessionSummary';
 import { SessionTrades } from './SessionTrades';
-import { ChartSkeleton, CoinSkeleton, TerminalSkeleton, WatchSkeleton } from './TerminalSkeleton';
-import { TerminalFrame, TerminalRailTabs } from './TerminalFrame';
+import { ChartSkeleton, CoinSkeleton, TerminalSkeleton } from './TerminalSkeleton';
+import { TerminalFrame, TerminalRailHeading } from './TerminalFrame';
 import { CoinPicker } from './CoinPicker';
 
 /**
@@ -257,9 +256,8 @@ export interface TerminalProps {
    */
   chartActions?: ReactNode;
   /**
-   * Вкладки «Терминал / Монеты» над правой колонкой и список монет; по
-   * умолчанию есть (где монет несколько). Терминал на главной их убирает: узкая
-   * секция, и списка монет гостю не нужно.
+   * Избранное в меню монет и заголовок панели ордера.
+   * Компактный терминал на главной их скрывает.
    */
   watchlist?: boolean;
   /**
@@ -553,16 +551,7 @@ export function Terminal({
   const candles4h = useRangeCandles(rangesOn, loadRange4h, `${session.id}:${symbol}`, replay.ready ? replay.cursor : null);
   const rangeBoxes = useMemo(() => (rangesOn ? findRanges(candles4h) : []), [rangesOn, candles4h]);
 
-  /**
-   * Правая колонка: панель ордера или список монет — вкладками над ней
-   * (владелец 2026-11-17: одно место, сверху и компактно; боковая рейка и
-   * сворачивание колонки сняты). Список — только где монет несколько и у рынка
-   * есть тикеры; где его нет, запомненное «Монеты» значит панель ордера.
-   */
-  const [railPanel, setRailPanel] = useRailPanel();
-  const watchSource = (source ?? SESSION_SOURCE).tickers;
-  const hasWatch = watchlist && isLive && watchSource != null && (multiChart || (coins?.length ?? 0) > 1);
-  const panel: RailPanel = railPanel === 'watch' && hasWatch ? 'watch' : 'order';
+  const favoritesSource = watchlist ? (source ?? SESSION_SOURCE).tickers : undefined;
   // Ширина правой колонки — разделителем между графиком и колонкой.
   const [panelWidth, setPanelWidth] = usePanelWidth();
   const gridRef = useRef<HTMLDivElement>(null);
@@ -1484,8 +1473,15 @@ export function Terminal({
                 {/* Монета — только в эфире: у истории и тренажёра она одна. Пока
                     список едет — заглушка того же размера, а не пустое место. */}
                 {isLive &&
-                  (coins && coins.length > 0 ? (
-                    <CoinPicker coins={coins} value={symbol} onChange={switchSymbol} />
+                  ((coins?.length || symbolsError) ? (
+                    <CoinPicker
+                      coins={coins ?? []}
+                      value={symbol}
+                      onChange={switchSymbol}
+                      favoritesSource={favoritesSource}
+                      decimalsOf={decimalsOf}
+                      error={coins?.length ? null : symbolsError}
+                    />
                   ) : (
                     <CoinSkeleton />
                   ))}
@@ -1637,21 +1633,9 @@ export function Terminal({
           {/* Сетка фиксации стоит на месте панели ордера, а не окном поверх: её
               уровни — на графике, и смотреть на них, настраивая, нужно рядом.
               Смена панели — сменой ключа: новая въезжает анимацией (.panel-swap). */}
-          {/* Вкладки колонки — на одной линии с верхней панелью графика, места
-              по высоте не отнимают. Настройки и сетка фиксации стоят поверх
-              вкладки; нажатие на вкладку их закрывает. */}
-          {hasWatch && (
-            <TerminalRailTabs
-              value={chartSettingsOpen || gridTrade ? null : panel}
-              onChange={(next) => {
-                setChartSettingsOpen(false);
-                setCloseGrid(null);
-                setRailPanel(next);
-              }}
-            />
-          )}
+          {isLive && watchlist && <TerminalRailHeading />}
           <div
-            key={chartSettingsOpen ? 'settings' : gridTrade ? 'grid' : panel === 'watch' ? 'watch' : 'order'}
+            key={chartSettingsOpen ? 'settings' : gridTrade ? 'grid' : 'order'}
             className="panel-swap panel-swap-fill"
             data-swap={panelSwapped ? (gridTrade || chartSettingsOpen ? 'in' : 'back') : undefined}
           >
@@ -1689,12 +1673,6 @@ export function Terminal({
                 isPending={closeGridM.isPending}
                 error={closeGridM.error}
               />
-            ) : panel === 'watch' && watchSource ? (
-              coins ? (
-                <Watchlist coins={coins} value={symbol} source={watchSource} decimalsOf={decimalsOf} onPick={switchSymbol} />
-              ) : (
-                <WatchSkeleton quiet error={symbolsError} />
-              )
             ) : (
               <>
                 <OrderPanel
@@ -1754,8 +1732,7 @@ export function Terminal({
           </div>
         </div>
 
-        {/* Вкладки таблиц — под колонкой справа, коротко, в том же виде, что
-            «Терминал / Монеты» сверху. На телефоне — копия над самой таблицей. */}
+        {/* Вкладки таблиц справа. На телефоне — над самой таблицей. */}
         {tables && (
           <div className="table-tabs" role="tablist" aria-label={t('openPositionsTab')}>
             {(['open', 'orders', 'history'] as const).map((id) => (

@@ -1275,6 +1275,12 @@
     "coinRandom": "Random",
     "coinSearch": "Search coin",
     "coinNotFound": "Nothing found",
+    "coinViews": {
+      "favorites": "Favorites",
+      "all": "All coins",
+      "star": "Favorites · {symbol}",
+      "empty": "Star coins in the All coins tab to add them here."
+    },
     "chartSettings": "Chart settings",
     "indicators": "Indicators",
     "indicatorRsi": "RSI with divergences",
@@ -1612,19 +1618,8 @@
       "short": "Short takes go below the entry and the current price"
     },
     "closeGridConfirm": "Place grid",
-    "watch": {
-      "title": "Watchlist",
-      "add": "Add symbol",
-      "remove": "Remove from list",
-      "symbol": "Symbol",
-      "last": "Last",
-      "change": "24h",
-      "empty": "The list is empty — add a coin with “+”."
-    },
     "rail": {
-      "label": "Panels",
-      "order": "Trade",
-      "watch": "Watchlist"
+      "order": "Trade"
     },
     "legend": {
       "o": "O",

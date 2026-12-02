@@ -1,6 +1,5 @@
 export const TERMINAL_PREFERENCE_KEYS = {
   width: 'virex.terminal.panelWidth',
-  rail: 'virex.terminal.rail',
   layout: 'virex.terminal.layout',
 } as const;
 

@@ -44,9 +44,9 @@ export interface LiveSource {
   /** Закрытые свечи таймфрейма. */
   candles: (tf: number, range: { from?: number; to?: number; limit: number }, symbol: string) => Promise<Candle[]>;
   /**
-   * Цена и изменение за 24 ч всех монет — список монет справа от графика. `kind` —
+   * Цена и изменение за 24 ч для вкладки «Избранное». `kind` —
    * чей это рынок: у биржи и эфира списки хранятся отдельно. Нет — у этого рынка
-   * списка монет нет (терминал на главной).
+   * избранного нет (терминал на главной).
    */
   tickers?: { kind: WatchKind; fetch: () => Promise<Ticker[]> };
 }

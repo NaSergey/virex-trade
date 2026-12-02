@@ -3,8 +3,6 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/shared/lib/utils/css';
-import { Button } from '@/shared/ui/Button';
-import type { RailPanel } from '../model/useChartSettings';
 import styles from './SessionScreen.module.css';
 
 export function TerminalFrame({
@@ -35,28 +33,7 @@ export function TerminalFrame({
   );
 }
 
-export function TerminalRailTabs({
-  value,
-  onChange,
-}: {
-  value: RailPanel | null;
-  onChange?: (value: RailPanel) => void;
-}) {
+export function TerminalRailHeading() {
   const t = useTranslations('backtest');
-  return (
-    <div className="panel-tabs" role="tablist" aria-label={t('rail.label')}>
-      {(['order', 'watch'] as const).map((tab) => (
-        <Button
-          key={tab}
-          variant="none"
-          role="tab"
-          aria-selected={value === tab}
-          className={cn('panel-tab', value === tab && 'on')}
-          onClick={onChange && (() => onChange(tab))}
-        >
-          {t(`rail.${tab}`)}
-        </Button>
-      ))}
-    </div>
-  );
+  return <div className="panel-heading">{t('rail.order')}</div>;
 }

@@ -102,7 +102,7 @@ export function TerminalDemo() {
           перерисовывалось каждый кадр с самой загрузки, пока гость смотрит на
           первый экран. */}
       <div ref={root} data-far={onScreen ? undefined : ''}>
-        {client && near ? <DemoTerminal paused={!onScreen} /> : <TerminalSkeleton live leave={false} tables={false} watchlist={false} />}
+        {client && near ? <DemoTerminal paused={!onScreen} /> : <TerminalSkeleton live leave={false} tables={false} railHeading={false} />}
       </div>
     </Wrap>
   );

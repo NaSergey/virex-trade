@@ -1066,13 +1066,13 @@
   .layout-opt:hover, .layout-opt.on { color: var(--ink); background: rgb(var(--ink-rgb) / 0.08); }
   .layout-scheme { flex: none; }
 
-  /* Вкладки правой колонки «Терминал / Монеты» (владелец 2026-11-17: одно место,
-     сверху, компактно). Высота и линейка — как у верхней панели графика слева,
-     чтобы обе шапки шли одной строкой. */
-  .panel-tabs {
-    display: flex; align-items: stretch; gap: var(--s4);
+  /* Шапка правой колонки на одной линии с верхней панелью графика. */
+  .panel-heading {
+    display: flex; align-items: center;
     min-height: 30px; padding-bottom: var(--s2); margin-bottom: var(--s3);
     border-bottom: 1px solid var(--rule);
+    font-family: var(--font-mono); font-size: var(--t-xs);
+    letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink);
   }
   .panel-tab {
     display: inline-flex; align-items: center;
@@ -1624,9 +1624,7 @@
      перетаскивании — темнее, с ручкой из двух черт посередине. Без теней и
      заливок. На узком экране колонки стоят друг под другом — разделителя нет. */
   .term-split { display: none; }
-  /* Вкладки таблиц — под колонкой справа, тем же видом, что «Терминал / Монеты»
-     над ней (владелец 2026-11-17). В эфире строки под графиком нет, и график
-     идёт до низа (`.chart-full`). На телефоне — копия над самой таблицей. */
+  /* Вкладки таблиц — под правой колонкой, на телефоне — над самой таблицей. */
   .table-tabs {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--s1); margin-top: var(--s2);
@@ -5294,47 +5292,35 @@
     display: flex; flex-direction: column; gap: var(--s2);
     background: var(--ground); border: 1px solid var(--rule);
   }
-  .coin-menu-list { display: flex; flex-direction: column; max-height: min(320px, 50vh); overflow-y: auto; overscroll-behavior: contain; }
+  .coin-menu-list { max-height: min(320px, 50vh); overflow-y: auto; overscroll-behavior: contain; }
+  .coin-menu-favorites { width: min(240px, calc(100vw - 32px)); padding: var(--s1); gap: var(--s1); }
+  .coin-menu-favorites .coin-menu-list { max-height: min(250px, 42vh); }
+  .coin-menu-views { display: flex; gap: var(--s2); border-bottom: 1px solid var(--rule); }
+  .coin-menu-view {
+    min-height: 26px; padding-inline: var(--s1);
+    font-family: var(--font-mono); font-size: var(--t-xs); color: var(--ink-2); cursor: pointer;
+  }
+  .coin-menu-view:hover, .coin-menu-view[aria-selected="true"] { color: var(--ink); }
+  .coin-menu-view[aria-selected="true"] { box-shadow: inset 0 -1px 0 var(--ink); }
+  .coin-menu-item { display: flex; align-items: stretch; }
+  .coin-menu-item:hover { background: rgb(var(--ink-rgb) / 0.06); }
+  .coin-menu-item.on { background: rgb(var(--ink-rgb) / 0.1); }
   .coin-menu-row {
-    display: flex; align-items: center; gap: var(--s2); width: 100%;
+    display: flex; align-items: center; gap: var(--s2); flex: 1; min-width: 0;
     padding: 6px var(--s1); text-align: left;
     font-family: var(--font-mono); font-size: var(--t-xs); color: var(--ink-2); cursor: pointer;
   }
-  .coin-menu-row:hover { color: var(--ink); background: rgb(var(--ink-rgb) / 0.06); }
-  .coin-menu-row.on { color: var(--ink); background: rgb(var(--ink-rgb) / 0.1); }
+  .coin-menu-row:hover, .coin-menu-item.on .coin-menu-row { color: var(--ink); }
+  .coin-menu-favorites .coin-menu-row { min-height: 28px; padding-block: 3px; }
+  .coin-menu-symbol { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .coin-menu-empty { padding: 6px var(--s1); font-size: var(--t-xs); }
-  /* Оборот за 24 часа — справа в строке, тише тикера: это подсказка к выбору, а не сам выбор. */
   .coin-menu-vol { margin-left: auto; color: var(--ink-3); }
-
-  /* Список монет справа от графика (`Watchlist`): строка — монета, цена и
-     изменение за сутки; ✕ убрать — по наведению на строку. Колонки — одна
-     сетка у шапки и строк, чтобы цифры стояли друг под другом. */
-  .watch { display: flex; flex-direction: column; min-height: 0; }
-  .watch-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: var(--s2); border-bottom: 1px solid var(--rule); }
-  .watch-title { font-size: var(--t-s); font-weight: 600; color: var(--ink); }
-  .watch-add { position: relative; }
-  .watch-menu { left: auto; right: 0; }
-  .watch-cols, .watch-pick {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto 4.5rem; gap: var(--s2); align-items: center;
+  .coin-menu-quote { display: flex; gap: var(--s1); margin-left: auto; white-space: nowrap; }
+  .coin-menu-star {
+    display: grid; place-items: center; flex: 0 0 26px;
+    color: var(--ink-3); cursor: pointer;
   }
-  .watch-cols { padding: var(--s2) 22px var(--s1) var(--s1); font-size: var(--t-xs); }
-  .watch-cols > :not(:first-child) { text-align: right; }
-  .watch-list { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; }
-  .watch-row { position: relative; display: flex; align-items: center; }
-  .watch-row:hover, .watch-row.on { background: rgb(var(--ink-rgb) / 0.06); }
-  .watch-row.on { box-shadow: inset 2px 0 0 var(--ink); }
-  .watch-pick {
-    flex: 1; min-width: 0; height: 34px; padding: 0 22px 0 var(--s1);
-    font-family: var(--font-mono); font-size: var(--t-xs); color: var(--ink-2); text-align: left; cursor: pointer;
-  }
-  .watch-row.on .watch-pick, .watch-pick:hover { color: var(--ink); }
-  .watch-sym { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; overflow: hidden; white-space: nowrap; font-weight: 700; }
-  .watch-last, .watch-chg { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .watch-x { position: absolute; right: 2px; visibility: hidden; color: var(--ink-3); }
-  .watch-row:hover .watch-x, .watch-x:focus-visible { visibility: visible; }
-  /* Без мыши наведения нет — ✕ виден всегда, иначе монету с телефона не убрать. */
-  @media (hover: none) { .watch-x { visibility: visible; } }
-  .watch-empty { padding: var(--s3) var(--s1); font-size: var(--t-xs); }
+  .coin-menu-star:hover, .coin-menu-star[aria-pressed="true"] { color: var(--ink); }
 
   /* Кому движение мешает — тому ровная краска чуть плотнее обычной, чтобы
      заглушка оставалась заметной без волны. */

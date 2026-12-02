@@ -55,15 +55,6 @@ export function useExpSettings() {
  */
 export const useTagPromptOn = () => usePersistentValue('virex.terminal.exp.tagPrompt', decodeOff, false, encodeOff);
 
-/** Что открыто в правой колонке терминала: панель ордера или список монет. */
-export type RailPanel = 'order' | 'watch';
-
-const decodeRail = (raw: string | null): RailPanel => (raw === 'watch' ? 'watch' : 'order');
-const encodeRail = (v: RailPanel) => (v === 'order' ? null : v);
-
-/** Вкладка правой колонки; на устройстве и общая для всех терминалов, как настройки графика. */
-export const useRailPanel = () => useTerminalPreference(TERMINAL_PREFERENCE_KEYS.rail, decodeRail, encodeRail);
-
 /**
  * Гистограмма объёма у нижнего края поля цены (спека 2026-11-17). Выключена,
  * пока её не включили в настройках графика: вид терминала без спроса не меняется.

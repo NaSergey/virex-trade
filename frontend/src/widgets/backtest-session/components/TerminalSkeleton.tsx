@@ -2,11 +2,10 @@
 
 import { useRef, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChevronDown, LoaderCircle, Plus, Settings as SettingsIcon, Volume2 } from 'lucide-react';
+import { ChevronDown, LoaderCircle, Settings as SettingsIcon, Volume2 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils/css';
 import { formatPriceGrouped } from '@/shared/lib/utils/format';
 import { Button } from '@/shared/ui/Button';
-import { ErrorNote } from '@/shared/ui/ErrorNote';
 import { Field, FieldGroup } from '@/shared/ui/Field';
 import { KeyValue } from '@/shared/ui/Lookup';
 import { Seg } from '@/shared/ui/Seg';
@@ -14,13 +13,13 @@ import { Skeleton } from '@/shared/ui/Skeleton';
 import { DEFAULT_TIMEFRAME, TIMEFRAMES } from '../lib/candles';
 import { SPEEDS } from '../model/useReplay';
 import { CoinPickerFace } from './CoinPicker';
-import { usePanelWidth, useRailPanel } from '../model/useChartSettings';
+import { usePanelWidth } from '../model/useChartSettings';
 import { DrawingToolbar } from './drawings/DrawingToolbar';
 import { SliderSlot } from './OrderPanel';
 import { useStoredLayout } from '../model/usePanes';
 import { paneCount } from '../lib/panes';
 import { LayoutPicker } from './LayoutPicker';
-import { TerminalFrame, TerminalRailTabs } from './TerminalFrame';
+import { TerminalFrame, TerminalRailHeading } from './TerminalFrame';
 import { TrailToggle } from './TrailToggle';
 import styles from './SessionScreen.module.css';
 
@@ -84,44 +83,12 @@ export interface TerminalSkeletonProps {
   leave?: boolean;
   /** Вкладки таблиц под графиком; у терминала на главной их нет. */
   tables?: boolean;
-  /** Вкладки «Терминал / Монеты» над правой колонкой; у терминала на главной их нет. */
-  watchlist?: boolean;
+  /** Заголовок панели ордера. */
+  railHeading?: boolean;
   /** Сетка графиков `/terminal` — заглушка рисует сохранённую раскладку. */
   multiChart?: boolean;
   chartActions?: ReactNode;
   balance?: number;
-}
-
-/** Каркас списка монет (`Watchlist`): шапка и строки той же высоты, без цен. */
-export function WatchSkeleton({ quiet = false, error }: { quiet?: boolean; error?: Error | null }) {
-  const t = useTranslations('backtest');
-  const tt = useTranslations('terminal');
-  return (
-    <section className="watch" aria-label={t('watch.title')}>
-      <div className="watch-head">
-        <span className="watch-title">{t('watch.title')}</span>
-        <Button variant="bare" tight disabled aria-label={t('watch.add')}>
-          <Plus size={16} />
-        </Button>
-      </div>
-      <div className="watch-cols muted" aria-hidden>
-        <span>{t('watch.symbol')}</span>
-        <span>{t('watch.last')}</span>
-        <span>{t('watch.change')}</span>
-      </div>
-      <div className="watch-list">
-        {error ? <ErrorNote error={error} fallback={tt('coinsUnavailable')} /> : quiet ? <TerminalLoadingIndicator /> : Array.from({ length: 9 }, (_, i) => (
-          <div key={i} className="watch-row">
-            <span className="watch-pick">
-              <Skeleton as="span" inline width={72} height={12} flush />
-              <Skeleton as="span" inline width={64} height={12} flush />
-              <Skeleton as="span" inline width={44} height={12} flush />
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
 }
 
 /**
@@ -140,19 +107,16 @@ export function TerminalSkeleton({
   live = false,
   leave = true,
   tables = true,
-  watchlist = true,
+  railHeading = true,
   multiChart = false,
   chartActions,
   balance,
 }: TerminalSkeletonProps) {
   const t = useTranslations('backtest');
   const tAudio = useTranslations('audio');
-  const [railPanel] = useRailPanel();
   const [panelWidth] = usePanelWidth();
   const layout = useStoredLayout();
   const gridRef = useRef<HTMLDivElement>(null);
-  const hasWatch = live && watchlist;
-  const watch = hasWatch && railPanel === 'watch';
 
   return (
     <div className="bt-live">
@@ -243,13 +207,9 @@ export function TerminalSkeleton({
         <div className="term-split" aria-hidden />
 
         <div className="marg">
-          {hasWatch && <TerminalRailTabs value={railPanel} />}
-          {/* Та же разметка, что у OrderPanel на вкладке «Маркет», — без чисел;
-              у запомненного списка монет — каркас списка. */}
+          {live && railHeading && <TerminalRailHeading />}
+          {/* Та же разметка, что у OrderPanel на вкладке «Маркет», без чисел. */}
           <div className="panel-swap panel-swap-fill">
-          {watch ? (
-            <WatchSkeleton quiet={multiChart} />
-          ) : (
           <div className="order-panel" data-order-tab="market">
             <div className="panel-top">
               <div className="lev">
@@ -323,7 +283,6 @@ export function TerminalSkeleton({
               </div>
             </div>
           </div>
-          )}
           </div>
         </div>
         {tables && (

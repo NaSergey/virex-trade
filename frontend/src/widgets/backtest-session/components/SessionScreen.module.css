@@ -3,17 +3,17 @@
 }
 
 @media (min-width: 1101px) {
-  .liveTerminal:has(> :global(.marg) > :global(.panel-tabs)) {
+  .liveTerminal:has(> :global(.marg) > :global(.panel-heading)) {
     --terminal-header-height: calc(31px + var(--s2) + 1px);
   }
 
-  .liveTerminal:has(> :global(.marg) > :global(.panel-tabs)) :global(.chart-top),
-  .liveTerminal :global(.panel-tabs) {
+  .liveTerminal:has(> :global(.marg) > :global(.panel-heading)) :global(.chart-top),
+  .liveTerminal :global(.panel-heading) {
     flex-shrink: 0;
     min-height: var(--terminal-header-height);
   }
 
-  .liveTerminal:has(> :global(.marg) > :global(.panel-tabs)) :global(.chart-top) {
+  .liveTerminal:has(> :global(.marg) > :global(.panel-heading)) :global(.chart-top) {
     flex-wrap: nowrap;
   }
 
