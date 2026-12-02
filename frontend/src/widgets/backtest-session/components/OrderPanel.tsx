@@ -550,7 +550,7 @@ export function OrderPanel({
   ];
 
   return (
-    <div className="order-panel">
+    <div className="order-panel" data-order-tab={tab}>
       <div className="panel-top" data-tour="term-deposit">
         <div className="lev" ref={leverageRef} data-tour="term-leverage">
           <Button

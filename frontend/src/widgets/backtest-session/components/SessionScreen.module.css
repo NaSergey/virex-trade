@@ -3,18 +3,24 @@
 }
 
 @media (min-width: 1101px) {
-  .liveTerminal:global(.asym.terminal):has(:global(.order-panel)) {
+  .liveTerminal:global(.asym.terminal):has(:global(.order-panel:is([data-order-tab="market"], [data-order-tab="limit"]))) {
     height: auto;
     min-height: max(440px, var(--bt-screen));
     grid-template-rows: minmax(auto, 1fr) auto;
   }
 
   .liveTerminal:global(.asym.terminal) > :global(.marg):has(:global(.order-panel)) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .liveTerminal:global(.asym.terminal) > :global(.marg):has(:global(.order-panel:is([data-order-tab="market"], [data-order-tab="limit"]))) {
     min-height: auto;
     overflow: clip;
   }
 
   .liveTerminal :global(.panel-swap-fill):has(:global(.order-panel)) {
+    flex: 1 0 auto;
     min-height: 0;
   }
 }
