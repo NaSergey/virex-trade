@@ -1628,9 +1628,20 @@
      над ней (владелец 2026-11-17). В эфире строки под графиком нет, и график
      идёт до низа (`.chart-full`). На телефоне — копия над самой таблицей. */
   .table-tabs {
-    display: flex; align-items: stretch; gap: var(--s4);
-    min-height: 30px; margin-top: var(--s2); padding-top: var(--s2);
-    border-top: 1px solid var(--rule);
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s1); margin-top: var(--s2);
+  }
+  .table-tabs .panel-tab {
+    justify-content: center;
+    min-height: 30px;
+    padding: var(--s1);
+    border: 1px solid var(--rule);
+    text-align: center;
+  }
+  .table-tabs .panel-tab.on {
+    background: var(--ink);
+    color: var(--ground);
+    box-shadow: none;
   }
   @media (max-width: 720px) {
     .table-tabs { display: none; }
@@ -6060,7 +6071,12 @@
     overflow-x: auto;
     background: var(--ground);
   }
-  .view-switch-m button { flex: 1 0 auto; }
+  .view-switch-m button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--s1);
+    white-space: normal;
+  }
   :root {
     --t-xl: 26px;
     --t-l: 19px;

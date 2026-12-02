@@ -562,6 +562,21 @@ export function Terminal({
   // Ширина правой колонки — разделителем между графиком и колонкой.
   const [panelWidth, setPanelWidth] = usePanelWidth();
   const gridRef = useRef<HTMLDivElement>(null);
+  const chartHeaderRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    const header = chartHeaderRef.current;
+    if (!hasWatch || !grid || !header) return;
+
+    const update = () => grid.style.setProperty('--chart-header-height', `${header.getBoundingClientRect().height}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      grid.style.removeProperty('--chart-header-height');
+    };
+  }, [hasWatch]);
   // Знаки цены монеты — в эфире и у истории с видимой ценой; скрытую цену масштаб
   // приводит к 100–1000, и ей хватает общего правила.
   const coinDecimals = isLive || (session.dataSource === 'real' && (!session.hidePrice || reveal));
@@ -1473,7 +1488,7 @@ export function Terminal({
             {/* Верхняя панель графика, как у TradingView: монета, таймфреймы, справа —
                 действие страницы, звук, настройки и полный экран. Без заголовка
                 «Таймфрейм» — сами кнопки ТФ и есть подпись себе. */}
-            <div className="chart-top">
+            <div className="chart-top" ref={chartHeaderRef}>
               <div className="chart-top-l">
                 {/* Монета — только в эфире: у истории и тренажёра она одна. Пока
                     список едет — заглушка того же размера, а не пустое место. */}

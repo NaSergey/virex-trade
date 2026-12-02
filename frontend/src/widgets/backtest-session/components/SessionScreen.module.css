@@ -3,6 +3,11 @@
 }
 
 @media (min-width: 1101px) {
+  .liveTerminal :global(.panel-tabs) {
+    flex-shrink: 0;
+    min-height: var(--chart-header-height, 30px);
+  }
+
   .liveTerminal:global(.asym.terminal):has(:global(.order-panel:is([data-order-tab="market"], [data-order-tab="limit"]))) {
     height: auto;
     min-height: max(440px, var(--bt-screen));
