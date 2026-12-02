@@ -172,11 +172,16 @@ export function useLiveFeed(
    * панель ордера мигала заглушками (владелец 2026-11-17). Свежее ляжет поверх.
    */
   const feedKey = `${symbol}|${tf}`;
-  const [seenKey, setSeenKey] = useState(feedKey);
-  if (seenKey !== feedKey) {
-    setSeenKey(feedKey);
-    const known = recallFeed(source, symbol, tf);
-    if (known && known.minutes.length > 0 && minutesState.symbol !== symbol) setMinutesState({ symbol, rows: known.minutes });
+  const [seenFeed, setSeenFeed] = useState({ key: feedKey, enabled });
+  if (seenFeed.key !== feedKey || seenFeed.enabled !== enabled) {
+    const switchedMarket = seenFeed.key !== feedKey;
+    setSeenFeed({ key: feedKey, enabled });
+    // Ставшая неактивной ячейка может ещё не иметь своей истории.
+    // Возвращаем ей свечи, которые успела сохранить основная лента.
+    const known = switchedMarket || enabled ? recallFeed(source, symbol, tf) : undefined;
+    if (known && known.minutes.length > 0 && (minutesState.symbol !== symbol || minutesState.rows.length === 0)) {
+      setMinutesState({ symbol, rows: known.minutes });
+    }
     if (known?.closed && !(closedState?.symbol === symbol && closedState.tf === tf)) {
       setClosedState({ symbol, tf, rows: known.closed.rows, anchor: known.closed.anchor });
     }
