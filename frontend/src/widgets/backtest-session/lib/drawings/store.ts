@@ -1,4 +1,4 @@
-import { DRAWING_COLORS, DRAWING_KINDS, TEXT_MAX, type DPoint, type Drawing } from './types';
+import { DRAWING_COLORS, DRAWING_KINDS, TEXT_MAX, ZONE_PRESETS, hasExactPrice, type DPoint, type Drawing } from './types';
 import { storedPoints } from './geometry';
 
 /**
@@ -45,6 +45,7 @@ function isDrawing(v: unknown): v is Drawing {
     d.points.every(isPoint) &&
     (d.text === undefined || (typeof d.text === 'string' && d.text.length <= TEXT_MAX)) &&
     (d.locked === undefined || typeof d.locked === 'boolean') &&
+    (d.zone === undefined || (d.kind === 'rect' && Object.hasOwn(ZONE_PRESETS, d.zone))) &&
     (d.kind !== 'channel' || d.points.length === 3) &&
     pointsFit(d)
   );
@@ -62,13 +63,13 @@ export function parseDrawings(raw: string | null): Drawing[] {
   }
 }
 
-/** Цена — восемь значащих цифр, время — целые мс: кисть иначе хранила бы хвосты double. */
+/** Точные уровни сохраняются без округления; у свободных фигур достаточно восьми значащих цифр. */
 export function serializeDrawings(drawings: Drawing[]): string {
   return JSON.stringify({
     v: VERSION,
     drawings: drawings.map((d) => ({
       ...d,
-      points: d.points.map((q) => ({ t: Math.round(q.t), p: Number(q.p.toPrecision(8)) })),
+      points: d.points.map((q) => ({ t: Math.round(q.t), p: hasExactPrice(d.kind) ? q.p : Number(q.p.toPrecision(8)) })),
     })),
   });
 }

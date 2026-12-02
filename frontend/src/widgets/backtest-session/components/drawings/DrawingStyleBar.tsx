@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Copy, Lock, LockOpen, Trash2 } from 'lucide-react';
+import { Copy, Crosshair, Lock, LockOpen, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Field';
 import { cn } from '@/shared/lib/utils/css';
-import { COLOR_VAR, DRAWING_COLORS, TEXT_MAX, type Drawing, type DrawingWidth } from '../../lib/drawings/types';
+import { COLOR_VAR, DRAWING_COLORS, TEXT_MAX, ZONE_PRESETS, hasExactPrice, type ZonePreset, type Drawing, type DrawingWidth } from '../../lib/drawings/types';
 
 const WIDTHS: DrawingWidth[] = [1, 2, 3];
 
-type Patch = Partial<Pick<Drawing, 'color' | 'width' | 'text' | 'locked'>>;
+type Patch = Partial<Pick<Drawing, 'color' | 'width' | 'text' | 'locked' | 'zone'>>;
 
 /** Цвет, толщина, текст, закрепление, копия и удаление выделенной фигуры — поверх левого верхнего угла графика. */
 export function DrawingStyleBar({
@@ -18,17 +18,24 @@ export function DrawingStyleBar({
   onStyle,
   onDelete,
   onCopy,
+  onLimit,
+  prices,
+  onPrices,
 }: {
   drawing: Drawing;
   onStyle: (patch: Patch) => void;
   onDelete: () => void;
   onCopy: () => void;
+  onLimit?: () => void;
+  prices?: number[];
+  onPrices?: (prices: number[]) => string | null;
 }) {
   const t = useTranslations('backtest.drawings');
-  // У позиции и диапазона цвет задан смыслом (прибыль/убыток), у Фибоначчи — цветами уровней: выбирать нечего.
-  const fixed = drawing.kind === 'long' || drawing.kind === 'short' || drawing.kind === 'range';
-  const colored = !fixed && drawing.kind !== 'fib';
-  const widths = !fixed;
+  const [editingPrices, setEditingPrices] = useState(false);
+  const position = drawing.kind === 'long' || drawing.kind === 'short';
+  const priceEditable = hasExactPrice(drawing.kind);
+  const colored = drawing.kind !== 'range' && drawing.kind !== 'fib';
+  const widths = drawing.kind !== 'range';
   return (
     <div className="draw-style" role="toolbar" aria-label={t('style')}>
       {/* key — новая фигура начинает поле со своего текста, а не с черновика прежней. */}
@@ -72,6 +79,30 @@ export function DrawingStyleBar({
       >
         {drawing.locked ? <Lock size={15} /> : <LockOpen size={15} />}
       </Button>
+      {drawing.kind === 'rect' && (
+        <select className="draw-zone-select" aria-label={t('zonePreset')} value={drawing.zone ?? ''}
+          onChange={(e) => {
+            const zone = (e.target.value || undefined) as ZonePreset | undefined;
+            onStyle(zone ? { zone, color: ZONE_PRESETS[zone].color } : { zone });
+          }}>
+          <option value="">{t('zonePreset')}</option>
+          {Object.entries(ZONE_PRESETS).map(([key, preset]) => <option key={key} value={key}>{preset.label}</option>)}
+        </select>
+      )}
+      {priceEditable && prices && onPrices && !drawing.locked && (
+        <Button variant="none" className="draw-btn" aria-expanded={editingPrices}
+          aria-label={t('editPrices')} title={t('editPrices')} onClick={() => setEditingPrices((open) => !open)}>
+          <Crosshair size={15} />
+        </Button>
+      )}
+      {position && onLimit && (
+        <Button variant="none" className="draw-limit-button" onClick={onLimit}>
+          <Plus size={14} aria-hidden />{t('prepareLimit')}
+        </Button>
+      )}
+      {editingPrices && prices && onPrices && !drawing.locked && (
+        <DrawingPriceForm prices={prices} onApply={onPrices} onClose={() => setEditingPrices(false)} />
+      )}
       <Button variant="none" className="draw-btn" aria-label={t('clone')} title={`${t('clone')} (Ctrl+C, Ctrl+V)`} onClick={onCopy}>
         <Copy size={15} />
       </Button>
@@ -79,6 +110,48 @@ export function DrawingStyleBar({
         <Trash2 size={15} />
       </Button>
     </div>
+  );
+}
+
+function DrawingPriceForm({ prices, onApply, onClose }: {
+  prices: number[];
+  onApply: (prices: number[]) => string | null;
+  onClose: () => void;
+}) {
+  const t = useTranslations('backtest.drawings');
+  const [values, setValues] = useState(() => prices.map(String));
+  const [error, setError] = useState<string | null>(null);
+  const labels = prices.length === 1 ? ['price'] as const : ['entry', 'stop', 'take'] as const;
+  return (
+    <form
+      className="draw-price-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const error = onApply(values.map((value) => Number(value.trim().replace(',', '.'))));
+        if (error) setError(error);
+        else onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        onClose();
+      }}
+    >
+      {labels.map((label, i) => (
+        <label key={label}>
+          {t(label)}
+          <Input
+            full
+            autoFocus={i === 0}
+            inputMode="decimal"
+            value={values[i]}
+            onChange={(e) => setValues((values) => values.map((v, j) => i === j ? e.target.value : v))}
+          />
+        </label>
+      ))}
+      {error && <p className="neg" role="alert">{error}</p>}
+      <Button type="submit" tight>{t('applyPrices')}</Button>
+    </form>
   );
 }
 

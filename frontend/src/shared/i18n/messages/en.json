@@ -1331,6 +1331,22 @@
       "pendingEntry": "limit"
     },
     "drawings": {
+      "zonePreset": "Zone preset",
+      "favorites": "Favorite tools",
+      "favoriteTool": "Favorite · {tool}",
+      "favoritesEmpty": "Star tools to add them here.",
+      "expandTools": "Expand tools: {tool}",
+      "entry": "Entry",
+      "price": "Price",
+      "positionLong": "Long",
+      "positionShort": "Short",
+      "positionQty": "Qty {qty}",
+      "prepareLimit": "Limit order",
+      "limitAtPrice": "Prepare a limit order at the chart price",
+      "limitOffset": "Set the entry below market for a long or above market for a short, and set a stop.",
+      "editPrices": "Exact prices",
+      "applyPrices": "Apply",
+      "invalidPrice": "Enter a price greater than zero.",
       "toolbar": "Drawing tools",
       "tool": {
         "trend": "Trend line",

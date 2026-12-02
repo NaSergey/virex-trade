@@ -1,10 +1,11 @@
 'use client';
 
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useNonPassiveWheel } from '@/shared/lib/hooks/useNonPassiveWheel';
 import { formatMoney, formatPriceGrouped, formatQty } from '@/shared/lib/utils/format';
-import { DrawingLayer } from './drawings/DrawingLayer';
+import { DrawingLayer, type PositionPreview } from './drawings/DrawingLayer';
 import { COLOR_VAR } from '../lib/drawings/types';
 import { isTypingTarget } from '../lib/drawings/hotkeys';
 import { useDrawingGestures, type ChartDrawingProps, type ChartGeo } from './drawings/useDrawingGestures';
@@ -44,6 +45,7 @@ const MAX_PR = 110;
     края холста, в экранных пикселях. */
 const PRICE_LABEL_GAP_PX = 6;
 const PRICE_LABEL_MARGIN_PX = 4;
+const PRICE_ACTION_PX = 23;
 /** Ширина символа моноширинного шрифта — доля от его кегля. Запасное
     значение на первый кадр, пока calibRef её не измерил по-настоящему
     (см. эффект калибровки ниже); типичный моноширинный шрифт близок к 0.6em. */
@@ -289,6 +291,10 @@ export const ReplayChart = memo(function ReplayChart({
   onClearTake,
   onCancelOrder,
   onCloseGrid,
+  onPriceLimit,
+  priceLimitDisabled = false,
+  positionPreview,
+  onPositionLimit,
   rsi = false,
   ranges,
   defaultCount = DEFAULT_COUNT,
@@ -327,6 +333,10 @@ export const ReplayChart = memo(function ReplayChart({
   onCancelOrder?: (kind: LevelKind, orderId: string) => void;
   /** Кнопка-лесенка на плашке позиции — сетка фиксации (родитель откроет окно). */
   onCloseGrid?: (tradeId: string) => void;
+  onPriceLimit?: (price: number) => void;
+  priceLimitDisabled?: boolean;
+  positionPreview?: PositionPreview;
+  onPositionLimit?: () => void;
   /**
    * Панель RSI под свечами (индикатор владельца «RSI Divergence», `lib/rsi.ts`).
    * Внутри того же холста, а не отдельным графиком: пан, зум и вертикаль
@@ -421,6 +431,8 @@ export const ReplayChart = memo(function ReplayChart({
   const priceTagRef = useRef<SVGGElement>(null);
   const priceTagBox = useRef<SVGRectElement>(null);
   const priceTagText = useRef<SVGTextElement>(null);
+  const priceActionRef = useRef<SVGForeignObjectElement>(null);
+  const paintedPrice = useRef<number | null>(null);
   const paintLastRef = useRef<() => void>(() => undefined);
   // Ручной зум цены — null, пока не тронут (тогда диапазон авто-подгоняется
   // под видимые свечи); сброс — двойной клик, как у span в RangeCheckChart.
@@ -729,7 +741,8 @@ export const ReplayChart = memo(function ReplayChart({
     maxLabelChars > 0
       ? clamp(maxLabelChars * charRatio * px(10) + px(PRICE_LABEL_GAP_PX) + px(PRICE_LABEL_MARGIN_PX), MIN_PR, MAX_PR)
       : DEFAULT_PR;
-  const PW = W - PR;
+  const priceActionWidth = onPriceLimit ? px(PRICE_ACTION_PX) : 0;
+  const PW = W - PR - priceActionWidth;
 
   const slot = count > 0 ? PW / count : PW;
   useEffect(() => {
@@ -1482,6 +1495,12 @@ export const ReplayChart = memo(function ReplayChart({
     const shown = bar != null && py >= PT && py <= plotBottom;
     line.style.display = shown ? '' : 'none';
     tag.style.display = shown ? '' : 'none';
+    const action = priceActionRef.current;
+    paintedPrice.current = shown ? bar?.c ?? null : null;
+    if (action) {
+      action.style.display = shown ? '' : 'none';
+      action.setAttribute('y', String(py - px(PRICE_ACTION_PX / 2)));
+    }
     if (!bar || !shown) return;
     line.setAttribute('y1', String(py));
     line.setAttribute('y2', String(py));
@@ -1696,6 +1715,8 @@ export const ReplayChart = memo(function ReplayChart({
                 interactive={!drawing.tool}
                 ruler={draw.ruler}
                 geo={{ xOf: xOfTime, yOf: y, px, PW, top: PT, bottom: plotBottom, tfMs, candles, priceDecimals }}
+                positionPreview={positionPreview}
+                onPositionLimit={onPositionLimit}
                 onShapeDown={draw.startShape}
                 onAnchorDown={draw.startAnchor}
               />
@@ -2086,7 +2107,7 @@ export const ReplayChart = memo(function ReplayChart({
             чаще всего, и подпись входа рядом не должна её закрывать. Высоту,
             цвет и число пишет paintLast. */}
         <g ref={priceTagRef} pointerEvents="none">
-          <rect ref={priceTagBox} x={PW} width={W - PW} height={px(16)} />
+          <rect ref={priceTagBox} x={PW} width={PR} height={px(16)} />
           <text
             ref={priceTagText}
             x={PW + px(PRICE_LABEL_GAP_PX)}
@@ -2104,6 +2125,25 @@ export const ReplayChart = memo(function ReplayChart({
             шкала RSI не тянется. */}
         <rect x={PW} y={0} width={W - PW} height={plotBottom} fill="transparent" style={{ cursor: 'ns-resize' }} />
         {rsi && <rect x={PW} y={rsiTop} width={W - PW} height={rsiH} fill="transparent" style={{ cursor: 'ns-resize' }} />}
+
+        {onPriceLimit && (
+          <foreignObject ref={priceActionRef} x={W - priceActionWidth} width={priceActionWidth} height={px(PRICE_ACTION_PX)}>
+            <button
+              type="button"
+              className="chart-price-action"
+              disabled={priceLimitDisabled}
+              aria-label={t('drawings.limitAtPrice')}
+              title={t('drawings.limitAtPrice')}
+              onPointerDown={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={() => {
+                if (paintedPrice.current != null) onPriceLimit(paintedPrice.current);
+              }}
+            >
+              <Plus size={13} aria-hidden />
+            </button>
+          </foreignObject>
+        )}
 
         {legend && (
           // Обводка цветом фона — чтобы строка читалась поверх свечей, которые под ней проходят.

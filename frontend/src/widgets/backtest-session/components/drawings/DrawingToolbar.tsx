@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Brush,
   ChartBarBig,
+  ChevronRight,
   Circle,
   Flag,
   Eye,
@@ -23,6 +24,7 @@ import {
   Route,
   RulerDimensionLine,
   Spline,
+  Star,
   Square,
   SeparatorVertical,
   Slash,
@@ -35,6 +37,7 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
+import { usePersistentValue } from '@/shared/lib/storage/usePersistentValue';
 import { cn } from '@/shared/lib/utils/css';
 import { TOOL_KEYS, toolShortcut } from '../../lib/drawings/hotkeys';
 import { SPEEDS } from '../../lib/playback';
@@ -147,15 +150,16 @@ const REPLAY_KEYS = [
 
 /** Номер «группы» шпаргалки в общем состоянии открытого списка. */
 const KEYS_MENU = -1;
+const FAVORITES_MENU = -2;
+const FAVORITES_DEFAULT = 'hray,rect,long,short';
+const decodeFavorites = (raw: string | null) => raw ?? FAVORITES_DEFAULT;
+const encodeFavorites = (value: string) => value;
 
 /**
  * Полоса инструментов слева от графика; на узком экране — лента над ним (CSS).
  * Группа помнит последний взятый из неё инструмент и показывает его иконку.
  *
- * Первое нажатие берёт инструмент, второе — по уже взятому — открывает список
- * остальных инструментов группы. Отдельной стрелки у кнопки нет: она теснила
- * полосу и читалась как лишняя точка. Снять инструмент — второе нажатие у
- * инструмента без группы, нажатие на взятый в списке или Esc.
+ * Основная кнопка берёт последний инструмент группы, стрелка открывает список.
  */
 export function DrawingToolbar({
   tool,
@@ -183,6 +187,10 @@ export function DrawingToolbar({
   const [lastOf, setLastOf] = useState<Record<number, ToolId>>({});
   const [open, setOpen] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const [saved, setSaved] = usePersistentValue('virex:drawings:favorites', decodeFavorites, FAVORITES_DEFAULT, encodeFavorites);
+  const favorites = saved.split(',').filter((id): id is ToolId => Object.hasOwn(TOOL_ICON, id));
+  const toggleFavorite = (id: ToolId) =>
+    setSaved((favorites.includes(id) ? favorites.filter((item) => item !== id) : [...favorites, id]).join(','));
 
   useEffect(() => {
     if (open == null) return;
@@ -199,17 +207,47 @@ export function DrawingToolbar({
     onTool(id);
   };
 
-  const press = (gi: number, group: ToolId[], current: ToolId) => {
-    if (tool !== current) {
-      pick(gi, current);
-      return;
-    }
-    if (group.length > 1) setOpen(open === gi ? null : gi);
-    else onTool(null);
-  };
+  const openMenu = (id: number) => setOpen((current) => current === id ? null : id);
+
+  const renderTools = (items: ToolId[]) => items.map((id) => {
+    const Glyph = TOOL_ICON[id];
+    const starred = favorites.includes(id);
+    return (
+      <div key={id} className="draw-menu-row">
+        <Button variant="none" className={cn('draw-item', tool === id && 'on')} onClick={() => pick(GROUPS.findIndex((group) => group.includes(id)), id)}>
+          <Glyph size={ICON} />
+          <span>{t(`tool.${id}`)}</span>
+          {toolShortcut(id) && <kbd className="draw-kbd">{toolShortcut(id)}</kbd>}
+        </Button>
+        <Button variant="none" className="draw-favorite"
+          aria-label={t('favoriteTool', { tool: t(`tool.${id}`) })} aria-pressed={starred}
+          onClick={() => toggleFavorite(id)}>
+          <Star size={13} fill={starred ? 'currentColor' : 'none'} />
+        </Button>
+      </div>
+    );
+  });
 
   return (
-    <div className="draw-bar" ref={rootRef} role="toolbar" aria-label={t('toolbar')} data-tour="term-draw">
+    <div className="draw-bar" ref={rootRef} role="toolbar" aria-label={t('toolbar')} data-tour="term-draw"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open != null) {
+          e.stopPropagation();
+          setOpen(null);
+        }
+      }}>
+      <div className="draw-group">
+        <Button variant="none" className={cn('draw-btn', open === FAVORITES_MENU && 'on')}
+          aria-label={t('favorites')} title={t('favorites')} aria-expanded={open === FAVORITES_MENU}
+          onClick={() => openMenu(FAVORITES_MENU)}>
+          <Star size={ICON} />
+        </Button>
+        {open === FAVORITES_MENU && (
+          <div className="draw-menu" role="group" aria-label={t('favorites')}>
+            {favorites.length ? renderTools(favorites) : <p className="draw-favorites-empty">{t('favoritesEmpty')}</p>}
+          </div>
+        )}
+      </div>
       {GROUPS.map((group, gi) => {
         const current = group.includes(tool as ToolId) ? (tool as ToolId) : (lastOf[gi] ?? group[0]);
         const Glyph = TOOL_ICON[current];
@@ -220,26 +258,22 @@ export function DrawingToolbar({
               className={cn('draw-btn', group.includes(tool as ToolId) && 'on')}
               aria-label={t(`tool.${current}`)}
               aria-pressed={tool === current}
-              aria-haspopup={group.length > 1 ? 'menu' : undefined}
-              aria-expanded={group.length > 1 ? open === gi : undefined}
               aria-keyshortcuts={toolShortcut(current) ?? undefined}
               title={withKey(t(`tool.${current}`), toolShortcut(current))}
-              onClick={() => press(gi, group, current)}
+              onClick={() => tool === current ? onTool(null) : pick(gi, current)}
             >
               <Glyph size={ICON} />
             </Button>
+            {group.length > 1 && (
+              <Button variant="none" className="draw-group-toggle"
+                aria-label={t('expandTools', { tool: t(`tool.${group[0]}`) })} aria-expanded={open === gi}
+                onClick={() => openMenu(gi)}>
+                <ChevronRight size={9} aria-hidden />
+              </Button>
+            )}
             {open === gi && (
-              <div className="draw-menu" role="menu">
-                {group.map((id) => {
-                  const G = TOOL_ICON[id];
-                  return (
-                    <Button key={id} variant="none" role="menuitem" className={cn('draw-item', tool === id && 'on')} onClick={() => (tool === id ? (setOpen(null), onTool(null)) : pick(gi, id))}>
-                      <G size={ICON} />
-                      <span>{t(`tool.${id}`)}</span>
-                      {toolShortcut(id) && <kbd className="draw-kbd">{toolShortcut(id)}</kbd>}
-                    </Button>
-                  );
-                })}
+              <div className="draw-menu" role="group" aria-label={t(`tool.${group[0]}`)}>
+                {renderTools(group)}
               </div>
             )}
           </div>

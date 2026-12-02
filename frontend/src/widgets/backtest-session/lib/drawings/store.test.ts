@@ -35,6 +35,13 @@ describe('store', () => {
     expect(back).toHaveLength(1);
     expect(back[0].points[0].p).toBe(100.12346);
   });
+  it('сохраняет точную цену уровня и шаблон прямоугольника после перезагрузки', () => {
+    const level: Drawing = { ...line, kind: 'hline', points: [{ t: 1, p: 100.123456789 }] };
+    const zone: Drawing = { ...line, id: 'zone', kind: 'rect', zone: 'fvg' };
+    const [savedLevel, savedZone] = parseDrawings(serializeDrawings([level, zone]));
+    expect(savedLevel.points[0].p).toBe(level.points[0].p);
+    expect(savedZone.zone).toBe('fvg');
+  });
   it('битый JSON и чужая версия дают пустой список', () => {
     expect(parseDrawings('{oops')).toEqual([]);
     expect(parseDrawings(JSON.stringify({ v: 99, drawings: [line] }))).toEqual([]);

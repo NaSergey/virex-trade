@@ -40,6 +40,7 @@ import { terminalIntl, timeLabelFormats } from '../lib/time-labels';
 import { CLOSE_GRID_FIRST_ID, CLOSE_GRID_LAST_ID, closeGridLevels, initCloseGrid, type CloseGridDraft } from '../lib/close-grid';
 import { draftLevels } from '../lib/draft-levels';
 import { positionLevels, tradeMarkers } from '../lib/chart-levels';
+import type { Drawing } from '../lib/drawings/types';
 import { drawingScope } from '../lib/drawings/store';
 import { atrOf, findRanges, toChartRanges, type ChartRange } from '../lib/ranges';
 import { entryGridTable, gridOrderCount } from '../lib/level-table';
@@ -55,6 +56,8 @@ import {
   fromScreen,
   gridPrices,
   levelDirection,
+  levelImpact,
+  previewSize,
   trailDistOf,
   toInput,
   roundLevel,
@@ -912,6 +915,67 @@ export function Terminal({
     }
   };
 
+  const showLimitTicket = () => {
+    if (orderTab !== 'limit') switchOrderTab('limit');
+    setChartSettingsOpen(false);
+    setCloseGrid(null);
+    setLimitHint(null);
+  };
+
+  const preparePriceLimit = (raw: number) => {
+    const price = roundLevel(raw, chartDecimals);
+    if (orderBusy || replay.ended || !(price > 0)) return;
+    showLimitTicket();
+    setLimitDraft((prev) => ({
+      ...prev,
+      ...(orderTab === 'limit' && screenPrice != null
+        ? applyEntryChange(prev, String(price), screenPrice)
+        : { entry: String(price), stop: '', take: '' }),
+    }));
+    if (screenPrice != null && price === roundLevel(screenPrice, chartDecimals)) {
+      setLimitHint(t('drawings.limitOffset'));
+    }
+  };
+
+  const positionPrices = (drawing: Drawing) =>
+    drawing.points.map(({ p }) => roundLevel(toScreen(p, scale), chartDecimals));
+
+  const editDrawingPrices = (drawing: Drawing, prices: number[]) => {
+    const rounded = chartDecimals == null ? prices : prices.map((price) => roundLevel(price, chartDecimals));
+    if (rounded.some((price) => !Number.isFinite(price) || price <= 0)) return t('drawings.invalidPrice');
+    if (drawing.kind === 'long' || drawing.kind === 'short') {
+      const error = checkGridLevels(drawing.kind, [rounded[0]], rounded[1], rounded[2]);
+      if (error) return t(error);
+    }
+    drawings.setPrices(rounded.map((price) => fromScreen(price, scale)));
+    return null;
+  };
+
+  const preparePositionLimit = (drawing: Drawing) => {
+    if (orderBusy || replay.ended || (drawing.kind !== 'long' && drawing.kind !== 'short')) return;
+    const [entry, stop, take] = positionPrices(drawing);
+    if (![entry, stop, take].every((price) => Number.isFinite(price) && price > 0)) return;
+    showLimitTicket();
+    setLimitDraft((prev) => ({ ...prev, entry: String(entry), stop: String(stop), take: String(take) }));
+    const error = checkGridLevels(drawing.kind, [entry], stop, take)
+      ?? (screenPrice == null ? null : checkEntrySide(drawing.kind, [entry], screenPrice));
+    if (error) setLimitHint(t(error));
+  };
+
+  const positionPreview: ChartProps['positionPreview'] = (side, rawEntry, rawStop, rawTake, mark) => {
+    const entry = fromScreen(roundLevel(rawEntry, chartDecimals), scale);
+    const stop = fromScreen(roundLevel(rawStop, chartDecimals), scale);
+    const take = fromScreen(roundLevel(rawTake, chartDecimals), scale);
+    if (checkGridLevels(side, [entry], stop, take)) return null;
+    const size = previewSize(session.balance, Number(limitDraft.risk), entry, stop, draftLeverage, side, chartQtyStep);
+    return size && {
+      qty: size.qty,
+      reward: levelImpact(side, entry, take, size.qty).usdt,
+      risk: levelImpact(side, entry, stop, size.qty).usdt,
+      pnl: mark == null ? null : levelImpact(side, entry, fromScreen(mark, scale), size.qty).usdt,
+    };
+  };
+
   /** Запуск бота — по цене и моменту терминала, как вход по рынку. */
   const startBot = () => {
     if (!botActions || replay.price == null) return;
@@ -1412,6 +1476,12 @@ export function Terminal({
     onClearTake,
     onCancelOrder,
     onCloseGrid,
+    onPriceLimit: !replay.ended ? preparePriceLimit : undefined,
+    priceLimitDisabled: orderBusy,
+    positionPreview,
+    onPositionLimit: !orderBusy && !replay.ended && drawings.selected
+      ? () => preparePositionLimit(drawings.selected!)
+      : undefined,
     onNeedHistory: replay.loadMoreHistory,
     historyLoading: replay.historyLoading,
     drawing: drawings.chart,
@@ -1554,8 +1624,12 @@ export function Terminal({
               <div className="chart-tools-main">
                 {drawings.selected && !drawings.hidden && (
                   <DrawingStyleBar
+                    key={drawings.selected.id}
                     drawing={drawings.selected}
                     onStyle={drawings.restyle}
+                    onLimit={!orderBusy && !replay.ended ? () => preparePositionLimit(drawings.selected!) : undefined}
+                    prices={drawings.selected.points.map(({ p }) => toScreen(p, scale))}
+                    onPrices={(prices) => editDrawingPrices(drawings.selected!, prices)}
                     onDelete={drawings.deleteSelected}
                     onCopy={() => drawings.copy() && drawings.paste()}
                   />

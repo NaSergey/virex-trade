@@ -1,10 +1,11 @@
 'use client';
 
 import type { PointerEvent, ReactNode } from 'react';
+import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { formatPriceGrouped } from '@/shared/lib/utils/format';
+import { formatMoney, formatPriceGrouped, formatQty } from '@/shared/lib/utils/format';
 import { anchorsOf, extend, fibLevels, placement, positionOutcome, positionStats, rulerStats } from '../../lib/drawings/geometry';
-import { COLOR_VAR, type Drawing } from '../../lib/drawings/types';
+import { COLOR_VAR, ZONE_PRESETS, type Drawing } from '../../lib/drawings/types';
 import type { Ruler } from './useDrawingGestures';
 import { polylineShape, type ShapeCtx } from './shapes/ctx';
 import { renderExtra } from './shapes';
@@ -15,6 +16,10 @@ const ANCHOR_PX = 4;
 const ANCHOR_HIT_PX = 10;
 /** Кегль надписи по толщине фигуры — толщина у текста и есть размер. */
 const TEXT_SIZE = { 1: 11, 2: 13, 3: 16 } as const;
+
+export type PositionPreview = (
+  side: 'long' | 'short', entry: number, stop: number, take: number, mark?: number,
+) => { qty: number; risk: number; reward: number; pnl: number | null } | null;
 
 export interface LayerGeo {
   xOf: (t: number) => number;
@@ -43,6 +48,8 @@ export function DrawingLayer({
   interactive,
   ruler,
   geo,
+  positionPreview,
+  onPositionLimit,
   onShapeDown,
   onAnchorDown,
 }: {
@@ -51,6 +58,8 @@ export function DrawingLayer({
   interactive: boolean;
   ruler: Ruler | null;
   geo: LayerGeo;
+  positionPreview?: PositionPreview;
+  onPositionLimit?: () => void;
   onShapeDown: (d: Drawing, e: PointerEvent<SVGElement>) => void;
   onAnchorDown: (d: Drawing, i: number, e: PointerEvent<SVGElement>) => void;
 }) {
@@ -245,10 +254,22 @@ export function DrawingLayer({
       }
       case 'rect': {
         const x = Math.min(xOf(a.t), xOf(b.t));
-        const y = Math.min(yOf(a.p), yOf(b.p));
-        const w = Math.abs(xOf(b.t) - xOf(a.t));
+        const yy = Math.min(yOf(a.p), yOf(b.p));
+        const right = Math.max(xOf(a.t), xOf(b.t));
+        const preset = d.zone && ZONE_PRESETS[d.zone];
+        const w = (preset ? Math.max(right, PW + px(30)) : right) - x;
         const h = Math.abs(yOf(b.p) - yOf(a.p));
-        return <rect x={x} y={y} width={w} height={h} fill={color} fillOpacity={0.12} stroke={color} strokeWidth={sw} {...hitProps(d)} />;
+        return (
+          <>
+            <rect x={x} y={yy} width={w} height={h} fill={color} fillOpacity={preset ? preset.opacity : 0.12}
+              stroke={color} strokeWidth={sw} {...hitProps(d)} />
+            {preset && (
+              <text x={Math.max(x, 0) + px(5)} y={yy + px(12)} fill={color} pointerEvents="none" {...font}>
+                {preset.label}
+              </text>
+            )}
+          </>
+        );
       }
       case 'fib': {
         // Как в TradingView: у каждого уровня свой цвет, полоса до соседнего
@@ -307,10 +328,39 @@ export function DrawingLayer({
         const yS = yOf(stop.p);
         const s = positionStats(entry.p, stop.p, take.p);
         const zone = (y1: number, y2: number, fill: string) => (
-          <rect x={x0} y={Math.min(y1, y2)} width={w} height={Math.abs(y2 - y1)} fill={fill} fillOpacity={0.16} {...hitProps(d)} />
+          <rect x={x0} y={Math.min(y1, y2)} width={w} height={Math.abs(y2 - y1)} fill={fill} fillOpacity={0.18} stroke={fill} strokeOpacity={0.65} strokeWidth={px(1)} {...hitProps(d)} />
         );
-        // Подпись встаёт у дальнего от входа края зоны — внутри неё, там, где не мешает линии входа.
-        const labelY = (y: number) => (y < yE ? y + px(12) : y - px(4));
+        const formatPrice = (price: number) => formatPriceGrouped(price, geo.priceDecimals);
+        const badge = (label: string, yy: number, tone: string, inside: boolean) => {
+          if (yy < top || yy > bottom || x0 >= PW || x0 + w <= 0) return null;
+          const height = px(18);
+          const action = inside && interactive && d.id === selectedId ? onPositionLimit : undefined;
+          const actionWidth = action ? px(23) : 0;
+          const naturalWidth = px(12 + label.length * 6.2);
+          const width = Math.min(naturalWidth, PW - px(8) - actionWidth);
+          const left = Math.max(px(4), Math.min(x0 + (w - width - actionWidth) / 2, PW - width - actionWidth - px(4)));
+          const offset = yy < yE ? -height - px(3) : px(3);
+          const badgeY = inside
+            ? yy - height / 2
+            : yy + offset < top || yy + offset + height > bottom ? yy - offset - height : yy + offset;
+          if (badgeY < top || badgeY + height > bottom || (!inside && Math.abs(badgeY + height / 2 - yE) < height)) return null;
+          return (
+            <g pointerEvents="none">
+              <rect x={left} y={badgeY} width={width} height={height} rx={px(3)} fill={tone} />
+              <text x={left + width / 2} y={badgeY + px(12)} textAnchor="middle"
+                fill="var(--color-background)" fontWeight={650} {...font}
+                textLength={naturalWidth > width ? width - px(8) : undefined} lengthAdjust="spacingAndGlyphs">{label}</text>
+              {action && (
+                <foreignObject x={left + width + px(2)} y={badgeY} width={actionWidth - px(2)} height={height} pointerEvents="auto">
+                  <button type="button" className="chart-price-action" aria-label={t('prepareLimit')} title={t('prepareLimit')}
+                    onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onClick={action}>
+                    <Plus size={12} aria-hidden />
+                  </button>
+                </foreignObject>
+              )}
+            </g>
+          );
+        };
 
         // Как у позиции в TradingView: часть зоны от свечи, где цена дошла до
         // входа, до последней свечи диапазона закрашена поверх плотнее — зелёным,
@@ -318,6 +368,7 @@ export function DrawingLayer({
         // цена не дошла — подсветки нет: сделки не было. Задет тейк или стоп —
         // подсветка встаёт на той свече и дальше вправо не идёт.
         const out = positionOutcome(d.kind, d.points, geo.candles);
+        const preview = positionPreview?.(d.kind, entry.p, stop.p, take.p, out?.p);
         let played: ReactNode = null;
         if (out) {
           const xs = xOf(out.from);
@@ -342,17 +393,18 @@ export function DrawingLayer({
             {zone(yE, yT, 'var(--profit)')}
             {zone(yE, yS, 'var(--loss)')}
             {played}
-            <line x1={x0} x2={x0 + w} y1={yE} y2={yE} stroke="var(--color-fg)" strokeWidth={px(1)} pointerEvents="none" />
-            <text x={x0 + px(4)} y={labelY(yT)} fill="var(--profit)" pointerEvents="none" {...font}>
-              {t('take')} {s.rewardPct.toFixed(2)}%
-            </text>
-            <text x={x0 + px(4)} y={labelY(yS)} fill="var(--loss)" pointerEvents="none" {...font}>
-              {t('stop')} {s.riskPct.toFixed(2)}%
-            </text>
-            {s.rr != null && (
-              <text x={x0 + px(4)} y={yE - px(4)} fill="var(--color-fg)" pointerEvents="none" {...font}>
-                R:R {s.rr.toFixed(2)}
-              </text>
+            <line x1={x0} x2={x0 + w} y1={yE} y2={yE} stroke={color} strokeWidth={sw} pointerEvents="none" />
+            {badge(
+              `${t('take')} ${formatPrice(take.p)} · +${s.rewardPct.toFixed(2)}%${preview == null ? '' : ` · ${formatMoney(preview.reward)} USDT`}`,
+              yT, 'var(--profit)', false,
+            )}
+            {badge(
+              `${t('stop')} ${formatPrice(stop.p)} · −${s.riskPct.toFixed(2)}%${preview == null ? '' : ` · ${formatMoney(preview.risk)} USDT`}`,
+              yS, 'var(--loss)', false,
+            )}
+            {badge(
+              `${t(d.kind === 'long' ? 'positionLong' : 'positionShort')} · ${formatPrice(entry.p)}${s.rr == null ? '' : ` · R:R ${s.rr.toFixed(2)}`}${preview == null ? '' : ` · ${t('positionQty', { qty: formatQty(preview.qty) })}`}${preview?.pnl == null ? '' : ` · P&L ${formatMoney(preview.pnl)}`}`,
+              yE, color, true,
             )}
           </>
         );
@@ -395,7 +447,12 @@ export function DrawingLayer({
           const y = selected.kind === 'vline' ? (top + bottom) / 2 : yOf(q.p);
           return (
             <g key={i}>
-              <circle cx={x} cy={y} r={px(ANCHOR_PX)} fill="var(--color-background)" stroke={COLOR_VAR[selected.color]} strokeWidth={px(1.5)} pointerEvents="none" />
+              {(selected.kind === 'long' || selected.kind === 'short') && i > 0 ? (
+                <rect x={x - px(ANCHOR_PX)} y={y - px(ANCHOR_PX)} width={px(ANCHOR_PX * 2)} height={px(ANCHOR_PX * 2)}
+                  rx={px(1.5)} fill="var(--color-background)" stroke={COLOR_VAR[selected.color]} strokeWidth={px(1.5)} pointerEvents="none" />
+              ) : (
+                <circle cx={x} cy={y} r={px(ANCHOR_PX)} fill="var(--color-background)" stroke={COLOR_VAR[selected.color]} strokeWidth={px(1.5)} pointerEvents="none" />
+              )}
               <circle
                 className="draw-anchor"
                 cx={x}

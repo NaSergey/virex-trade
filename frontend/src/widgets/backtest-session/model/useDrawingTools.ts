@@ -121,9 +121,14 @@ export function useDrawingTools(userId: string, sessionId: string, scale: number
   // Кисть остаётся взятой: штрихов обычно несколько подряд.
   const onToolDone = useCallback(() => setToolState((cur) => (cur === 'brush' ? cur : null)), []);
 
-  const restyle = (patch: Partial<Pick<Drawing, 'color' | 'width' | 'text' | 'locked'>>) => {
-    if (patch.color || patch.width) setStyle((s) => ({ color: patch.color ?? s.color, width: patch.width ?? s.width }));
+  const restyle = (patch: Partial<Pick<Drawing, 'color' | 'width' | 'text' | 'locked' | 'zone'>>) => {
+    if (!patch.zone && (patch.color || patch.width)) setStyle((s) => ({ color: patch.color ?? s.color, width: patch.width ?? s.width }));
     if (selected) upsert({ ...selected, ...patch });
+  };
+
+  const setPrices = (prices: number[]) => {
+    if (!selected || selected.locked || prices.length !== selected.points.length) return;
+    upsert({ ...selected, points: selected.points.map((point, index) => ({ ...point, p: prices[index] })) });
   };
 
   const deleteSelected = useCallback(() => {
@@ -232,6 +237,7 @@ export function useDrawingTools(userId: string, sessionId: string, scale: number
     setTool,
     selected,
     restyle,
+    setPrices,
     deleteSelected,
     hidden,
     setHidden,

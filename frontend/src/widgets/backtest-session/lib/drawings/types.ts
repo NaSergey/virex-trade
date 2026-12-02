@@ -76,7 +76,19 @@ export interface Drawing {
   text?: string;
   /** Закреплённую фигуру можно выделить, но не сдвинуть. */
   locked?: boolean;
+  zone?: ZonePreset;
 }
+
+export const hasExactPrice = (kind: DrawingKind) =>
+  kind === 'hline' || kind === 'hray' || kind === 'cross' || kind === 'long' || kind === 'short';
+
+export const ZONE_PRESETS = {
+  fvg: { label: 'FVG', color: 'violet', opacity: 0.16 },
+  orderBlock: { label: 'Order Block', color: 'amber', opacity: 0.15 },
+  investZone: { label: 'Invest Zone', color: 'green', opacity: 0.18 },
+} as const satisfies Record<string, { label: string; color: DrawingColor; opacity: number }>;
+
+export type ZonePreset = keyof typeof ZONE_PRESETS;
 
 export const DRAWING_KINDS: readonly DrawingKind[] = [
   'hline',

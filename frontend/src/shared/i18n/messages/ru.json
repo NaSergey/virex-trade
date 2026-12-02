@@ -936,6 +936,22 @@
       "pendingEntry": "лимит"
     },
     "drawings": {
+      "zonePreset": "Шаблон зоны",
+      "favorites": "Избранные инструменты",
+      "favoriteTool": "Избранное · {tool}",
+      "favoritesEmpty": "Отметьте инструменты звёздочкой.",
+      "expandTools": "Раскрыть инструменты: {tool}",
+      "entry": "Вход",
+      "price": "Цена",
+      "positionLong": "Лонг",
+      "positionShort": "Шорт",
+      "positionQty": "Кол-во {qty}",
+      "prepareLimit": "Лимитка",
+      "limitAtPrice": "Подготовить лимитку по цене на шкале",
+      "limitOffset": "Лимитный вход для лонга должен быть ниже рынка, для шорта — выше. Уточните цену и стоп.",
+      "editPrices": "Точные цены",
+      "applyPrices": "Применить",
+      "invalidPrice": "Введите цену больше нуля.",
       "toolbar": "Инструменты рисования",
       "tool": {
         "trend": "Линия",
