@@ -937,10 +937,6 @@
     },
     "drawings": {
       "zonePreset": "Шаблон зоны",
-      "favorites": "Избранные инструменты",
-      "favoriteTool": "Избранное · {tool}",
-      "favoritesEmpty": "Отметьте инструменты звёздочкой.",
-      "expandTools": "Раскрыть инструменты: {tool}",
       "entry": "Вход",
       "price": "Цена",
       "positionLong": "Лонг",

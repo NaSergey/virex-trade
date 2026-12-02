@@ -1332,10 +1332,6 @@
     },
     "drawings": {
       "zonePreset": "Zone preset",
-      "favorites": "Favorite tools",
-      "favoriteTool": "Favorite · {tool}",
-      "favoritesEmpty": "Star tools to add them here.",
-      "expandTools": "Expand tools: {tool}",
       "entry": "Entry",
       "price": "Price",
       "positionLong": "Long",
