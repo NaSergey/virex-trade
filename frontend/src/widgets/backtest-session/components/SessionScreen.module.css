@@ -1,0 +1,20 @@
+.liveTerminal :global(.order-panel) {
+  padding-inline: var(--s2);
+}
+
+@media (min-width: 1101px) {
+  .liveTerminal:global(.asym.terminal):has(:global(.order-panel)) {
+    height: auto;
+    min-height: max(440px, var(--bt-screen));
+    grid-template-rows: minmax(auto, 1fr) auto;
+  }
+
+  .liveTerminal:global(.asym.terminal) > :global(.marg):has(:global(.order-panel)) {
+    min-height: auto;
+    overflow: clip;
+  }
+
+  .liveTerminal :global(.panel-swap-fill):has(:global(.order-panel)) {
+    min-height: 0;
+  }
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import styles from './SessionScreen.module.css';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Settings as SettingsIcon, Volume2, VolumeX } from 'lucide-react';
@@ -1463,7 +1464,7 @@ export function Terminal({
     // возвращается в обычную читательскую колонку сам, через SessionScreen.
     <div className="bt-live">
       <div
-        className={cn('asym terminal', !controlsRow && 'chart-full')}
+        className={cn('asym terminal', !controlsRow && 'chart-full', isLive && styles.liveTerminal)}
         ref={gridRef}
         style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}
       >
