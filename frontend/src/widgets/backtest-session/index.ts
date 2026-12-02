@@ -28,6 +28,8 @@ export {
   useDeleteSession,
   useLiveSymbols,
 } from './api/hooks';
+export { TerminalPreferencesProvider } from './model/TerminalPreferences';
+export { TERMINAL_PREFERENCE_KEYS, type TerminalPreferences } from './model/terminal-preferences';
 export { readLiveSymbol } from './model/useLiveSymbol';
 export { prefetchLiveFeed } from './model/useLiveFeed';
 export {

@@ -2,6 +2,8 @@
 
 import { useCallback, useMemo } from 'react';
 import { usePersistentValue } from '@/shared/lib/storage/usePersistentValue';
+import { useTerminalPreference } from './TerminalPreferences';
+import { TERMINAL_PREFERENCE_KEYS } from './terminal-preferences';
 import { DEFAULT_TIMEFRAME, TIMEFRAMES } from '../lib/candles';
 import { decodeLayout, decodePanes, encodePanes, fillPanes, paneCount, type LayoutId, type Pane } from '../lib/panes';
 
@@ -73,7 +75,7 @@ export type PanesState = ReturnType<typeof usePanes>;
 
 /** Сохранённая раскладка — и для заглушки терминала: она рисует ту же сетку, пока едут данные. */
 function useLayoutValue() {
-  return usePersistentValue<string | null>('virex.terminal.layout', raw, null, encodeLayout);
+  return useTerminalPreference(TERMINAL_PREFERENCE_KEYS.layout, raw, encodeLayout);
 }
 
 export const useStoredLayout = (): LayoutId => decodeLayout(useLayoutValue()[0]);

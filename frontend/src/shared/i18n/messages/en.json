@@ -2111,6 +2111,8 @@
     }
   },
   "terminal": {
+    "loading": "Loading…",
+    "coinsUnavailable": "Could not load the list of coins",
     "pageTitle": "Terminal",
     "pageLede": "Trading on Bybit with your API key: orders go to the exchange and are filled there.",
     "realBadge": "Bybit · live account",

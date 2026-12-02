@@ -53,23 +53,14 @@ export function DemoTerminal({
     create.mutate({ startBalance: 10_000, hideDate: false, hidePrice: false, dataSource: 'live' });
   }, [sessions.data, existing, create]);
 
+  const chartActions = connect && (
+    <Button tight className="cue" onClick={() => openSettings('exchange')}>
+      {t('connectExchange')}
+    </Button>
+  );
   const id = existing?.id ?? created;
   if (id)
-    return (
-      <SessionScreen
-        id={id}
-        live
-        multiChart
-        onLeave={() => router.push('/backtest')}
-        chartActions={
-          connect && (
-            <Button tight className="cue" onClick={() => openSettings('exchange')}>
-              {t('connectExchange')}
-            </Button>
-          )
-        }
-      />
-    );
+    return <SessionScreen id={id} live multiChart onLeave={() => router.push('/backtest')} chartActions={chartActions} />;
 
   const error = sessions.error ?? create.error;
   if (error)
@@ -81,5 +72,5 @@ export function DemoTerminal({
         </Button>
       </Wrap>
     );
-  return <TerminalSkeleton live multiChart />;
+  return <TerminalSkeleton live multiChart chartActions={chartActions} />;
 }

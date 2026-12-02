@@ -163,7 +163,7 @@ export const ChartPane = memo(function ChartPane({
         legend={legend}
       />
     );
-  else chart = <ChartSkeleton />;
+  else chart = <ChartSkeleton quiet />;
 
   return (
     <div className={cn('pane', active && 'on')} onPointerDownCapture={activate}>

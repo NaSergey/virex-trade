@@ -1,7 +1,6 @@
 'use client';
 
-import styles from './SessionScreen.module.css';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Settings as SettingsIcon, Volume2, VolumeX } from 'lucide-react';
 import { TagsDialog } from '@/entities/tag';
@@ -97,7 +96,8 @@ import { ChartSettingsPanel } from './ChartSettingsPanel';
 import { ReplayChart, type Level, type LevelKind, type Marker } from './ReplayChart';
 import { SessionSummary } from './SessionSummary';
 import { SessionTrades } from './SessionTrades';
-import { ChartSkeleton, CoinSkeleton, TerminalSkeleton } from './TerminalSkeleton';
+import { ChartSkeleton, CoinSkeleton, TerminalSkeleton, WatchSkeleton } from './TerminalSkeleton';
+import { TerminalFrame, TerminalRailTabs } from './TerminalFrame';
 import { CoinPicker } from './CoinPicker';
 
 /**
@@ -126,16 +126,13 @@ export function SessionScreen({
 }) {
   const t = useTranslations('backtest');
   const { data, error } = useBacktestSession(id);
-  const symbols = useLiveSymbols(live && multiChart);
   if (error)
     return (
       <Wrap page>
         <ErrorNote error={error} fallback={t('loadFailed')} />
       </Wrap>
     );
-  if (!data || (live && multiChart && symbols.isPending)) {
-    return <TerminalSkeleton live={live} multiChart={multiChart} />;
-  }
+  if (!data) return <TerminalSkeleton live={live} multiChart={multiChart} chartActions={chartActions} />;
   if (data.session.status === 'finished')
     return (
       <Wrap page>
@@ -220,6 +217,8 @@ export interface TerminalProps {
   source?: LiveSource;
   /** Монеты графика; не заданы — монеты эфира с сервера. */
   symbols?: LiveSymbol[];
+  /** Ошибка каталога внешнего рынка. */
+  symbolsError?: Error | null;
   /** Знаков цены монеты; не задано — по списку монет эфира. */
   decimalsOf?: (symbol: string) => number | undefined;
   /** Шаг лота монеты (0 — не округлять); не задано — по списку монет эфира. */
@@ -286,6 +285,7 @@ export function Terminal({
   onLeave,
   source,
   symbols,
+  symbolsError: externalSymbolsError,
   decimalsOf: decimalsOfProp,
   qtyStepOf: qtyStepOfProp,
   priceOf: priceOfProp,
@@ -352,8 +352,9 @@ export function Terminal({
   const symbolShown = !session.hideSymbol || reveal;
   const coinPrefix = (sym: string) => (symbolShown ? `${sym} · ` : '');
   // Рынок — свой у того, кто его передал (биржа); иначе монеты и цены эфира с сервера.
-  const { data: symbolsData } = useLiveSymbols(isLive && !symbols);
+  const { data: symbolsData, error: liveSymbolsError } = useLiveSymbols(isLive && symbols == null && source == null);
   const coins = symbols ?? symbolsData?.symbols;
+  const symbolsError = source ? externalSymbolsError : liveSymbolsError;
 
   /**
    * Сетка графиков (спека 2026-11-17): активный график — это график терминала,
@@ -560,26 +561,12 @@ export function Terminal({
    */
   const [railPanel, setRailPanel] = useRailPanel();
   const watchSource = (source ?? SESSION_SOURCE).tickers;
-  const hasWatch = watchlist && isLive && watchSource != null && (coins?.length ?? 0) > 1;
+  const hasWatch = watchlist && isLive && watchSource != null && (multiChart || (coins?.length ?? 0) > 1);
   const panel: RailPanel = railPanel === 'watch' && hasWatch ? 'watch' : 'order';
   // Ширина правой колонки — разделителем между графиком и колонкой.
   const [panelWidth, setPanelWidth] = usePanelWidth();
   const gridRef = useRef<HTMLDivElement>(null);
   const chartHeaderRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const grid = gridRef.current;
-    const header = chartHeaderRef.current;
-    if (!hasWatch || !grid || !header) return;
-
-    const update = () => grid.style.setProperty('--chart-header-height', `${header.getBoundingClientRect().height}px`);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(header, { box: 'border-box' });
-    return () => {
-      observer.disconnect();
-      grid.style.removeProperty('--chart-header-height');
-    };
-  }, [hasWatch]);
   // Знаки цены монеты — в эфире и у истории с видимой ценой; скрытую цену масштаб
   // приводит к 100–1000, и ей хватает общего правила.
   const coinDecimals = isLive || (session.dataSource === 'real' && (!session.hidePrice || reveal));
@@ -900,7 +887,7 @@ export function Terminal({
 
   // Панель ордера ждёт только своего: открытия. Правки, доборы и закрытия уже
   // открытых сделок её не блокируют.
-  const orderBusy = openM.isPending || finishM.isPending || !replay.ready;
+  const orderBusy = openM.isPending || finishM.isPending || !replay.ready || (source != null && !symbols?.length);
   // «Не раньше входа» — отрицанием: у позиции биржи время входа бывает неизвестно
   // (NaN), и запирать её закрытие из-за этого нельзя.
   const canClose = (trade: BacktestTrade) => !(Date.parse(trade.entryTime) >= replay.cursor);
@@ -1481,10 +1468,12 @@ export function Terminal({
     // (см. комментарий у SessionScreen). Итог той же сессии после завершения
     // возвращается в обычную читательскую колонку сам, через SessionScreen.
     <div className="bt-live">
-      <div
-        className={cn('asym terminal', !controlsRow && 'chart-full', isLive && styles.liveTerminal)}
-        ref={gridRef}
-        style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}
+      <TerminalFrame
+        live={isLive}
+        fullChart={!controlsRow}
+        panelWidth={panelWidth}
+        gridRef={gridRef}
+        chartHeaderRef={hasWatch ? chartHeaderRef : undefined}
       >
         <div className="terminal-main">
           <div className="terminal-chart" ref={chartRef}>
@@ -1608,7 +1597,7 @@ export function Terminal({
                 ) : replay.ready ? (
                   <ReplayChart {...mainChart} />
                 ) : (
-                  <ChartSkeleton />
+                  <ChartSkeleton quiet={multiChart && isLive} />
                 )}
               </div>
             </div>
@@ -1653,27 +1642,14 @@ export function Terminal({
               по высоте не отнимают. Настройки и сетка фиксации стоят поверх
               вкладки; нажатие на вкладку их закрывает. */}
           {hasWatch && (
-            <div className="panel-tabs" role="tablist" aria-label={t('rail.label')}>
-              {(['order', 'watch'] as const).map((id) => {
-                const on = !chartSettingsOpen && !gridTrade && panel === id;
-                return (
-                  <Button
-                    key={id}
-                    variant="none"
-                    role="tab"
-                    aria-selected={on}
-                    className={cn('panel-tab', on && 'on')}
-                    onClick={() => {
-                      setChartSettingsOpen(false);
-                      setCloseGrid(null);
-                      setRailPanel(id);
-                    }}
-                  >
-                    {t(`rail.${id}`)}
-                  </Button>
-                );
-              })}
-            </div>
+            <TerminalRailTabs
+              value={chartSettingsOpen || gridTrade ? null : panel}
+              onChange={(next) => {
+                setChartSettingsOpen(false);
+                setCloseGrid(null);
+                setRailPanel(next);
+              }}
+            />
           )}
           <div
             key={chartSettingsOpen ? 'settings' : gridTrade ? 'grid' : panel === 'watch' ? 'watch' : 'order'}
@@ -1714,8 +1690,12 @@ export function Terminal({
                 isPending={closeGridM.isPending}
                 error={closeGridM.error}
               />
-            ) : panel === 'watch' && hasWatch && coins && watchSource ? (
-              <Watchlist coins={coins} value={symbol} source={watchSource} decimalsOf={decimalsOf} onPick={switchSymbol} />
+            ) : panel === 'watch' && watchSource ? (
+              coins ? (
+                <Watchlist coins={coins} value={symbol} source={watchSource} decimalsOf={decimalsOf} onPick={switchSymbol} />
+              ) : (
+                <WatchSkeleton quiet error={symbolsError} />
+              )
             ) : (
               <>
                 <OrderPanel
@@ -1793,7 +1773,7 @@ export function Terminal({
             ))}
           </div>
         )}
-      </div>
+      </TerminalFrame>
 
       {closeM.isError && closeM.variables && (
         <p className="neg">

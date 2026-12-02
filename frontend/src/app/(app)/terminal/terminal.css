@@ -1,0 +1,4 @@
+/* Таблица позиций приходит позже экрана и может добавить прокрутку документа. */
+html:has([data-terminal-route]) {
+  scrollbar-gutter: stable;
+}

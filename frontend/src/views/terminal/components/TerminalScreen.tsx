@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui/Button';
 import { ErrorNote } from '@/shared/ui/ErrorNote';
 import { Wrap } from '@/shared/ui/Wrap';
 import { useTerminalAccess } from '@/entities/terminal';
-import { Terminal, TerminalSkeleton, type SessionDetail } from '@/widgets/backtest-session';
+import { prefetchLiveFeed, readLiveSymbol, Terminal, TerminalSkeleton, type SessionDetail } from '@/widgets/backtest-session';
 import { EXCHANGE_SOURCE, terminalStateQuery, useTerminalState, useTerminalSymbols } from '../api/hooks';
 import { positionKey, type TerminalState, type TerminalSymbol } from '../api/types';
 import { toDetail, type ExchangeDetail, type PositionMeta } from '../lib/adapt';
@@ -19,9 +19,6 @@ import { ExchangeHistory } from './ExchangeHistory';
 
 /** Сколько последних закрытых сделок журнала отмечать стрелками на графике. */
 const MARKED_TRADES = 100;
-
-/** Если список монет Bybit недоступен, монет нет вовсе — а не монеты эфира с рынка продукта. */
-const NO_SYMBOLS: TerminalSymbol[] = [];
 
 /**
  * Что о позициях знаем мы, а не биржа, — по порядку позиций. Функция модуля:
@@ -56,6 +53,9 @@ const sounds = (was: SessionDetail, next: SessionDetail) =>
 export function TerminalScreen() {
   const qc = useQueryClient();
   const symbols = useTerminalSymbols();
+  useEffect(() => {
+    void prefetchLiveFeed(readLiveSymbol(), EXCHANGE_SOURCE).catch(() => undefined);
+  }, []);
   // Начало — из кэша: вернувшийся на терминал видит снимок сразу, без заглушки.
   const [data, setData] = useState(() => qc.getQueryData(terminalStateQuery.queryKey));
   const [error, setError] = useState<Error | null>(() => qc.getQueryState(terminalStateQuery.queryKey)?.error ?? null);
@@ -70,11 +70,11 @@ export function TerminalScreen() {
     <>
       <StateFeed onChange={feed} />
       {data && !symbols.isPending ? (
-        <ExchangeTerminal state={data} symbols={symbols.data?.symbols ?? NO_SYMBOLS} stale={error != null} />
+        <ExchangeTerminal state={data} symbols={symbols.data?.symbols} symbolsError={symbols.error} stale={error != null} />
       ) : !data && error ? (
         <StateError error={error} />
       ) : (
-        <TerminalSkeleton live leave={false} multiChart />
+        <TerminalSkeleton live leave={false} multiChart balance={data?.balance} />
       )}
     </>
   );
@@ -118,9 +118,10 @@ function StateError({ error }: { error: Error }) {
  * - стоп за тейками и стоп после исполнения сетки входа ведёт worker (не экран);
  * - кнопки «К списку» нет — уходить некуда.
  */
-function ExchangeTerminal({ state, symbols, stale }: {
+function ExchangeTerminal({ state, symbols, symbolsError, stale }: {
   state: TerminalState;
-  symbols: TerminalSymbol[];
+  symbols: TerminalSymbol[] | undefined;
+  symbolsError: Error | null;
   stale: boolean;
 }) {
   const tt = useTranslations('terminal');
@@ -150,9 +151,9 @@ function ExchangeTerminal({ state, symbols, stale }: {
     return toDetail(state, meta, journal?.trades ?? []);
   }, [state, journal, metas]);
 
-  const decimals = useMemo(() => new Map(symbols.map((s) => [s.symbol, s.decimals])), [symbols]);
+  const decimals = useMemo(() => new Map(symbols?.map((s) => [s.symbol, s.decimals])), [symbols]);
   const decimalsOf = useCallback((symbol: string) => decimals.get(symbol), [decimals]);
-  const qtySteps = useMemo(() => new Map(symbols.map((s) => [s.symbol, s.qtyStep])), [symbols]);
+  const qtySteps = useMemo(() => new Map(symbols?.map((s) => [s.symbol, s.qtyStep])), [symbols]);
   const qtyStepOf = useCallback((symbol: string) => qtySteps.get(symbol) ?? 0, [qtySteps]);
   // Цена монеты, которой нет на графике, — маркировка биржи из того же снимка счёта.
   const priceOf = (symbol: string) => state.positions.find((p) => p.symbol === symbol)?.markPrice ?? null;
@@ -167,6 +168,7 @@ function ExchangeTerminal({ state, symbols, stale }: {
         actions={actions}
         source={EXCHANGE_SOURCE}
         symbols={symbols}
+        symbolsError={symbolsError}
         decimalsOf={decimalsOf}
         qtyStepOf={qtyStepOf}
         priceOf={priceOf}

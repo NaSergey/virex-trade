@@ -1,6 +1,8 @@
 'use client';
 
 import { usePersistentValue } from '@/shared/lib/storage/usePersistentValue';
+import { useTerminalPreference } from './TerminalPreferences';
+import { TERMINAL_PREFERENCE_KEYS } from './terminal-preferences';
 
 const decodeOn = (raw: string | null) => raw !== '0';
 const encodeOn = (on: boolean) => (on ? null : '0');
@@ -60,7 +62,7 @@ const decodeRail = (raw: string | null): RailPanel => (raw === 'watch' ? 'watch'
 const encodeRail = (v: RailPanel) => (v === 'order' ? null : v);
 
 /** Вкладка правой колонки; на устройстве и общая для всех терминалов, как настройки графика. */
-export const useRailPanel = () => usePersistentValue('virex.terminal.rail', decodeRail, 'order', encodeRail);
+export const useRailPanel = () => useTerminalPreference(TERMINAL_PREFERENCE_KEYS.rail, decodeRail, encodeRail);
 
 /**
  * Гистограмма объёма у нижнего края поля цены (спека 2026-11-17). Выключена,
@@ -81,4 +83,4 @@ const encodeWidth = (v: number) => (v === PANEL_WIDTH.def ? null : String(Math.r
  * Ширина правой колонки (панель ордера, список монет) — её тянут разделителем между
  * графиком и колонкой (владелец 2026-11-17). На устройстве и общая для всех терминалов.
  */
-export const usePanelWidth = () => usePersistentValue('virex.terminal.panelWidth', decodeWidth, PANEL_WIDTH.def, encodeWidth);
+export const usePanelWidth = () => useTerminalPreference(TERMINAL_PREFERENCE_KEYS.width, decodeWidth, encodeWidth);

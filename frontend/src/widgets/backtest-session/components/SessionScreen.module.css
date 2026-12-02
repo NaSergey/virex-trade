@@ -29,3 +29,48 @@
     min-height: 0;
   }
 }
+
+.loadingLayout {
+  display: contents;
+}
+
+.loadingIndicator {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  color: var(--ink-3);
+}
+
+:global(.replay-chart-wrap) > .loadingIndicator {
+  position: absolute;
+  inset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loadingIndicator svg {
+    animation: terminal-loading 1s linear infinite;
+  }
+}
+
+@keyframes terminal-loading {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 1100px) {
+  .loadingLayout {
+    display: none;
+  }
+
+  .loadingPanes:global(.panes[data-layout]) {
+    display: flex;
+    background: none;
+  }
+
+  .loadingPanes > :global(.pane) {
+    flex: 1;
+  }
+
+  .loadingPanes > :global(.pane:not(:first-child)) {
+    display: none;
+  }
+}
