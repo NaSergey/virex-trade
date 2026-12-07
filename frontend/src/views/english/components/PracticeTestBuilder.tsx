@@ -7,8 +7,30 @@ import { makePracticeTest, type PracticeTest } from '../content/practice-tests';
 export function PracticeTestBuilder({ onSave }: { onSave: (test: PracticeTest) => void }) {
   const [kind, setKind] = useState<'choice' | 'translate'>('choice');
   const [error, setError] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
+
   const example = kind === 'choice' ? 'She ___ here. | is | am | are' : 'Она здесь. | She is here.';
 
+
+  const prompt = [
+    'Составь тест по английскому на указанное ниже правило.',
+    'Правило и примеры: [вставь правило или объяснение из урока]',
+    'Уровень: [A1]. Количество заданий: [10].',
+    kind === 'choice'
+      ? 'В каждой строке: английское предложение с одним пропуском ___ | правильный ответ | неверный вариант | неверный вариант. Верный ответ всегда первый после предложения. Только один вариант должен подходить.'
+      : 'В каждой строке: русское предложение | правильный перевод на английский. Если есть другие естественные переводы с этим правилом, добавь их через |.',
+    'Проверяй указанное правило в каждом задании. Используй лексику выбранного уровня.',
+    'Верни только строки заданий. Без заголовка, нумерации, пояснений и блока кода.',
+  ].join('\n');
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopyStatus('Промпт скопирован.');
+    } catch {
+      setCopyStatus('Выдели и скопируй текст промпта вручную.');
+    }
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -37,6 +59,15 @@ export function PracticeTestBuilder({ onSave }: { onSave: (test: PracticeTest) =
             <option value="translate">Перевод на английский</option>
           </select>
         </label>
+        <label>
+          Промпт для ИИ
+          <textarea rows={8} readOnly value={prompt} onFocus={(event) => event.currentTarget.select()} />
+        </label>
+        <div>
+          <Button type="button" onClick={copyPrompt}>Скопировать промпт</Button>
+          <p role="status">{copyStatus}</p>
+          <p className="muted">Подставь своё правило в скопированный промпт, отправь его ИИ и вставь ответ в поле «Задания».</p>
+        </div>
         <label>
           Задания, по одному на строку
           <textarea name="items" rows={6} maxLength={20000} placeholder={example} required />
