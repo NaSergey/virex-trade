@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { useAnswer, type EnglishState } from '../api/hooks';
 import { COURSE, EXERCISES, SECTION_BY_ID } from '../content';
+import type { PracticeTest } from '../content/practice-tests';
 import type { Exercise } from '../content/types';
 import { nextSection, sectionItems } from '../model/course';
 import { sample, shuffle } from '../model/random';
@@ -16,8 +17,12 @@ export const MISTAKES = 'mistakes';
 const REVISION_SIZE = 15;
 
 /** Задания прогона. Фиксируются на старте: решённая ошибка не должна выпасть из идущего прогона. */
-function itemsFor(id: string, answers: EnglishState['answers']): Exercise[] {
-  if (id === MISTAKES) return shuffle(EXERCISES.filter((e) => answers.get(e.id)?.lastCorrect === false));
+function itemsFor(id: string, answers: EnglishState['answers'], tests: readonly PracticeTest[]): Exercise[] {
+  if (id === MISTAKES) {
+    return shuffle([...EXERCISES, ...tests.flatMap((test) => test.items)].filter((e) => answers.get(e.id)?.lastCorrect === false));
+  }
+  const test = tests.find((entry) => entry.id === id);
+  if (test) return test.items;
   const section = SECTION_BY_ID.get(id);
   if (!section) return [];
   const items = sectionItems(section, EXERCISES);
@@ -33,18 +38,20 @@ const hasPractice = (id: string) => {
 export function PracticeRun({
   id,
   answers,
+  tests,
   onRestart,
 }: {
   id: string;
   answers: EnglishState['answers'];
+  tests: readonly PracticeTest[];
   onRestart: () => void;
 }) {
   const answer = useAnswer();
-  const [items] = useState(() => itemsFor(id, answers));
+  const [items] = useState(() => itemsFor(id, answers, tests));
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<boolean[]>([]);
 
-  const title = id === MISTAKES ? 'Работа над ошибками' : (SECTION_BY_ID.get(id)?.title ?? id);
+  const title = id === MISTAKES ? 'Работа над ошибками' : (tests.find((test) => test.id === id)?.title ?? SECTION_BY_ID.get(id)?.title ?? id);
   const back = (
     <Link className="en-back" href="/english/practice">
       ← Все разделы
@@ -64,7 +71,7 @@ export function PracticeRun({
 
   if (index >= items.length) {
     const right = results.filter(Boolean).length;
-    const next = id === MISTAKES ? null : nextSection(COURSE, id, (s) => hasPractice(s.id));
+    const next = !SECTION_BY_ID.has(id) ? null : nextSection(COURSE, id, (s) => hasPractice(s.id));
     return (
       <section className="en-run">
         {back}
