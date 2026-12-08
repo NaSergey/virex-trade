@@ -59,6 +59,12 @@ function synth(text: string, slow: boolean): void {
 const missing = new Set<string>();
 let playing: HTMLAudioElement | null = null;
 
+export function stopSpeaking(): void {
+  playing?.pause();
+  playing = null;
+  if (canSpeak()) window.speechSynthesis.cancel();
+}
+
 /**
  * Произнести: запись нейросетевого голоса (`model/audio.ts`), а нет записи —
  * голос браузера. Медленно — та же запись на 0.75 без смены высоты голоса.

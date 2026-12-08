@@ -21,7 +21,9 @@ export const SUIT_COLORS: Record<string, [light: string, dark: string]> = {
 export const CHIP_COLORS: Record<Denom, { base: string; dark: string; insert: string }> = {
   1: { base: '#ecebe6', dark: '#a9a79f', insert: '#2f6fd6' },
   5: { base: '#d8423d', dark: '#8f1f1c', insert: '#ffffff' },
+  10: { base: '#427abc', dark: '#25476e', insert: '#ffffff' },
   25: { base: '#35a864', dark: '#1d6a3c', insert: '#ffffff' },
+  50: { base: '#d18c37', dark: '#81501c', insert: '#ffffff' },
   100: { base: '#34363d', dark: '#141519', insert: '#ffffff' },
   500: { base: '#8458e0', dark: '#4c2a94', insert: '#ffffff' },
   1000: { base: '#e2ad35', dark: '#9a6d12', insert: '#3a2a06' },
@@ -57,7 +59,7 @@ export function TableDefs() {
           <path d="M0 0 H9 M0 0 V9" stroke="#fff" strokeOpacity="0.16" strokeWidth="1.2" />
         </pattern>
 
-        {DENOMS.map((d) => (
+        {([...DENOMS, 10, 50] as const).map((d) => (
           <radialGradient key={d} id={`ct-chip-${d}`} cx="0.35" cy="0.3" r="0.9">
             <stop offset="0" stopColor={CHIP_COLORS[d].base} stopOpacity="1" />
             <stop offset="0.7" stopColor={CHIP_COLORS[d].base} />

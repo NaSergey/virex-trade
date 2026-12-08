@@ -1,0 +1,47 @@
+.en-dealer {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+
+.en-dealer > button { justify-self: start; }
+.en-dealer details { padding-block: .35rem; }
+.en-dealer summary { cursor: pointer; }
+.en-dealer-odds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .4rem; }
+.en-dealer-odds dd { margin-inline-start: 0; font-variant-numeric: tabular-nums; }
+
+.en-dealer-table {
+  --ct-aspect: 1.85;
+  --ct-rail: #575047;
+  --g-ink: #f9f4ea;
+  --g-ink-2: #f0e7d8;
+  container-type: inline-size;
+  color: var(--g-ink);
+}
+
+.en-dealer-table .ct-stage { width: 100%; min-height: 310px; }
+.en-dealer-table .ct-felt { inset-inline: 4%; border-radius: 16%; }
+.en-dealer-table .ct-felt-line { border-radius: 15%; }
+.en-dealer-table .ct-logo { display: none; }
+.en-dealer-table .ct-center { padding-top: 30px; }
+.en-dealer-hands { display: grid; gap: .4rem; justify-items: center; }
+.en-dealer-row { display: grid; justify-items: center; gap: .2rem; font-size: .82rem; }
+.en-dealer-wagers, .en-dealer-answer { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.en-dealer-wagers .pk-pot { font-size: .75rem; }
+.en-dealer-answer input {
+  width: min(100%, 24rem);
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  padding: .4rem .6rem;
+}
+
+@media (max-width: 580px) {
+  .en-dealer-table .ct-stage { min-height: 335px; }
+  .en-dealer-table .ct-felt { inset-inline: 0; border-width: 6px; }
+  .en-dealer-hands .pk-board { gap: 3px; }
+}
+
+.en-dealer-live .ct-stage { min-height: 390px; }
+.en-dealer-live .pk-board { flex-wrap: wrap; justify-content: center; max-width: min(70cqw, 590px); }
+.en-dealer-live .en-dealer-wagers { justify-content: center; }

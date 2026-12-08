@@ -4,7 +4,7 @@
  * белая 1, красная 5, зелёная 25, чёрная 100, фиолетовая 500, золотая 1000.
  */
 export const DENOMS = [1000, 500, 100, 25, 5, 1] as const;
-export type Denom = (typeof DENOMS)[number];
+export type Denom = (typeof DENOMS)[number] | 10 | 50;
 
 /** Сколько фишек рисуется в одной стопке — дальше она перестаёт читаться. */
 export const MAX_STACK = 5;
@@ -14,10 +14,10 @@ export const MAX_STACK = 5;
  * номиналам; стопка обрезается сверху — мелочь не видна, но старшие номиналы,
  * по которым читается порядок суммы, остаются.
  */
-export function chipsFor(amount: number, max = MAX_STACK): Denom[] {
+export function chipsFor(amount: number, max = MAX_STACK, denominations: readonly Denom[] = DENOMS): Denom[] {
   const out: Denom[] = [];
   let rest = Math.max(0, Math.floor(amount));
-  for (const d of DENOMS) {
+  for (const d of denominations) {
     while (rest >= d && out.length < max) {
       out.push(d);
       rest -= d;

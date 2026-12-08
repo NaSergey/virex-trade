@@ -18,8 +18,8 @@ const EDGE_STRIPES = [-13, -4.5, 4.5, 13];
  *
  * `width` — ширина в пикселях; высота растёт со стопкой.
  */
-export function ChipStack({ amount, width = 22, max }: { amount: number; width?: number; max?: number }) {
-  const chips = chipsFor(amount, max);
+export function ChipStack({ amount, width = 22, max, denominations }: { amount: number; width?: number; max?: number; denominations?: readonly Denom[] }) {
+  const chips = chipsFor(amount, max, denominations);
   if (!chips.length) return null;
   const h = 2 * RY + T + (chips.length - 1) * T + 1;
   return (
