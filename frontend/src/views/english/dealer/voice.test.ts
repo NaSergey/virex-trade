@@ -1,8 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { listen, speak, stopSpeaking } from '../model/speech';
-import { dealFor, matches } from './model';
+import { audioId } from '../model/audio';
+import { listen } from '../model/speech';
+import { playDealerVoice, stopDealerVoice, DEALER_AUDIO_FILE } from './audio';
+import { dealerVoiceCatalog } from './audio-catalog';
+import recordingIndex from './audio-index.json';
+import { amount, dealFor, matches } from './model';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  stopDealerVoice();
+  vi.unstubAllGlobals();
+});
 
 describe('browser speech integration', () => {
   it('matches a recognised phrase only for the requested payout', () => {
@@ -26,22 +34,45 @@ describe('browser speech integration', () => {
     expect(stopRecognition).toHaveBeenCalledOnce();
   });
 
-  it('uses browser synthesis if the standalone word or dealer phrase has no recording', async () => {
-    const question = dealFor('russian', 0).steps[4];
-    const synthesis = { speak: vi.fn(), cancel: vi.fn(), getVoices: () => [] };
-    vi.stubGlobal('window', { speechSynthesis: synthesis });
-    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
-    vi.stubGlobal('Audio', class {
-      play() { return Promise.reject(new Error('Missing sound recording')); }
-      pause = vi.fn();
+  it('indexes a complete independent MP3 for every hint and plays both forms through Web Audio', async () => {
+    const pack = readFileSync('public' + DEALER_AUDIO_FILE);
+    const clips: Record<string, number[]> = recordingIndex.clips;
+    const catalog = dealerVoiceCatalog();
+    expect(Object.keys(clips)).toHaveLength(catalog.length);
+    for (const { id } of catalog) {
+      const [start, size] = clips[id];
+      expect(pack.subarray(start, start + 3).toString()).toBe('ID3');
+      expect(start + size).toBeLessThanOrEqual(pack.length);
+    }
+
+    const source = { start: vi.fn(), stop: vi.fn(), connect: vi.fn(), disconnect: vi.fn() };
+    const decode = vi.fn().mockResolvedValue({});
+    class Engine {
+      destination = {};
+      resume = vi.fn();
+      createBufferSource = () => source;
+      decodeAudioData = decode;
+    }
+    vi.stubGlobal('window', { AudioContext: Engine });
+    const fetchClip = vi.fn(async (_url: string, options: { headers: { Range: string } }) => {
+      const [start, end] = options.headers.Range.slice(6).split('-').map(Number);
+      return new Response(new Uint8Array(pack.subarray(start, end + 1)), { status: 206 });
     });
-    speak(question.sample, true);
-    await Promise.resolve();
-    speak(question.phrase);
-    await Promise.resolve();
-    expect(synthesis.speak.mock.calls.map(([utterance]) => [utterance.text, utterance.rate]))
-      .toEqual([[question.sample, 0.7], [question.phrase, 0.95]]);
-    stopSpeaking();
-    expect(synthesis.cancel).toHaveBeenCalled();
+    vi.stubGlobal('fetch', fetchClip);
+    const dynamic = amount('', 'The dealer takes', 15);
+    const fractional = amount('', 'The total return is', 62.5);
+    const highBank = amount('', 'The pot is', 4800);
+    const highSplit = amount('', 'Each player gets', 2400);
+    const russianReturn = amount('', 'The total return is', 30300);
+    const hints = [dynamic, fractional, highBank, highSplit, russianReturn];
+    for (const text of hints.flatMap(({ sample, phrase }) => [sample, phrase])) {
+      const [start, size] = clips[audioId(text)];
+      await playDealerVoice(text);
+      expect(fetchClip).toHaveBeenLastCalledWith(DEALER_AUDIO_FILE,
+        expect.objectContaining({ headers: { Range: `bytes=${start}-${start + size - 1}` } }));
+      const actual = decode.mock.lastCall?.[0];
+      expect(Buffer.from(actual)).toEqual(pack.subarray(start, start + size));
+    }
+    expect(source.start).toHaveBeenCalledTimes(hints.length * 2);
   });
 });

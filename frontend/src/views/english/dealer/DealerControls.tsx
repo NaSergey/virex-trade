@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Mic } from 'lucide-react';
 import { PlayingCard } from '@/widgets/card-table';
 import { Button } from '@/shared/ui/Button';
-import { listen, speak, stopSpeaking } from '../model/speech';
+import { listen, stopSpeaking } from '../model/speech';
+import { playDealerVoice, stopDealerVoice } from './audio';
 import { matches, type Question } from './model';
 
 export const denominations = [100, 50, 25, 10, 5] as const;
@@ -42,9 +43,22 @@ export function DealerCall({ question, step, total, onContinue }: { question: Qu
   useEffect(() => () => {
     request.current++;
     stop.current?.();
+    stopDealerVoice();
   }, []);
 
+  async function playHint(text: string) {
+    stopSpeaking();
+    const id = ++request.current;
+    setError('');
+    try {
+      await playDealerVoice(text);
+    } catch {
+      if (request.current === id) setError('Запись не загрузилась. Нажми «Послушать» ещё раз.');
+    }
+  }
+
   function start() {
+    stopDealerVoice();
     stopSpeaking();
     const id = ++request.current;
     setListening(true);
@@ -94,8 +108,8 @@ export function DealerCall({ question, step, total, onContinue }: { question: Qu
         <Button variant="solid" onClick={listening ? () => stop.current?.() : start}>
           <Mic size={16} aria-hidden /> {listening ? 'Остановить' : heard ? 'Сказать ещё раз' : 'Сказать в микрофон'}
         </Button>
-        <Button onClick={() => speak(question.sample, true)} disabled={listening}>Послушать ответ</Button>
-        <Button onClick={() => speak(question.phrase)} disabled={listening}>Послушать фразу дилера</Button>
+        <Button onClick={() => void playHint(question.sample)} disabled={listening}>Послушать ответ</Button>
+        <Button onClick={() => void playHint(question.phrase)} disabled={listening}>Послушать фразу дилера</Button>
       </div>
       <details>
         <summary>Ввести ответ вручную</summary>

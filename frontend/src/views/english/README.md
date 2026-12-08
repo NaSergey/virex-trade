@@ -48,6 +48,12 @@ Friends Starter (SB + WB). Спека — `docs/superpowers/specs/2026-10-21-eng
    nginx поддомена отдаёт `/opt/english-audio/` как `/assets/english-audio/` (`location` в
    `/etc/nginx/conf.d/virex-admin.conf`). Без этого шага на проде звучит голос браузера.
 
+Подсказки дилера используют отдельный пакет записей того же Kokoro `af_heart`.
+После изменения голосовых реплик или диапазона ставок выгрузи каталог через
+`tools/export-dealer-texts.ts`, передай его в `tools/audio.py` с `--voice af_heart`
+и собери пакет через `tools/pack-dealer-audio.py`. Индекс лежит в `dealer/audio-index.json`,
+пакет — в `public/assets/english-dealer-audio/af_heart`. Оба файла выкладываются вместе с кодом.
+
 ## Точки подключения
 
 1. `backend/src/app.module.ts` — `EnglishModule` в `imports`.

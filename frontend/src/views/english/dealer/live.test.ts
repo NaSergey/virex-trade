@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blackjackResult, liveStep, newSession, russianCombinations, type Session } from './live';
+import { dealerVoiceCatalog } from './audio-catalog';
 import { matches, MODES, type Mode } from './model';
 
 function session(mode: Mode, prefix: string, at40?: string): Session {
@@ -9,6 +10,8 @@ function session(mode: Mode, prefix: string, at40?: string): Session {
   if (at40) deck.splice(40, 0, at40);
   return { mode, deck, decisions: [] };
 }
+
+const recordings = new Set(dealerVoiceCatalog().map(({ text }) => text));
 
 function play(session: Session, choose: (actions: string[], prompt: string) => string = (actions) => actions[0]) {
   const questions: string[] = [];
@@ -20,6 +23,8 @@ function play(session: Session, choose: (actions: string[], prompt: string) => s
       expect(matches(stop.question.sample, stop.question)).toBe(true);
       expect(matches(stop.question.phrase, stop.question)).toBe(true);
       expect(matches(stop.question.sample + ' or something else', stop.question)).toBe(false);
+      expect(recordings.has(stop.question.sample), stop.question.sample).toBe(true);
+      expect(recordings.has(stop.question.phrase), stop.question.phrase).toBe(true);
       questions.push(stop.question.phrase);
       session.decisions.push('correct');
     } else {
@@ -67,9 +72,41 @@ describe('live dealer', () => {
     const result = play(round, (actions) => actions.includes('call') ? 'call' : 'check');
     expect(result.table.board).toEqual(['Ac', '8s', '3h', '4c', '9d']);
     expect(result.questions).toContain('Player one wins');
-    const folded = play(session('holdem', 'Ah Kd Ad Kc'), () => 'fold');
+    const folded = play(session('holdem', 'Ah Kd Ad Kc', '3h'), () => 'fold');
     expect(folded.questions.at(-1)).toBe('The winner gets ten dollars');
     expect(folded.table.board).toHaveLength(0);
+    expect(folded.questions).toContain('Player two gets back five dollars');
+  });
+
+  it('announces each live Hold’em contribution, the dealer intake and the running pot', () => {
+    const result = play(session('holdem', 'Ah Kd Ad Kc', '3h'), (actions, prompt) =>
+      prompt.includes('малом блайнде') ? 'raise' : actions.includes('call') ? 'call' : 'check');
+    expect(result.questions.slice(0, 11)).toEqual([
+      'Player one adds five dollars', 'The dealer takes five dollars',
+      'Player two adds ten dollars', 'The dealer takes ten dollars',
+      'The pot is fifteen dollars', 'Player one raises', 'Player one adds fifteen dollars',
+      'The dealer takes fifteen dollars', 'Player two calls', 'Player two adds ten dollars',
+      'The dealer takes ten dollars',
+    ]);
+    expect(result.questions[11]).toBe('The pot is forty dollars');
+    expect(result.questions.every((phrase) => !phrase.startsWith('Pays'))).toBe(true);
+  });
+
+  it('announces banks and payouts above two thousand dollars, including a split', () => {
+    const raiseEachStreet = (actions: string[]) => actions.includes('raise') ? 'raise' : actions[0];
+    const playBigBank = (prefix: string) => {
+      const round = session('holdem', prefix, 'As');
+      for (const [index, card] of [[20, '2d'], [21, '4d'], [22, '6d'], [30, '8d'], [31, '9d'], [32, '7d']] as const) {
+        const other = round.deck.indexOf(card);
+        [round.deck[index], round.deck[other]] = [round.deck[other], round.deck[index]];
+      }
+      return play(round, raiseEachStreet).questions;
+    };
+    const split = playBigBank('2c 3c 4c 5c 6c Th Jh Qh 7c Kh 8c Ah');
+    expect(split).toContain('The pot is four thousand eight hundred dollars');
+    expect(split).toContain('Each player gets two thousand four hundred dollars');
+    const winner = playBigBank('Ac Kc Ad Kd 6c 2h 3h 4h 7c Qh 8c Js');
+    expect(winner).toContain('The winner gets four thousand eight hundred dollars');
   });
 
   it('settles every mode across shuffled deals while keeping one unique deck and valid decisions', () => {

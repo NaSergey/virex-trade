@@ -265,7 +265,10 @@ function* blackjack(deck: string[]): Flow {
 function* holdem(deck: string[]): Flow {
   const player = [deck[0], deck[2]], other = [deck[1], deck[3]], board: string[] = [];
   let revealed = false;
-  const stakes = [5, 10];
+  const level = rankOf(deck[40]);
+  const small = level === 14 ? 100 : level % 2 ? 5 : 10;
+  const big = small * 2;
+  const stakes = [0, 0];
   const table = () => snapshot([
     { label: 'Игрок 1 · Баттон', cards: player, visible: revealed ? 2 : 0 },
     { label: 'Игрок 2', cards: other, visible: revealed ? 2 : 0 },
@@ -277,66 +280,90 @@ function* holdem(deck: string[]): Flow {
     { name: 'turn', cards: [deck[9]] },
     { name: 'river', cards: [deck[11]] },
   ];
-  function* spokenAction(seat: number, id: string): Flow {
-    const word = { bet: 'bet', check: 'check', call: 'call', raise: 'raise', fold: 'fold' }[id] ?? id;
-    yield announce(say('Объяви действие игрока ' + seat + '.', word, 'Player ' + (seat === 1 ? 'one' : 'two') + ' ' + word + 's'));
+  const playerName = (seat: number) => seat === 1 ? 'Player one' : 'Player two';
+  function* spokenAction(seat: number, word: string): Flow {
+    yield announce(say('Объяви действие игрока ' + seat + '.', word, playerName(seat) + ' ' + word + 's'));
     return table();
   }
+  function* accept(seat: number, chips: number, blind?: string): Flow {
+    const prior = stakes[seat - 1];
+    const label = blind ? ' · ' + blind : '';
+    yield announce(amount(
+      'Сколько ставит или добавляет игрок ' + seat + ' на этом шаге?' + label,
+      playerName(seat) + ' adds', chips,
+    ));
+    stakes[seat - 1] = prior + chips;
+    yield announce(amount('Сколько дилер принял от игрока ' + seat + ' на этом шаге?', 'The dealer takes', stakes[seat - 1] - prior));
+    return table();
+  }
+  function* refund(seat: number): Flow {
+    const uncalled = stakes[seat - 1] - stakes[2 - seat];
+    if (uncalled > 0) {
+      yield announce(amount('Сколько непринятых фишек вернуть игроку ' + seat + '?', playerName(seat) + ' gets back', uncalled));
+      stakes[seat - 1] -= uncalled;
+    }
+    return table();
+  }
+  const potCall = () => announce(amount('Объяви общий банк.', 'The pot is', stakes[0] + stakes[1]));
+  yield* accept(1, small, 'малый блайнд ' + small);
+  yield* accept(2, big, 'большой блайнд ' + big);
+  yield potCall();
   let winner = 0;
   const preflop = yield { table: table(), prompt: 'Решение игрока 1 на малом блайнде', actions: [call, raise, fold] };
   if (preflop === 'fold') {
     yield* spokenAction(1, 'fold');
+    yield* refund(2);
     winner = 2;
   } else {
     yield* spokenAction(1, preflop);
-    stakes[0] = preflop === 'raise' ? 20 : 10;
-    if (preflop === 'raise') stakes[1] = 20;
+    yield* accept(1, (preflop === 'raise' ? 2 * big : big) - stakes[0]);
     yield* spokenAction(2, preflop === 'raise' ? 'call' : 'check');
+    if (preflop === 'raise') yield* accept(2, stakes[0] - stakes[1]);
+    yield potCall();
   }
   for (const [index, street] of streets.entries()) {
     if (winner) break;
     board.push(...street.cards);
     yield announce(say('Сдай и объяви улицу.', street.name, 'Here comes the ' + street.name));
-    const limit = index === 0 ? 10 : 20;
+    const limit = (index === 0 ? 1 : 2) * big;
     const opponentBets = rankOf(deck[20 + index]) % 2 === 0;
-    if (opponentBets) stakes[1] += limit;
     yield* spokenAction(2, opponentBets ? 'bet' : 'check');
+    if (opponentBets) yield* accept(2, limit);
     const choice = yield { table: table(), prompt: 'Решение игрока 1', actions: opponentBets ? [call, raise, fold] : [check, bet] };
     yield* spokenAction(1, choice);
     if (choice === 'fold') {
-      stakes[1] -= limit; // return the unmatched bet
+      yield* refund(2);
       winner = 2;
       break;
     }
-    if (choice === 'call') stakes[0] += limit;
+    if (choice === 'call') yield* accept(1, stakes[1] - stakes[0]);
     if (choice === 'bet' || choice === 'raise') {
-      stakes[0] += choice === 'raise' ? 2 * limit : limit;
+      yield* accept(1, choice === 'raise' ? 2 * limit : limit);
       if (rankOf(deck[30 + index]) < 5) {
-        stakes[0] -= limit;
         yield* spokenAction(2, 'fold');
+        yield* refund(1);
         winner = 1;
         break;
       }
-      stakes[1] = stakes[0];
       yield* spokenAction(2, 'call');
+      yield* accept(2, stakes[0] - stakes[1]);
     }
+    if (index < streets.length - 1) yield potCall();
   }
   if (!winner) {
     revealed = true;
     const first = pokerHand([...player, ...board]), second = pokerHand([...other, ...board]);
     yield announce(combination('Player one', first.name, 'Назови лучшую комбинацию игрока 1.'));
     yield announce(combination('Player two', second.name, 'Назови лучшую комбинацию игрока 2.'));
-    winner = Math.sign(first.score - second.score) === 0 ? 0 : first.score > second.score ? 1 : 2;
-  } else if (preflop === 'fold') {
-    stakes[1] = stakes[0]; // return the unmatched part of the big blind
+    winner = first.score === second.score ? 0 : first.score > second.score ? 1 : 2;
   }
   const pot = stakes[0] + stakes[1];
-  yield announce(amount('Объяви размер банка после возврата непринятой ставки.', 'The pot is', pot));
+  yield potCall();
   if (winner === 0) {
     yield announce(say('Объяви делёж.', 'split pot', 'The players split the pot'));
     yield announce(amount('Сколько получает каждый?', 'Each player gets', pot / 2));
   } else {
-    const name = 'Player ' + (winner === 1 ? 'one' : 'two');
+    const name = playerName(winner);
     yield announce(say('Назови победителя.', name, name + ' wins', ['player ' + winner, 'player ' + winner + ' wins']));
     yield announce(amount('Объяви сумму, которую получает победитель.', 'The winner gets', pot));
   }

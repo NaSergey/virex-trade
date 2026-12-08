@@ -24,7 +24,7 @@ function readSession(raw: string | null): Session | null {
 const keep = (raw: string | null) => raw;
 
 export function LiveTrainer({ mode }: { mode: Mode }) {
-  const [raw, save] = usePersistentValue('virex.english.dealer.live.' + mode, keep, null, keep);
+  const [raw, save] = usePersistentValue('virex.english.dealer.live.' + mode + (mode === 'holdem' ? '.v2' : ''), keep, null, keep);
   const session = readSession(raw);
   if (!session || session.mode !== mode) {
     return <Button variant="solid" onClick={() => save(JSON.stringify(newSession(mode)))}>Сдать живую раздачу</Button>;
