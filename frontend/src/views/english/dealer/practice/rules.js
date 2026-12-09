@@ -99,4 +99,4 @@ const DealerRules = (() => {
   }
   return { settle, parse, money, names, russian, blind, trips, blackjack };
 })();
-if (typeof module !== 'undefined') module.exports = DealerRules;
+export default DealerRules;
