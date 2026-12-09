@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Mic, Square, Volume2 } from 'lucide-react';
-import { announcement, calculation, chipColors, course, courseTask, display, displayAnswer, parseAnswer, questions } from './model';
+import { announcement, calculation, chipColors, course, courseTask, display, displayAnswer, displayNumber, parseAnswer, questions } from './model';
 import { PracticeRules } from './PracticeRules';
 import styles from './practice.module.css';
 
 type Task = ReturnType<typeof courseTask>;
-type Position = { stage: number; step: number };
+type Position = { stage: number; step: number; variant: number };
 type Progress = { correct: number; count: number; seconds: number; queue: unknown[] };
 type Feedback = ReturnType<typeof calculation> & {
   correct: boolean;
@@ -25,7 +25,7 @@ type Recognition = {
 
 const STORAGE_KEY = 'dealer-practice-v1';
 const COURSE_KEY = 'dealer-practice-course-v1';
-const firstPosition: Position = { stage: 0, step: 0 };
+const firstPosition: Position = { stage: 0, step: 0, variant: 0 };
 const emptyProgress: Progress = { correct: 0, count: 0, seconds: 0, queue: [] };
 
 function readProgress(): Progress {
@@ -44,7 +44,11 @@ function readPosition(): Position {
     const saved = JSON.parse(localStorage.getItem(COURSE_KEY) ?? 'null');
     if (saved && Number.isInteger(saved.stage) && saved.stage >= 0 && saved.stage < course.length
       && Number.isInteger(saved.step) && saved.step >= 0 && saved.step < course[saved.stage].length) {
-      return { stage: saved.stage, step: saved.step };
+      return {
+        stage: saved.stage,
+        step: saved.step,
+        variant: Number.isInteger(saved.variant) && saved.variant >= 0 && saved.variant <= 999999 ? saved.variant : 0,
+      };
     }
   } catch {
     // Start from the first block if storage is unavailable.
@@ -83,7 +87,7 @@ export function DealerPractice() {
       const initial = readPosition();
       started.current = performance.now();
       setPosition(initial);
-      setTask(courseTask(initial.stage, initial.step));
+      setTask(courseTask(initial.stage, initial.step, initial.variant));
       setProgress(readProgress());
       setCanRecord(Boolean(speechRecognition()));
     });
@@ -119,9 +123,10 @@ export function DealerPractice() {
     window.speechSynthesis?.cancel();
     started.current = performance.now();
     focusQuestion.current = true;
-    const target = { stage, step };
+    const variant = step === 0 ? (position.variant + 1) % 1000000 : position.variant;
+    const target = { stage, step, variant };
     setPosition(target);
-    setTask(courseTask(stage, step));
+    setTask(courseTask(stage, step, variant));
     try { localStorage.setItem(COURSE_KEY, JSON.stringify(target)); } catch {}
     setFeedback(null);
     setAnswer('');
@@ -251,8 +256,12 @@ export function DealerPractice() {
               {questions[task.goal as keyof typeof questions]}
             </h2>
             {task.scenario && <p className={styles.scenario}>{task.scenario}</p>}
-            {task.goal === 'coefficient' ? (
+            {task.number !== undefined ? (
+              <p className={styles.coefficient}>{displayNumber(task.number)}</p>
+            ) : task.goal === 'coefficient' ? (
               <p className={styles.coefficient}>{task.coefficient?.label}</p>
+            ) : task.terms ? (
+              <p className={styles.coefficient}>{task.terms.map(display).join(' + ')}</p>
             ) : task.chips ? (
               <ul className={styles.chips} aria-label="Фишки">
                 {task.chips.map((chip, index) => (
@@ -284,10 +293,10 @@ export function DealerPractice() {
                   <span className={feedback.correct ? styles.correct : styles.resultLabel}>
                     {feedback.correct ? 'Верно' : feedback.input === null ? 'Ответ' : 'Правильный ответ'}
                   </span>
-                  {displayAnswer(feedback.value)}
+                  {displayAnswer(task, feedback.value)}
                 </h2>
                 {feedback.input !== null && !feedback.correct && (
-                  <p className={styles.notice}>Ваш ответ: {displayAnswer(feedback.input)}</p>
+                  <p className={styles.notice}>Ваш ответ: {displayAnswer(task, feedback.input)}</p>
                 )}
                 <div className={styles.phrase}>
                   <p lang="en">{phrase}</p>
@@ -295,9 +304,9 @@ export function DealerPractice() {
                     <Volume2 size={21} aria-hidden="true" />
                   </button>
                 </div>
-                <ul className={styles.calculation}>
+                {feedback.lines.length > 0 && <ul className={styles.calculation}>
                   {feedback.lines.map((line: string) => <li key={line}>{line}</li>)}
-                </ul>
+                </ul>}
                 {blockFinished && <p className={styles.blockDone}>Блок завершён</p>}
                 <div className={styles.actions}>
                   <button
@@ -327,7 +336,7 @@ export function DealerPractice() {
                     value={answer}
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder={task.goal === 'coefficient' ? 'По-английски' : '45 или forty-five'}
+                    placeholder={task.goal === 'coefficient' || task.goal === 'number' ? 'По-английски' : '45 или forty-five'}
                     aria-describedby="dealer-notice"
                     aria-invalid={invalid || undefined}
                     onChange={event => {

@@ -72,7 +72,7 @@ const DealerRules = (() => {
   }
   function parse(raw) {
     let value = raw.toLowerCase().trim().replace(/[.!?]$/, '')
-      .replace(/^(?:push[.!]?\s+)?(?:the result is|total bet|total return|winnings|payout|bet|pay|return|amount)\s*:?\s+/,'')
+      .replace(/^(?:push[.!]?\s+)?(?:the result is|the total is|total bet|total return|winnings|payout|bet|pay|return|amount)\s*:?\s+/,'')
       .replace(/^(?:no payout|nothing)$/,'zero');
     if (/^\$?\s*\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?\s*(?:dollars?)?$/.test(value)) {
       value = value.replace(/,/g, '');

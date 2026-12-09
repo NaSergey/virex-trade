@@ -21,12 +21,21 @@ const hands = {
   ],
 };
 
+const numberRanges = [
+  [0, 10, 7],       // 0–9
+  [10, 10, 3],      // 10–19
+  [2, 8, 5, 10],   // 20, 30, …, 90
+  [21, 72, 29],    // compound two-digit numbers
+  [100, 900, 37],  // hundreds
+  [1000, 9000, 113], // thousands
+];
 const stacks = [
   [500, 1000, 2500],
   [2500, 2500, 10000, 100],
   [50000, 10000, 2500, 500],
   [100000, 50000, 10000, 1000, 100],
 ];
+const sumLengths = [2, 3];
 const drills = [
   { label:'×3', numerator:3, denominator:null, goal:'product' },
   { label:'3:1', numerator:3, denominator:1, goal:'profit' },
@@ -37,7 +46,7 @@ const drills = [
 ];
 
 export const course = [
-  { kind:'numbers', label:'Суммы ставок', length:stacks.length },
+  { kind:'numbers', label:'Числа и суммы ставок', length:numberRanges.length + stacks.length + sumLengths.length },
   { kind:'odds', label:'Коэффициенты и выплаты', length:drills.length * 2 },
   { kind:'russian', label:'Русский покер', length:hands.russian.length },
   { kind:'texas', label:'Ultimate Texas Hold’em', length:hands.texas.length },
@@ -45,25 +54,51 @@ export const course = [
 ];
 const outcomes = { win:'Игрок выиграл', lose:'Игрок проиграл', tie:'Ничья · Push', blackjack:'Натуральный блэкджек' };
 export const questions = {
+  number:'Назовите число по-английски',
   bet:'Назовите сумму ставки',
+  sum:'Сложите суммы',
   coefficient:'Произнесите коэффициент',
   product:'Назовите результат умножения',
   profit:'Объявите выигрыш',
   total:'Объявите общую выплату',
 };
-const prefixes = { bet:'Total bet', product:'The result is', profit:'Winnings', total:'Total return' };
+const prefixes = { bet:'Total bet', sum:'The total is', product:'The result is', profit:'Winnings', total:'Total return' };
 const dollars = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', minimumFractionDigits:0, maximumFractionDigits:2 });
 export const display = cents => dollars.format(cents / 100);
-export const displayAnswer = value => typeof value === 'number' ? display(value) : value;
-const oneOf = items => items[Math.floor(Math.random() * items.length)];
+const integer = new Intl.NumberFormat('en-US');
+export const displayNumber = value => integer.format(value);
+export const displayAnswer = (task, value) => typeof value === 'number'
+  ? (task.goal === 'number' ? displayNumber(value) : display(value))
+  : value;
+const amounts = [500, 700, 1250, 1500, 1750, 2500, 3500, 4500, 6500, 8500];
+const sideStakes = [500, 1000, 1500];
 
-export function courseTask(stage, step) {
+export function courseTask(stage, step, variant = 0) {
   const { kind } = course[stage];
-  if (kind === 'numbers') return {
-    kind, goal:'bet', scenario:'', chips:stacks[step],
-  };
+  if (kind === 'numbers') {
+    if (step < numberRanges.length) {
+      const [start, range, stride, scale = 1] = numberRanges[step];
+      let number = (start + (variant * stride + step * 7) % range) * scale;
+      if (step === 3) {
+        // Map 0–71 to the nine compound values in each decade from 21 to 99.
+        const offset = number - 21;
+        number = 21 + Math.floor(offset / 9) * 10 + offset % 9;
+      }
+      return { kind, goal:'number', scenario:'', number };
+    }
+    const stackIndex = step - numberRanges.length;
+    if (stackIndex >= stacks.length) {
+      const count = sumLengths[stackIndex - stacks.length];
+      const terms = Array.from({ length:count }, (_, index) =>
+        amounts[(variant * 3 + stackIndex + index * 4) % amounts.length],
+      );
+      return { kind, goal:'sum', scenario:'', terms };
+    }
+    const variation = [...chipColors.keys()][(variant + stackIndex) % chipColors.size];
+    return { kind, goal:'bet', scenario:'', chips:[...stacks[stackIndex], variation] };
+  }
 
-  const amount = oneOf([500, 700, 1250, 1500, 1750, 2500, 3500, 4500, 6500, 8500]);
+  const amount = amounts[(variant * 3 + step * 7 + stage) % amounts.length];
   if (kind === 'odds') {
     const coefficient = drills[Math.floor(step / 2)];
     const { label, numerator, denominator, goal } = coefficient;
@@ -77,8 +112,8 @@ export function courseTask(stage, step) {
 
   const [result, description, detail, goal, qualifies = true] = hands[kind][step];
   const parameters = {
-    ante:amount, bet:kind === 'russian' ? 2 * amount : amount, play:oneOf([1,2,3,4]) * amount,
-    side:kind === 'texas' ? oneOf([500,1000,1500]) : 0,
+    ante:amount, bet:kind === 'russian' ? 2 * amount : amount, play:(1 + (variant + step) % 4) * amount,
+    side:kind === 'texas' ? sideStakes[(variant + step) % sideStakes.length] : 0,
     hand:description, result, qualifies, odds:detail,
   };
   const scenario = kind === 'blackjack'
@@ -94,6 +129,12 @@ function coefficientWords({ numerator, denominator }) {
 }
 
 export function parseAnswer(task, raw) {
+  if (task.goal === 'number') {
+    const trimmed = raw.toLowerCase().trim().replace(/[.!?]+$/, '');
+    const normalized = /^\d{1,3}(?:,\d{3})+$/.test(trimmed) ? trimmed.replaceAll(',', '') : trimmed;
+    const number = DealerRules.integerWords(normalized);
+    return Number.isSafeInteger(number) && number >= 0 ? number : null;
+  }
   if (task.goal !== 'coefficient') {
     const amount = DealerRules.parse(raw);
     return Number.isSafeInteger(amount) ? amount : null;
@@ -123,13 +164,21 @@ export const chipColors = new Map([
 ]);
 
 export function calculation(task) {
+  if (task.goal === 'number') {
+    const parts = String(task.number).split('').map((digit, index, digits) =>
+      Number(digit) * 10 ** (digits.length - index - 1),
+    ).filter(Boolean);
+    const breakdown = parts.map(displayNumber).join(' + ');
+    return { value:task.number, lines:parts.length > 1 ? [displayNumber(task.number) + ' = ' + breakdown] : [] };
+  }
   if (task.goal === 'coefficient') {
     const phrase = coefficientWords(task.coefficient);
     return { value:task.coefficient.label, lines:[task.coefficient.label + ' — ' + phrase + '.'] };
   }
-  if (task.chips) {
-    const value = task.chips.reduce((sum, chip) => sum + chip, 0);
-    return { value, lines:[task.chips.map(display).join(' + ') + ' = ' + display(value)] };
+  const addends = task.chips ?? task.terms;
+  if (addends) {
+    const value = addends.reduce((sum, amount) => sum + amount, 0);
+    return { value, lines:[addends.map(display).join(' + ') + ' = ' + display(value)] };
   }
   const stakes = task.stakes;
   if (task.kind === 'odds') {
@@ -156,6 +205,7 @@ export function calculation(task) {
 }
 
 export function announcement(task, value) {
+  if (task.goal === 'number') return DealerRules.words(value) + '.';
   if (task.goal === 'coefficient') return coefficientWords(task.coefficient) + '.';
   const noPayment = value === 0 && ['profit','total'].includes(task.goal) &&
     !(task.goal === 'profit' && task.stakes.some(line => line.returned > 0));
