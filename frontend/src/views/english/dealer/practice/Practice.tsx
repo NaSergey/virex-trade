@@ -2,16 +2,16 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Mic, Square, Volume2 } from 'lucide-react';
-import { announcement, calculation, chipColors, createDeck, display, modes, questions } from './model';
+import { announcement, calculation, chipColors, course, courseTask, display, displayAnswer, parseAnswer, questions } from './model';
 import { PracticeRules } from './PracticeRules';
-import DealerRules from './rules';
 import styles from './practice.module.css';
 
-type Task = ReturnType<ReturnType<typeof createDeck>['next']>;
-type Progress = { correct: number; count: number; seconds: number; queue: Task[] };
+type Task = ReturnType<typeof courseTask>;
+type Position = { stage: number; step: number };
+type Progress = { correct: number; count: number; seconds: number; queue: unknown[] };
 type Feedback = ReturnType<typeof calculation> & {
   correct: boolean;
-  input: number | null;
+  input: number | string | null;
 };
 type Recognition = {
   lang: string;
@@ -24,6 +24,8 @@ type Recognition = {
 };
 
 const STORAGE_KEY = 'dealer-practice-v1';
+const COURSE_KEY = 'dealer-practice-course-v1';
+const firstPosition: Position = { stage: 0, step: 0 };
 const emptyProgress: Progress = { correct: 0, count: 0, seconds: 0, queue: [] };
 
 function readProgress(): Progress {
@@ -37,6 +39,19 @@ function readProgress(): Progress {
   return emptyProgress;
 }
 
+function readPosition(): Position {
+  try {
+    const saved = JSON.parse(localStorage.getItem(COURSE_KEY) ?? 'null');
+    if (saved && Number.isInteger(saved.stage) && saved.stage >= 0 && saved.stage < course.length
+      && Number.isInteger(saved.step) && saved.step >= 0 && saved.step < course[saved.stage].length) {
+      return { stage: saved.stage, step: saved.step };
+    }
+  } catch {
+    // Start from the first block if storage is unavailable.
+  }
+  return firstPosition;
+}
+
 function speechRecognition() {
   const speechWindow = window as Window & {
     SpeechRecognition?: new () => Recognition;
@@ -47,6 +62,7 @@ function speechRecognition() {
 
 export function DealerPractice() {
   const [task, setTask] = useState<Task | null>(null);
+  const [position, setPosition] = useState<Position>(firstPosition);
   const [progress, setProgress] = useState<Progress>(emptyProgress);
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -54,7 +70,6 @@ export function DealerPractice() {
   const [invalid, setInvalid] = useState(false);
   const [canRecord, setCanRecord] = useState(false);
   const [listening, setListening] = useState(false);
-  const deck = useRef<ReturnType<typeof createDeck> | null>(null);
   const started = useRef(0);
   const recognition = useRef<Recognition | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -63,13 +78,12 @@ export function DealerPractice() {
   const focusQuestion = useRef(false);
 
   useEffect(() => {
-    const newDeck = createDeck();
-    const initial = newDeck.next();
-    // Defer the random draw and saved state until after hydration.
+    // Restore the last open exercise after hydration.
     const frame = requestAnimationFrame(() => {
-      deck.current = newDeck;
+      const initial = readPosition();
       started.current = performance.now();
-      setTask(initial);
+      setPosition(initial);
+      setTask(courseTask(initial.stage, initial.step));
       setProgress(readProgress());
       setCanRecord(Boolean(speechRecognition()));
     });
@@ -100,13 +114,15 @@ export function DealerPractice() {
     setListening(false);
   }
 
-  function next(queued?: Task) {
-    if (!deck.current) return;
+  function goTo(stage: number, step = 0) {
     stopRecording();
     window.speechSynthesis?.cancel();
     started.current = performance.now();
     focusQuestion.current = true;
-    setTask(queued ? { ...queued } : deck.current.next());
+    const target = { stage, step };
+    setPosition(target);
+    setTask(courseTask(stage, step));
+    try { localStorage.setItem(COURSE_KEY, JSON.stringify(target)); } catch {}
     setFeedback(null);
     setAnswer('');
     setNotice('');
@@ -115,24 +131,21 @@ export function DealerPractice() {
 
   function finish(reveal = false) {
     if (!task || feedback) return;
-    const entered = reveal ? null : DealerRules.parse(answer);
-    if (entered !== null && !Number.isSafeInteger(entered)) {
+    const entered = reveal ? null : parseAnswer(task, answer);
+    if (!reveal && entered === null) {
       setInvalid(true);
-      setNotice('Введите сумму цифрами или по-английски.');
+      setNotice(task.goal === 'coefficient' ? 'Введите коэффициент по-английски или в виде, показанном в задании.' : 'Введите сумму цифрами или по-английски.');
       input.current?.focus();
       return;
     }
     const solution = calculation(task);
     const correct = entered === solution.value;
     const elapsed = Math.floor((performance.now() - started.current) / 1000);
-    const key = JSON.stringify(task);
-    const queue = progress.queue.filter(item => JSON.stringify(item) !== key);
-    if (!correct || elapsed > 25) queue.unshift(task);
     const updated = {
+      ...progress,
       correct: progress.correct + Number(correct),
       count: progress.count + 1,
       seconds: progress.seconds + elapsed,
-      queue: queue.slice(0, 50),
     };
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
     stopRecording();
@@ -191,6 +204,9 @@ export function DealerPractice() {
   }
 
   const phrase = task && feedback ? announcement(task, feedback.value) : '';
+  const stage = course[position.stage];
+  const blockFinished = position.step + 1 === stage.length;
+  const nextStage = course[position.stage + 1];
 
   function speak() {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
@@ -212,15 +228,32 @@ export function DealerPractice() {
   return (
     <section className={styles.practice} aria-labelledby="dealer-practice-title">
       <h1 id="dealer-practice-title" className={styles.title}>Дилерская практика</h1>
+      {task && (
+        <div className={styles.courseBar}>
+          <label htmlFor="dealer-stage">Этап курса</label>
+          <select
+            id="dealer-stage"
+            value={position.stage}
+            onChange={event => goTo(Number(event.target.value))}
+          >
+            {course.map((block, index) => (
+              <option value={index} key={block.kind}>{index + 1}. {block.label}</option>
+            ))}
+          </select>
+          <span className={styles.step}>Задание {position.step + 1} из {stage.length}</span>
+        </div>
+      )}
       {task ? (
         <div className={styles.exercise}>
           <div className={styles.task}>
-            <p className={styles.discipline}>{modes[task.kind as keyof typeof modes]}</p>
+            {task.kind === 'texas' && <p className={styles.discipline}>Учебный стол · Trips UTH-01</p>}
             <h2 className={styles.question} tabIndex={-1} ref={question}>
               {questions[task.goal as keyof typeof questions]}
             </h2>
             {task.scenario && <p className={styles.scenario}>{task.scenario}</p>}
-            {task.chips ? (
+            {task.goal === 'coefficient' ? (
+              <p className={styles.coefficient}>{task.coefficient?.label}</p>
+            ) : task.chips ? (
               <ul className={styles.chips} aria-label="Фишки">
                 {task.chips.map((chip, index) => (
                   <li
@@ -234,6 +267,7 @@ export function DealerPractice() {
               </ul>
             ) : (
               <dl className={styles.stakes}>
+                {task.coefficient && <div><dt>Коэффициент</dt><dd>{task.coefficient.label}</dd></div>}
                 {task.stakes?.map(({ name, stake }) => (
                   <div key={name}>
                     <dt>{name}</dt>
@@ -250,10 +284,10 @@ export function DealerPractice() {
                   <span className={feedback.correct ? styles.correct : styles.resultLabel}>
                     {feedback.correct ? 'Верно' : feedback.input === null ? 'Ответ' : 'Правильный ответ'}
                   </span>
-                  {display(feedback.value)}
+                  {displayAnswer(feedback.value)}
                 </h2>
                 {feedback.input !== null && !feedback.correct && (
-                  <p className={styles.notice}>Ваш ответ: {display(feedback.input)}</p>
+                  <p className={styles.notice}>Ваш ответ: {displayAnswer(feedback.input)}</p>
                 )}
                 <div className={styles.phrase}>
                   <p lang="en">{phrase}</p>
@@ -264,9 +298,24 @@ export function DealerPractice() {
                 <ul className={styles.calculation}>
                   {feedback.lines.map((line: string) => <li key={line}>{line}</li>)}
                 </ul>
-                <button type="button" className={styles.primary} onClick={() => next()}>
-                  Следующее задание <ArrowRight size={18} aria-hidden="true" />
-                </button>
+                {blockFinished && <p className={styles.blockDone}>Блок завершён</p>}
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={styles.primary}
+                    onClick={() => blockFinished
+                      ? goTo(nextStage ? position.stage + 1 : 0)
+                      : goTo(position.stage, position.step + 1)}
+                  >
+                    {blockFinished ? (nextStage ? 'Следующий блок' : 'К началу курса') : 'Следующее задание'}
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </button>
+                  {blockFinished && (
+                    <button className={styles.secondary} type="button" onClick={() => goTo(position.stage)}>
+                      Повторить блок
+                    </button>
+                  )}
+                </div>
               </section>
             ) : (
               <form onSubmit={submit}>
@@ -278,7 +327,7 @@ export function DealerPractice() {
                     value={answer}
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder="45 или forty-five"
+                    placeholder={task.goal === 'coefficient' ? 'По-английски' : '45 или forty-five'}
                     aria-describedby="dealer-notice"
                     aria-invalid={invalid || undefined}
                     onChange={event => {
@@ -313,15 +362,10 @@ export function DealerPractice() {
       ) : <p className={styles.notice}>Подготовка задания…</p>}
       <div className={styles.reference}>
         <PracticeRules />
-        {(progress.count > 0 || progress.queue.length > 0) && (
+        {progress.count > 0 && (
           <details>
-            <summary>Повторение и результаты</summary>
+            <summary>Результаты</summary>
             <p>Верно с первой попытки: {progress.correct} из {progress.count}. Среднее время: {Math.round(progress.seconds / Math.max(1, progress.count))} с.</p>
-            {progress.queue.length > 0 && (
-              <button className={styles.secondary} type="button" onClick={() => next(progress.queue.at(-1))}>
-                Повторить сложное ({progress.queue.length})
-              </button>
-            )}
           </details>
         )}
       </div>

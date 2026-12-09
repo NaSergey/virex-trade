@@ -242,3 +242,32 @@
   .stakes, .chips { margin-top: 17px; }
   .reference { margin-top: 4px; }
 }
+
+.courseBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  color: var(--ink-2);
+  font-size: .875rem;
+}
+.courseBar select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 5px 10px;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  background: var(--ground);
+}
+.step { margin-inline-start: auto; white-space: nowrap; }
+.coefficient {
+  margin: 20px 0 0;
+  color: var(--ink);
+  font: 600 clamp(30px, 6vw, 52px)/1 var(--font-mono);
+}
+.blockDone { margin-top: 14px; color: var(--ink-2); }
+@media (max-width: 480px) {
+  .courseBar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .courseBar select { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+}

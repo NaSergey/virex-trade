@@ -97,6 +97,6 @@ const DealerRules = (() => {
     }
     return integerWords(value) * 100;
   }
-  return { settle, parse, money, names, russian, blind, trips, blackjack };
+  return { settle, parse, money, words, integerWords, names, russian, blind, trips, blackjack };
 })();
 export default DealerRules;

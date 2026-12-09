@@ -22,7 +22,7 @@ export function PracticeRules() {
           ).join(' · ')}
         </p>
       ))}
-      <p>Распознавание речи выполняет браузер. В проверке учитывается распознанная сумма.</p>
+      <p>Распознавание речи выполняет браузер. Проверяется распознанный ответ. Акцент не оценивается.</p>
       <ul>
         <li><a href="https://www.pagat.com/banking/russian_poker.html">Pagat · Russian Poker</a></li>
         <li><a href="https://www.gaming.nv.gov/siteassets/content/divisions/enforcement/rules-of-play/Ultimate_Texas_Hold_em.pdf">Nevada Gaming · Ultimate Texas Hold’em</a></li>
