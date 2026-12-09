@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
   // (`Dockerfile.prod`): без неё в контейнер пришлось бы тащить весь
   // node_modules. На `next dev` и на локальный `next start` не влияет.
   output: "standalone",
+  outputFileTracingIncludes: {
+    "/admin/english/game": ["./src/views/english/dealer/practice/*"],
+  },
   // Pin the Turbopack workspace root to THIS project, using the real
   // on-disk path (correct drive-letter casing + separators) so the pin
   // actually matches. Otherwise Turbopack sees two sibling lockfiles

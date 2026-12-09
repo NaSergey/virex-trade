@@ -50,8 +50,6 @@ const display = cents => dollars.format(cents / 100);
 const oneOf = items => items[Math.floor(Math.random() * items.length)];
 const byId = id => document.getElementById(id);
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]));
-const modeButtons = [...document.querySelectorAll('[data-mode]')];
-let mode = 'mixed';
 let task, started, completed, recognition;
 let bags = {};
 let progress = { correct:0, count:0, seconds:0, queue:[] };
@@ -66,8 +64,8 @@ function draw(key, items) {
   return bags[key].splice(index, 1)[0];
 }
 
-function makeTask(selected) {
-  const kind = selected === 'mixed' ? draw('mixed', Object.keys(modes)) : selected;
+function makeTask() {
+  const kind = draw('mixed', Object.keys(modes));
   if (kind === 'numbers') {
     const chips = Array.from({length:oneOf([2,3,4,5,6])}, () => draw('chips', chipDenominations));
     return { kind, goal:'bet', scenario:'Сложите номиналы фишек.', chips };
@@ -269,20 +267,12 @@ ui.speak.addEventListener('click', () => {
 
 ui['answer-form'].addEventListener('submit', event => { event.preventDefault(); finish(); });
 ui.reveal.addEventListener('click', () => finish(true));
-ui.next.addEventListener('click', () => showTask(makeTask(mode)));
+ui.next.addEventListener('click', () => showTask(makeTask()));
 ui.review.addEventListener('click', () => {
   if (!progress.queue.length) return;
   showTask(progress.queue[progress.queue.length - 1]);
   byId('question').scrollIntoView({block:'nearest'});
 });
-for (const button of modeButtons) {
-  button.addEventListener('click', () => {
-    mode = button.dataset.mode;
-    for (const control of modeButtons) control.setAttribute('aria-pressed', String(control === button));
-    showTask(makeTask(mode));
-  });
-  button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-}
 for (const [title, rates] of Object.entries({ 'Bet · русский покер':DealerRules.russian,
   'Blind · Ultimate Texas Hold’em':DealerRules.blind, 'Trips · UTH-01':DealerRules.trips })) {
   const p = document.createElement('p');
@@ -295,4 +285,4 @@ for (const [title, rates] of Object.entries({ 'Bet · русский покер'
 }
 setInterval(() => { if (!completed) ui.timer.textContent = seconds() + ' с'; }, 250);
 renderStats();
-showTask(makeTask(mode), false);
+showTask(makeTask(), false);

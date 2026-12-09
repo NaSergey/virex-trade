@@ -70,7 +70,7 @@ const GROUPS: { title: string; items: Tab[] }[] = [
   {
     title: 'Игры',
     items: [
-      { href: '/english/game', label: 'Mind the Gap', icon: Gamepad2 },
+      { href: '/english/game', label: 'Дилерская практика', icon: Gamepad2 },
       { href: '/english/hold', label: 'Ashen Hold', icon: Castle },
     ],
   },
@@ -163,7 +163,7 @@ function Burger({ path }: { path: string }) {
           {GROUPS.map((g) => (
             <section key={g.title}>
               <p>{g.title}</p>
-              {g.items.map(({ href, label, icon: Icon }) => (
+              {g.items.filter(({ href }) => path !== '/english/game' || href !== '/english/hold').map(({ href, label, icon: Icon }) => (
                 <Link key={href} href={href} aria-current={isItem(path, href) ? 'page' : undefined}>
                   <Icon size={18} aria-hidden />
                   {label}
