@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Wrap } from '@/shared/ui/Wrap';
 import { GAMES, GameCard } from '@/widgets/game-cards';
 import { CoinsInfo } from './components/CoinsInfo';
@@ -36,6 +37,11 @@ export function GamesPage() {
           ))}
         </div>
       </div>
+      <p className="border-y border-line py-4">
+        <Link className="underline underline-offset-4" href="/games/dealer-trainer">
+          Дилерская практика
+        </Link>
+      </p>
       <CoinsInfo />
     </Wrap>
   );
