@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Mic, Square, Volume2 } from 'lucide-react';
 import { announcement, calculation, chipColors, course, courseTask, display, displayAnswer, displayNumber, parseAnswer, questions } from './model';
+import { canUseWhisper, WhisperRecognition } from './whisper';
+import { speechCandidates, type SpeechResult } from './speech';
 import { PracticeRules } from './PracticeRules';
 import styles from './practice.module.css';
 
@@ -15,12 +17,17 @@ type Feedback = ReturnType<typeof calculation> & {
 };
 type Recognition = {
   lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onprogress?: ((message: string) => void) | null;
   onstart: (() => void) | null;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: (() => void) | null;
+  onresult: ((event: { results: ArrayLike<SpeechResult> }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start(): void;
   abort(): void;
+  stop(): void;
 };
 
 const STORAGE_KEY = 'dealer-practice-v1';
@@ -57,6 +64,7 @@ function readPosition(): Position {
 }
 
 function speechRecognition() {
+  if (canUseWhisper()) return WhisperRecognition;
   const speechWindow = window as Window & {
     SpeechRecognition?: new () => Recognition;
     webkitSpeechRecognition?: new () => Recognition;
@@ -69,11 +77,13 @@ export function DealerPractice() {
   const [position, setPosition] = useState<Position>(firstPosition);
   const [progress, setProgress] = useState<Progress>(emptyProgress);
   const [answer, setAnswer] = useState('');
+  const [alternatives, setAlternatives] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [notice, setNotice] = useState('');
   const [invalid, setInvalid] = useState(false);
   const [canRecord, setCanRecord] = useState(false);
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const started = useRef(0);
   const recognition = useRef<Recognition | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -116,6 +126,7 @@ export function DealerPractice() {
     recognition.current = null;
     active?.abort();
     setListening(false);
+    setTranscribing(false);
   }
 
   function goTo(stage: number, step = 0) {
@@ -130,12 +141,13 @@ export function DealerPractice() {
     try { localStorage.setItem(COURSE_KEY, JSON.stringify(target)); } catch {}
     setFeedback(null);
     setAnswer('');
+    setAlternatives([]);
     setNotice('');
     setInvalid(false);
   }
 
   function finish(reveal = false) {
-    if (!task || feedback) return;
+    if (!task || feedback || (listening && !reveal)) return;
     const entered = reveal ? null : parseAnswer(task, answer);
     if (!reveal && entered === null) {
       setInvalid(true);
@@ -165,45 +177,70 @@ export function DealerPractice() {
   }
 
   function toggleRecording() {
-    if (recognition.current) {
+    if (transcribing) {
       stopRecording();
-      setNotice('');
+      setNotice('Распознавание отменено.');
+      return;
+    }
+    if (recognition.current) {
+      setNotice('Обрабатываю ответ…');
+      setTranscribing(true);
+      recognition.current.stop();
       return;
     }
     const Recognition = speechRecognition();
-    if (!Recognition) return;
+    if (!Recognition || !task) return;
     const active = new Recognition();
     recognition.current = active;
+    window.speechSynthesis?.cancel();
     active.lang = 'en-US';
+    active.continuous = true;
+    active.interimResults = true;
+    active.maxAlternatives = 5;
+    setAnswer('');
+    setAlternatives([]);
     setListening(true);
     setInvalid(false);
     setNotice('Включаю микрофон…');
+    (active as Recognition).onprogress = message => {
+      if (recognition.current === active) { setTranscribing(true); setNotice(message); }
+    };
     active.onstart = () => {
       if (recognition.current === active) setNotice('Слушаю…');
     };
     active.onresult = event => {
       if (recognition.current !== active) return;
-      const text = event.results[0]?.[0]?.transcript;
+      const text = Array.from(event.results, result => result[0]?.transcript.trim()).filter(Boolean).join(' ');
       if (!text) return;
-      setAnswer(text);
-      setNotice('Проверьте распознанную сумму.');
-      input.current?.focus();
+      const candidates = speechCandidates(task, event.results);
+      const allFinal = Array.from(event.results).every(result => result.isFinal !== false);
+      setAnswer(allFinal ? candidates[0] ?? text : text);
+      setAlternatives(allFinal ? candidates.slice(1) : []);
+      setNotice(allFinal ? 'Проверьте распознанный ответ.' : 'Когда закончите говорить, нажмите на квадрат.');
     };
-    active.onerror = () => {
-      if (recognition.current === active) setNotice('Микрофон недоступен. Введите сумму вручную.');
+    active.onerror = event => {
+      if (recognition.current !== active) return;
+      setNotice(event.error === 'no-speech' ? 'Речь не услышана. Попробуйте ещё раз.'
+        : event.error === 'model-error' ? 'Не удалось загрузить или запустить Whisper. Повторите попытку или введите ответ вручную.'
+        : event.error === 'network' ? 'Ошибка сервиса распознавания. Повторите попытку.'
+        : 'Микрофон недоступен. Проверьте разрешения или введите ответ вручную.');
     };
     active.onend = () => {
       if (recognition.current !== active) return;
       recognition.current = null;
       setListening(false);
+      setTranscribing(false);
       setNotice(current => current === 'Слушаю…' || current === 'Включаю микрофон…'
-        ? 'Сумма не распознана. Повторите или введите её вручную.' : current);
+        ? 'Ответ не распознан. Повторите или введите его вручную.'
+        : current === 'Обрабатываю ответ…' || current.startsWith('Когда закончите')
+          ? 'Проверьте распознанный ответ.' : current);
     };
     try {
-      active.start();
+      void active.start();
     } catch {
       recognition.current = null;
       setListening(false);
+      setTranscribing(false);
       setNotice('Микрофон недоступен. Введите сумму вручную.');
     }
   }
@@ -341,6 +378,7 @@ export function DealerPractice() {
                     aria-invalid={invalid || undefined}
                     onChange={event => {
                       setAnswer(event.target.value);
+                      setAlternatives([]);
                       if (invalid) {
                         setInvalid(false);
                         setNotice('');
@@ -350,7 +388,7 @@ export function DealerPractice() {
                   <button
                     type="button"
                     className={styles.iconButton}
-                    aria-label={listening ? 'Остановить запись' : 'Ответить голосом'}
+                    aria-label={transcribing ? 'Отменить распознавание' : listening ? 'Остановить запись' : 'Ответить голосом'}
                     aria-pressed={listening}
                     disabled={!canRecord}
                     onClick={toggleRecording}
@@ -358,9 +396,19 @@ export function DealerPractice() {
                     {listening ? <Square size={20} aria-hidden="true" /> : <Mic size={22} aria-hidden="true" />}
                   </button>
                 </div>
+                {alternatives.length > 0 && !listening && (
+                  <div className={styles.actions} aria-label="Другие варианты распознавания">
+                    {alternatives.map(text => (
+                      <button key={text} type="button" className={styles.secondary} onClick={() => {
+                        setAnswer(text);
+                        setAlternatives([]);
+                      }}>{text}</button>
+                    ))}
+                  </div>
+                )}
                 {!canRecord && <p className={styles.notice}>В этом браузере доступен ввод с клавиатуры.</p>}
                 <div className={styles.actions}>
-                  <button className={styles.primary} type="submit">Проверить</button>
+                  <button className={styles.primary} type="submit" disabled={listening}>Проверить</button>
                   <button className={styles.secondary} type="button" onClick={() => finish(true)}>Показать ответ</button>
                 </div>
               </form>

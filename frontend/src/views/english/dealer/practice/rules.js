@@ -54,7 +54,12 @@ const DealerRules = (() => {
   }
   function integerWords(value) {
     if (/^\d+$/.test(value)) return Number(value);
-    if (value === 'a') return 1;
+    value = value.trim().replace(/\b\d{1,3}(?:,\d{3})+\b/g, match => match.replaceAll(',', ''));
+    if (/^\d+$/.test(value)) return Number(value);
+    if (value === 'a' || value === 'oh') return value === 'a' ? 1 : 0;
+    // Speech engines often mix written digits and words in the same number.
+    value = value.replace(/\b\d{1,6}\b/g, digit => words(Number(digit)))
+      .replace(/\ba(?=\s+(?:hundred|thousand)\b)/g, 'one');
     const tokens = value.replace(/\band\b/g, ' ').trim().split(/[\s-]+/);
     let total = 0;
     let group = 0;
