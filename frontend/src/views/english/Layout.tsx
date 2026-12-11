@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import {
   BookOpen,
   CalendarCheck,
+  Calculator,
   Castle,
   Gamepad2,
   Layers,
@@ -36,6 +37,7 @@ type Tab = { href: string; label: string; icon: LucideIcon };
 const TABS: Tab[] = [
   { href: '/english', label: 'Сегодня', icon: CalendarCheck },
   { href: '/english/game', label: 'Игра', icon: Gamepad2 },
+  { href: '/english/mental-math', label: 'Устный счёт', icon: Calculator },
   { href: '/english/lessons', label: 'Уроки', icon: BookOpen },
   { href: '/english/practice', label: 'Практика', icon: PenLine },
   { href: '/english/speak', label: 'Речь', icon: Mic },
@@ -71,6 +73,7 @@ const GROUPS: { title: string; items: Tab[] }[] = [
     title: 'Игры',
     items: [
       { href: '/english/game', label: 'Дилерская практика', icon: Gamepad2 },
+      { href: '/english/mental-math', label: 'Устный счёт', icon: Calculator },
       { href: '/english/hold', label: 'Ashen Hold', icon: Castle },
     ],
   },

@@ -26,6 +26,10 @@ Friends Starter (SB + WB). Спека — `docs/superpowers/specs/2026-10-21-eng
 - `hold/` — вторая игра «Ashen Hold» (`/english/hold`, спека
   `docs/superpowers/specs/2026-11-04-ashen-hold-design.md`): выживание отряда, приказы фразами по-английски.
   Игра — в `localStorage`; иконки game-icons.net (CC BY 3.0, подпись на экране), шрифты — `hold/fonts/`.
+- `mental-math/` — отдельный тренажёр устного счёта (`/english/mental-math`): восемь режимов,
+  три уровня, раунды на 10/20/30 заданий, повтор ошибок и локальная история завершённых раундов.
+  Генерация и проверка чисел — `model.ts`; голосовой ответ — существующий локальный Whisper
+  из `dealer/practice/whisper.ts`, озвучка — SpeechSynthesis браузера. Миграций и новых API нет.
 - `api/hooks.ts` — запросы к `/api/admin/english/*`.
 - `*Page.tsx`, `Layout.tsx`, `components/`, `english.css` — страницы и стили. На телефоне
   раздел — приложение: страницы — бургером справа в общей шапке админки (портал в `#adm-m-slot`), низ экрана —
