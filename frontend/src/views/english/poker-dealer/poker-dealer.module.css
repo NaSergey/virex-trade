@@ -37,19 +37,15 @@
 .answer { display: flex; gap: 4px; min-width: 0; }
 .answer select, .task input { min-width: 0; width: 100%; min-height: 44px; font: inherit; color: var(--ink); border-radius: 5px; border: 1px solid var(--hair-2); background: var(--band); padding: 6px; }
 .answer select { flex: 1; font-size: .79rem; }
-.mic, .winnerOptions button, .primary { min-height: 44px; border: 1px solid var(--hair-2); padding: 8px 10px; border-radius: 5px; font: inherit; color: var(--ink); background: var(--ground); display: inline-flex; justify-content: center; align-items: center; gap: 7px; cursor: pointer; }
+.mic, .primary { min-height: 44px; border: 1px solid var(--hair-2); padding: 8px 10px; border-radius: 5px; font: inherit; color: var(--ink); background: var(--ground); display: inline-flex; justify-content: center; align-items: center; gap: 7px; cursor: pointer; }
 .mic { flex: 0 0 36px; padding: 0; }
-.mic[aria-pressed=true], .winnerOptions button[aria-pressed=true] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.mic[aria-pressed=true] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
 .primary { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 600; min-height: 48px; width: 100%; }
 .page button:disabled { opacity: .5; cursor: default; }
 .page button:focus-visible, .page select:focus-visible, .page input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tasks { display: grid; gap: 10px; margin-top: 12px; }
 .task { border: 1px solid var(--hair); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
 .task label, .task h2 { font-size: .95rem; font-weight: 600; }
-.taskHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.taskHead > div { min-width: 0; }
-.winnerOptions { display: grid; grid-template-columns: repeat(auto-fit,minmax(91px,1fr)); gap: 6px; }
-.winnerOptions button { font-size: .82rem; white-space: nowrap; }
 .solution { font-size: .8rem; display: grid; gap: 5px; line-height: 1.4; }
 .correct, .wrong { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 600; }
 .correct { color: #429f70; }
@@ -71,3 +67,16 @@
   .answer select { flex: 1 1 0; width: 0; min-height: 44px; }
   .mic { flex: 0 0 42px; min-height: 44px; }
 }
+
+.winnerHint { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; font-size: .82rem; color: var(--ink-2); margin: 8px 0; }
+.winnerHint p { flex: 1 1 180px; }
+.winnerHint details { max-width: 100%; }
+.winnerHint summary { cursor: pointer; color: var(--ink); }
+.winnerHint details[open] { flex-basis: 100%; }
+.voicePot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.voicePot .voiceStatus { flex-basis: 100%; }
+.playerOutcomes { display: grid; grid-column: 1/-1; gap: 2px; border-top: 1px solid var(--hair); }
+.winnerCheck { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 44px; cursor: pointer; padding: 3px 0; font-size: .85rem; color: var(--ink-2); }
+.winnerCheck > input { appearance: auto; accent-color: var(--ink); flex: 0 0 auto; width: 20px; height: 20px; margin: 0; cursor: pointer; }
+.winnerCheck[data-selected=true] { color: var(--ink); }
+.winnerCheck > span:last-child:not(:first-of-type) { margin-left: auto; font-size: .78rem; }
