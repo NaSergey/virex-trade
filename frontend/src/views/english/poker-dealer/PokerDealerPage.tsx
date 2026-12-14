@@ -19,13 +19,17 @@ function Cards({ cards, small = false }: { cards: readonly string[]; small?: boo
 function Guide() {
   return <details className={s.guide}>
     <summary><BookOpen size={17} /> Таблица комбинаций <ChevronDown size={16} className={s.chevron}/></summary>
-    <div className={s.guideList}>
-      {[...HANDS].reverse().map((hand, i) => <div className={s.guideRow} key={hand.id}>
-        <div><span className={s.muted}>{10 - i}.</span> <strong>{hand.ru}</strong><small lang="en">{hand.en}</small><small>{hand.rule}</small></div>
-        <Cards cards={hand.example.split(' ')} small/>
-      </div>)}
-      <p className={s.muted}>При одинаковом типе комбинации сравнивай её старшие карты, затем кикеры. Масти равны по силе. В холдеме можно использовать обе, одну или ни одной карманной карты.</p>
-    </div>
+    <table className={s.guideTable} aria-label="Комбинации от сильнейшей к слабейшей">
+      <thead><tr><th scope="col">№</th><th scope="col">Комбинация</th><th scope="col">Пример</th></tr></thead>
+      <tbody>
+        {[...HANDS].reverse().map((hand, i) => <tr key={hand.id}>
+          <td className={s.guideRank}>{i + 1}</td>
+          <th scope="row" className={s.guideName}><span lang="en">{hand.en}</span><small>{hand.ru}</small></th>
+          <td className={s.guideExample}><Cards cards={hand.example.split(' ')} small/></td>
+        </tr>)}
+      </tbody>
+    </table>
+    <p className={s.guideNote}>От сильнейшей к слабейшей. Туз в A–2–3–4–5 считается единицей; масти равны по силе. При равных комбинациях сравнивай старшие карты и кикеры. Используй лучшие 5 карт из 7.</p>
   </details>;
 }
 
