@@ -111,6 +111,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
   const [winners, setWinners] = useState<Record<number, number[]>>({});
   const [bank, setBank] = useState('');
   const [checked, setChecked] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [voice, setVoice] = useState<string | null>(null);
   const [voiceTarget, setVoiceTarget] = useState<string | null>(null);
   const [status, setStatus] = useState('');
@@ -120,7 +121,13 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
   const handCorrect = ranked.filter(player => hands[player.id] === player.hand).length;
   const potCorrect = pots.filter((pot, i) => sameWinners(winners[i] ?? [], pot.winners)).length;
   const bankCorrect = bank.trim() !== '' && Number(bank) === total;
-  const complete = /^\d+$/.test(bank.trim()) && ranked.every(p => !!hands[p.id]) && pots.every((_, i) => !!winners[i]?.length);
+  const selectedCount = ranked.filter(p => !!hands[p.id]).length;
+  const missing: string[] = [];
+  if (selectedCount !== ranked.length) missing.push('Выбери комбинации у всех игроков.');
+  if (!/^\d+$/.test(bank.trim())) missing.push('Введи сумму общего банка.');
+  pots.forEach((_, i) => {
+    if (!winners[i]?.length) missing.push(i === 0 ? 'Нажми на карточку победителя основного банка.' : 'Выбери победителя побочного банка ' + i + '.');
+  });
   const fullScore = bankCorrect && handCorrect === ranked.length && potCorrect === pots.length;
 
   function toggleWinner(index: number, id: number) {
@@ -172,7 +179,9 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
       </div>
     </div>
     {!checked && <div className={s.winnerHint}>
-      <p>Нажми на карточку победителя. Повторное нажатие снимает выбор.</p>
+      <p><strong>Отметь победителя нажатием на карточку игрока.</strong> Можно выбрать нескольких.
+        <span className={s.selectionSummary}>{winners[0]?.length ? 'Выбраны: ' + [...winners[0]].sort((a, b) => a - b).map(id => 'Игрок ' + id).join(', ') : 'Победитель ещё не выбран'}</span>
+      </p>
       <details>
         <summary>Голосом</summary>
         {pots.map((pot, i) => <div key={i} className={s.voicePot}>
@@ -204,7 +213,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
               <button type="button" className={s.playerSelect} aria-pressed={selectedMain} aria-label={'Отметить игрока ' + player.id + ' как победителя основного банка'} disabled={!canSelect} onClick={() => toggleWinner(0, player.id)}>Игрок {player.id} {player.id === deal.button && <span className={s.dealer} title="Dealer button">D</span>}</button>}
             <span className={s.bet} aria-label={'Ставка ' + player.bet}><span aria-hidden>◉</span> {player.bet}</span>
             {checked ? <strong className={hasWon ? s.wonBadge : s.lostBadge}>{hasWon ? 'Выиграл · ' + payout : 'Проиграл'}</strong> :
-              selectedMain && <span className={s.chosenBadge}>Выбран</span>}
+              selectedMain && <span className={s.chosenBadge}>✓ Выбран</span>}
           </div>
           <Cards cards={player.cards}/>
           {!checked && <div className={s.answer}>
@@ -259,8 +268,21 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
         {checked ? <>
           <div className={fullScore ? s.answerRight : s.wrong} role="status">{fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'}<small>Комбинации: {handCorrect}/{ranked.length} · выбор победителей: {potCorrect === pots.length ? 'верно' : 'ошибка'} · банк: {bankCorrect ? 'верно' : 'ошибка'}</small></div>
           <button className={s.primary} onClick={onNext}><RotateCcw size={17}/> Следующая раздача</button>
-        </> : <><small className={s.muted}>{Object.values(hands).filter(Boolean).length}/{ranked.length} комбинаций выбрано</small>
-          <button className={s.primary} disabled={!complete || !!voice} onClick={() => { setChecked(true); if (fullScore) onPerfect(); }}>Проверить раздачу</button></>}
+        </> : <>
+          <div className={s.submitProgress} aria-live="polite">
+            <span>Комбинации: {selectedCount}/{ranked.length}</span>
+            <span>Общий банк: {bank.trim() ? 'введён' : 'не введён'}</span>
+            <span>Победители: {pots.every((_, i) => winners[i]?.length) ? 'выбраны' : 'не выбраны'}</span>
+          </div>
+          {missing.length > 0 && <div className={submitAttempted ? s.submitProblems : s.submitHint} role={submitAttempted ? 'alert' : undefined}>
+            {missing.map(message => <p key={message}>{message}</p>)}
+          </div>}
+          {voice && <p className={s.muted}>Дождись завершения голосового ввода.</p>}
+          <button type="button" className={s.primary} onClick={() => {
+            if (voice) return;
+            if (missing.length) { setSubmitAttempted(true); return; }
+            setChecked(true); if (fullScore) onPerfect();
+          }}>Проверить раздачу</button></>}
       </div>
     </div>
   </>;
