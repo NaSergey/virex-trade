@@ -64,6 +64,7 @@ export function PokerDealerPage() {
 function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; onPerfect: () => void }) {
   const ranked = rankPlayers(deal);
   const pots = settle(deal, ranked);
+  const total = pots.reduce((sum, pot) => sum + pot.amount, 0);
   const [hands, setHands] = useState<Record<number, HandId | undefined>>({});
   const [winners, setWinners] = useState<Record<number, number[]>>({});
   const [checked, setChecked] = useState(false);
@@ -120,7 +121,10 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
     <div className={s.board}>
       <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span></div>
       <Cards cards={deal.board}/>
-      <span className={s.boardNote}>Общие карты · лучшие 5 из 7</span>
+      <div className={s.boardFoot}>
+        <span className={s.boardNote}>Общий банк</span>
+        <strong className={s.totalPot}><span aria-hidden>◉</span> {total}</strong>
+      </div>
     </div>
     <div className={s.winnerHint}>
       <p>Отметь галочкой победителей. Без галочки — проиграл.</p>
