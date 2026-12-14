@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronDown, Mic, RotateCcw, Spade, X } from 'lucide-react';
 import { listen } from '../model/speech';
 import { dealRound, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
@@ -9,30 +9,47 @@ import s from './poker-dealer.module.css';
 const suits: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
 
 function Cards({ cards, small = false }: { cards: readonly string[]; small?: boolean }) {
-  return <div className={small ? s.smallCards : s.cards}>
+  return <span className={small ? s.smallCards : s.cards}>
     {cards.map(card => <span key={card} className={s.card} data-red={card[1] === 'h' || card[1] === 'd'} aria-label={(card[0] === 'T' ? '10' : card[0]) + suits[card[1]]}>
       <b>{card[0] === 'T' ? '10' : card[0]}</b><span>{suits[card[1]]}</span>
     </span>)}
-  </div>;
+  </span>;
 }
 
+const handExplanation: Record<HandId, string> = {
+  royal: 'Десятка, валет, дама, король и туз одной масти. Сильнейшая комбинация. Если у нескольких игроков роял-флеш, банк делится.',
+  straightFlush: 'Пять последовательных карт одной масти. Сравнивается старшая карта. A–2–3–4–5 — самый младший стрит-флеш.',
+  quads: 'Четыре одинаковых по рангу карты и одна дополнительная. Сначала сравнивается каре, затем кикер.',
+  fullHouse: 'Три карты одного ранга и две другого. Сначала сравнивается тройка, при равенстве — пара.',
+  flush: 'Пять карт одной масти, не обязательно подряд. Сравниваются ранги всех пяти карт по убыванию.',
+  straight: 'Пять последовательных карт любой масти. Сравнивается старшая карта. В A–2–3–4–5 туз младший.',
+  trips: 'Три карты одного ранга. Сначала сравнивается тройка, затем два кикера по убыванию.',
+  twoPair: 'Две разные пары и кикер. Сначала сравнивается старшая пара, затем младшая, затем кикер.',
+  pair: 'Две карты одного ранга. Сначала сравнивается пара, затем три кикера по убыванию.',
+  high: 'Нет ни одной другой комбинации. Сравниваются пять старших карт по убыванию.',
+};
+
 function GuideContent() {
-  return <>
-    <table className={s.guideTable} aria-label="Комбинации от сильнейшей к слабейшей">
-      <tbody>
-        {[...HANDS].reverse().map((hand, i) => <tr key={hand.id}>
-          <td className={s.guideRank}>{i + 1}</td>
-          <th scope="row" className={s.guideName} title={hand.ru + ' — ' + hand.rule}><span lang="en">{hand.en}</span></th>
-          <td className={s.guideExample}><span className={s.guideCards}>
-            {hand.example.split(' ').map(card => <span key={card} className={s.guideCard} data-red={card[1] === 'h' || card[1] === 'd'}>
-              {card[0] === 'T' ? '10' : card[0]}{suits[card[1]]}
-            </span>)}
-          </span></td>
-        </tr>)}
-      </tbody>
-    </table>
-    <p className={s.guideNote}>1 — сильнейшая. A–2–3–4–5: туз = 1.</p>
-  </>;
+  const [selected, setSelected] = useState<HandId | null>(null);
+  const id = useId();
+  const hands = [...HANDS].reverse();
+  return <div className={s.guideGrid} aria-label="Комбинации от сильнейшей к слабейшей">
+    {Array.from({ length: Math.ceil(hands.length / 2) }, (_, row) => {
+      const pair = hands.slice(row * 2, row * 2 + 2);
+      const active = pair.find(hand => hand.id === selected);
+      return <div key={row} className={s.guideGroup}>
+        {pair.map((hand, i) => <button type="button" key={hand.id}
+          className={s.guideTile} aria-expanded={selected === hand.id} aria-controls={id + '-' + row}
+          onClick={() => setSelected(previous => previous === hand.id ? null : hand.id)}>
+          <Cards cards={hand.example.split(' ')} small/>
+          <span className={s.guideCaption}><span className={s.guideRank}>{row * 2 + i + 1}.</span> <span lang="en">{hand.en}</span></span>
+        </button>)}
+        <div id={id + '-' + row} className={s.guideExplanation} hidden={!active}>
+          {active && <><strong>{active.ru}</strong><p>{handExplanation[active.id]}</p></>}
+        </div>
+      </div>;
+    })}
+  </div>;
 }
 
 function Guide() {
