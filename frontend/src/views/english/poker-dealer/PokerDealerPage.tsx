@@ -212,8 +212,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
             {checked ? <strong>Игрок {player.id} {player.id === deal.button && <span className={s.dealer} title="Dealer button">D</span>}</strong> :
               <button type="button" className={s.playerSelect} aria-pressed={selectedMain} aria-label={'Отметить игрока ' + player.id + ' как победителя основного банка'} disabled={!canSelect} onClick={() => toggleWinner(0, player.id)}>Игрок {player.id} {player.id === deal.button && <span className={s.dealer} title="Dealer button">D</span>}</button>}
             <span className={s.bet} aria-label={'Ставка ' + player.bet}><span aria-hidden>◉</span> {player.bet}</span>
-            {checked ? <strong className={hasWon ? s.wonBadge : s.lostBadge}>{hasWon ? 'Выиграл · ' + payout : 'Проиграл'}</strong> :
-              selectedMain && <span className={s.chosenBadge}>✓ Выбран</span>}
+            {checked && <strong className={hasWon ? s.wonBadge : s.lostBadge}>{hasWon ? 'Выиграл · ' + payout : 'Проиграл'}</strong>}
           </div>
           <Cards cards={player.cards}/>
           {!checked && <div className={s.answer}>
