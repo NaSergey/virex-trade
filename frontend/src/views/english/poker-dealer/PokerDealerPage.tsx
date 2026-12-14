@@ -19,16 +19,19 @@ function Cards({ cards, small = false }: { cards: readonly string[]; small?: boo
 function GuideContent() {
   return <>
     <table className={s.guideTable} aria-label="Комбинации от сильнейшей к слабейшей">
-      <thead><tr><th scope="col">№</th><th scope="col">Комбинация</th><th scope="col">Пример</th></tr></thead>
       <tbody>
         {[...HANDS].reverse().map((hand, i) => <tr key={hand.id}>
           <td className={s.guideRank}>{i + 1}</td>
-          <th scope="row" className={s.guideName}><span lang="en">{hand.en}</span><small>{hand.ru}</small></th>
-          <td className={s.guideExample}><Cards cards={hand.example.split(' ')} small/></td>
+          <th scope="row" className={s.guideName} title={hand.ru + ' — ' + hand.rule}><span lang="en">{hand.en}</span></th>
+          <td className={s.guideExample}><span className={s.guideCards}>
+            {hand.example.split(' ').map(card => <span key={card} className={s.guideCard} data-red={card[1] === 'h' || card[1] === 'd'}>
+              {card[0] === 'T' ? '10' : card[0]}{suits[card[1]]}
+            </span>)}
+          </span></td>
         </tr>)}
       </tbody>
     </table>
-    <p className={s.guideNote}>От сильнейшей к слабейшей. Туз в A–2–3–4–5 считается единицей; масти равны по силе. При равных комбинациях сравнивай старшие карты и кикеры. Используй лучшие 5 карт из 7.</p>
+    <p className={s.guideNote}>1 — сильнейшая. A–2–3–4–5: туз = 1.</p>
   </>;
 }
 
