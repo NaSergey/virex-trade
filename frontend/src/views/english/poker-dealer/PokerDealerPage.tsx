@@ -16,9 +16,8 @@ function Cards({ cards, small = false }: { cards: readonly string[]; small?: boo
   </div>;
 }
 
-function Guide() {
-  return <details className={s.guide}>
-    <summary><BookOpen size={17} /> Таблица комбинаций <ChevronDown size={16} className={s.chevron}/></summary>
+function GuideContent() {
+  return <>
     <table className={s.guideTable} aria-label="Комбинации от сильнейшей к слабейшей">
       <thead><tr><th scope="col">№</th><th scope="col">Комбинация</th><th scope="col">Пример</th></tr></thead>
       <tbody>
@@ -30,6 +29,13 @@ function Guide() {
       </tbody>
     </table>
     <p className={s.guideNote}>От сильнейшей к слабейшей. Туз в A–2–3–4–5 считается единицей; масти равны по силе. При равных комбинациях сравнивай старшие карты и кикеры. Используй лучшие 5 карт из 7.</p>
+  </>;
+}
+
+function Guide() {
+  return <details className={s.guide}>
+    <summary><BookOpen size={17} /> Таблица комбинаций <ChevronDown size={16} className={s.chevron}/></summary>
+    <GuideContent/>
   </details>;
 }
 
@@ -45,6 +51,8 @@ export function PokerDealerPage() {
     setRound(n => n + 1);
   }
   return <section className={s.page}>
+    <div className={s.gameLayout}>
+    <div className={s.game}>
     <header className={s.header}>
       <div className={s.eyebrow}><Spade size={15}/> DEALER PRACTICE / TEXAS HOLD’EM</div>
       <h1>Покер · дилер</h1>
@@ -62,6 +70,12 @@ export function PokerDealerPage() {
       <p className={s.muted}>В режиме All-in вклады могут отличаться. Нужно определить победителей каждого банка отдельно. Рейка нет.</p>
       <button className={s.primary} onClick={begin}>Раздать карты</button>
     </div> : <Round key={round} deal={deal} onNext={begin} onPerfect={() => setPerfect(n => n + 1)}/>}
+    </div>
+    <aside className={s.guideAside} aria-label="Таблица комбинаций">
+      <h2><BookOpen size={17}/> Комбинации</h2>
+      <GuideContent/>
+    </aside>
+    </div>
   </section>;
 }
 
