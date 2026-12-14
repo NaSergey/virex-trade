@@ -49,8 +49,8 @@
 .smallCards .card { width: 23px; font-size: 13px; gap: 1px; border-radius: 3px; }
 .players { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .player { display: grid; gap: 9px; min-width: 0; border: 1px solid var(--hair-2); border-radius: 8px; padding: 10px; background: var(--ground); }
-.player[data-won=true] { border-color: #429f70; }
-.playerTop { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: .83rem; }
+.player[data-won=true] { border-color: #429f70; background: color-mix(in srgb, var(--ground) 94%, #429f70); }
+.playerTop { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; font-size: .83rem; }
 .bet { font: 600 .85rem/1.3 var(--font-mono); white-space: nowrap; }
 .bet span { color: #bca66b; }
 .dealer { font-size: .68rem; border-radius: 50%; background: var(--ink); color: var(--ground); padding: 2px 4px; }
@@ -67,8 +67,8 @@
 .task { border: 1px solid var(--hair); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
 .task h2 { font-size: .95rem; font-weight: 600; }
 .solution { font-size: .8rem; display: grid; gap: 5px; line-height: 1.4; }
-.correct, .wrong { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 600; }
-.correct { color: #429f70; }
+.answerRight, .wrong { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 600; }
+.answerRight { color: inherit; }
 .wrong { color: #dc6870; }
 .footer { display: grid; gap: 8px; padding: 10px 0; }
 .footer small { display: block; font-size: .76rem; }
@@ -113,7 +113,7 @@
 .playerOutcomes { display: grid; grid-column: 1/-1; gap: 2px; border-top: 1px solid var(--hair); }
 .winnerCheck { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 44px; cursor: pointer; padding: 3px 0; font-size: .85rem; color: var(--ink-2); }
 button.winnerCheck { background: var(--band); border: 1px solid var(--hair-2); padding: 6px 8px; font: inherit; }
-button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba(66,159,112,.15); }
+button.winnerCheck[data-selected=true] { border-color: var(--ink-2); background: var(--band); }
 .winnerCheck[data-selected=true] { color: var(--ink); }
 .winnerCheck > span:last-child:not(:first-of-type) { margin-left: auto; font-size: .78rem; }
 
@@ -121,6 +121,24 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
 .bankInput { width: 130px; max-width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid #739581; border-radius: 5px; color: #e5f2e9; background: #10271f; font: inherit; font-variant-numeric: tabular-nums; }
 .bankInput::placeholder { color: #bdd5c5; }
 .player[data-selectable=true] { cursor: pointer; }
-.player[data-selected=true] { border-color: #429f70; background: color-mix(in srgb, var(--ground) 85%, #429f70); }
+.player[data-selected=true] { border-color: var(--ink-2); background: var(--band); }
 .playerSelect { border: 0; padding: 0; background: transparent; color: inherit; text-align: left; font: inherit; font-weight: 700; cursor: inherit; }
 .player .playerSelect:disabled { opacity: 1; }
+
+.player[data-selectable=false] { cursor: default; }
+.wonBadge, .lostBadge, .chosenBadge { font-size: .78rem; line-height: 1.3; white-space: nowrap; }
+.wonBadge { padding: 3px 7px; background: rgba(66,159,112,.14); color: #65be8e; border: 1px solid #429f70; }
+.lostBadge { color: var(--ink-3); font-weight: 400; }
+.chosenBadge { color: var(--ink); border: 1px solid var(--ink-2); padding: 2px 6px; }
+.wonText { color: #65be8e; font-weight: 600; }
+.handResult { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 8px; min-width: 0; }
+.handResult strong { display: block; font-size: .95rem; color: var(--ink); }
+.handResult small { display: block; font-size: .7rem; }
+.player .solution { grid-column: 1/-1; border-top: 1px solid var(--hair); padding-top: 7px; }
+.potOutcome { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; padding: 4px 0; color: var(--ink-2); font-size: .78rem; }
+.potOutcome small { flex-basis: 100%; }
+.announcement { color: var(--ink-2); font-size: .82rem; padding: 6px 0; }
+.announcement summary { cursor: pointer; }
+.announcement p { margin: 5px 0; }
+
+@container poker (max-width: 550px) { .player[data-selectable=false] > .cards { grid-column: 1/-1; } }

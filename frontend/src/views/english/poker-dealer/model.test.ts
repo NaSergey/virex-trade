@@ -24,6 +24,14 @@ describe('multi-player dealer practice', () => {
     }
     expect([...sizes].sort()).toEqual([3, 4, 5, 6, 7]);
   });
+  it('awards the reported seven-player showdown only to player two', () => {
+    const deal: Deal = { board: cards('6c 9d 4s Ad 5s'), button: 5,
+      players: ['Tc Jc', '6s Ac', 'Ah 8h', 'Qc Td', '5h 6d', '4c 3s', '5c Ts'].map((hand, i) => ({
+        id: i + 1, cards: cards(hand), bet: 50,
+      })) };
+    expect(rankPlayers(deal).map(p => p.hand)).toEqual(['high', 'twoPair', 'pair', 'high', 'twoPair', 'pair', 'pair']);
+    expect(settle(deal)[0]).toMatchObject({ amount: 350, winners: [2], payouts: { 2: 350 } });
+  });
   it('splits a royal flush on the board without suit preference', () => {
     const deal: Deal = { board: cards('Ts Js Qs Ks As'), button: 2,
       players: [{ id: 1, cards: cards('2h 3h'), bet: 25 }, { id: 2, cards: cards('4d 5d'), bet: 25 }, { id: 3, cards: cards('6c 7c'), bet: 25 }] };
