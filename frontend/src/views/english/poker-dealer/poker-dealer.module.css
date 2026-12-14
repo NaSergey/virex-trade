@@ -1,11 +1,12 @@
 .page { width: 100%; min-width: 0; padding-bottom: 32px; container: poker / inline-size; }
 .gameLayout { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; }
 .game { min-width: 0; }
-.guideAside { display: none; }
+.guideAside, .guideToggle, .mobileBank { display: none; }
 @container poker (min-width: 900px) {
-  .gameLayout { grid-template-columns: minmax(0,1fr) minmax(300px, 26%); gap: 24px; }
+  .gameLayout[data-guide-open=true] { grid-template-columns: minmax(0,1fr) minmax(300px, 26%); gap: 24px; }
   .game .guide { display: none; }
-  .guideAside { display: block; position: sticky; top: 16px; min-width: 0; padding-left: 14px; border-left: 1px solid var(--hair); }
+  .gameLayout[data-guide-open=true] .guideAside { display: block; position: sticky; top: 16px; min-width: 0; padding-left: 14px; border-left: 1px solid var(--hair); }
+  .guideToggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 8px; color: var(--ink); background: transparent; border: 1px solid var(--hair-2); cursor: pointer; font: inherit; }
   .guideAside h2 { display: flex; align-items: center; gap: 7px; font-size: 1rem; margin: 0 0 12px; }
   .guideAside .guideTable { max-width: none; }
 }
@@ -72,19 +73,34 @@
 .footer small { display: block; font-size: .76rem; }
 @container poker (min-width: 680px) and (max-width: 899px) { .players { grid-template-columns: repeat(3,minmax(0,1fr)); } .player { padding: 14px; } }
 @container poker (min-width: 1100px) { .players { grid-template-columns: repeat(3,minmax(0,1fr)); } .player { padding: 14px; } }
-@media (max-width: 375px) { .player { padding: 7px; gap: 6px; } .answer { flex-wrap: wrap; } .answer select { flex-basis: 100%; min-height: 42px; } .mic { flex: 1; min-height: 36px; } .playerTop { font-size: .75rem; } .bet { font-size: .75rem; } }
 .voiceStatus { font-size: .75rem; color: var(--ink-2); overflow-wrap: anywhere; }
-@media (max-width: 520px) {
-  .board { position: sticky; top: calc(49px + env(safe-area-inset-top)); z-index: 5; padding: 8px; gap: 6px; }
-  .board .card { width: 42px; }
-  .players { grid-template-columns: minmax(0,1fr); }
-  .player { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 5px 9px; padding: 9px; }
+@container poker (max-width: 550px) {
+  .header { margin-bottom: 10px; }
+  .header h1 { font-size: 30px; margin: 3px 0; }
+  .header p { font-size: .82rem; }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; padding: 6px 0; }
+  .top .toggle { grid-column: 1/-1; min-height: 32px; }
+  .guide { margin: 0 0 8px; }
+  .guide summary { padding: 5px 0; min-height: 44px; }
+  .guideTable th, .guideTable td { padding: 3px; }
+  .intro { padding: 18px 10px; }
+  .board { position: sticky; top: calc(49px + env(safe-area-inset-top)); z-index: 5; padding: 7px 8px; gap: 5px; margin-bottom: 6px; }
+  .board .card { width: clamp(34px, 10cqw, 42px); font-size: 20px; }
+  .desktopBank { display: none !important; }
+  .players { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .player { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 4px 7px; padding: 7px 8px; }
   .playerTop, .player .solution, .player .voiceStatus { grid-column: 1/-1; }
-  .player > .cards { justify-content: flex-start; }
-  .player > .cards .card { width: 34px; font-size: 20px; }
-  .answer { flex-wrap: nowrap; }
-  .answer select { flex: 1 1 0; width: 0; min-height: 44px; }
-  .mic { flex: 0 0 42px; min-height: 44px; }
+  .playerTop { font-size: .85rem; }
+  .player > .cards { justify-content: flex-start; gap: 3px; }
+  .player > .cards .card { width: clamp(30px, 9cqw, 36px); font-size: 20px; }
+  .answer { flex-wrap: nowrap; gap: 4px; }
+  .answer select { flex: 1 1 0; width: 0; min-height: 44px; font-size: 16px; padding: 4px; }
+  .mic { flex: 0 0 44px; min-height: 44px; }
+  .mobileBank { display: grid; gap: 5px; padding: 10px 0 0; margin-top: 8px; }
+  .mobileBank .boardNote { color: var(--ink); font-size: .9rem; font-weight: 600; }
+  .mobileBank .bankInput { width: 100%; min-height: 44px; font-size: 16px; background: var(--band); color: var(--ink); border-color: var(--hair-2); }
+  .mobileBank .bankInput::placeholder { color: var(--ink-3); }
+  .footer { padding-bottom: env(safe-area-inset-bottom); }
 }
 
 .winnerHint { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; font-size: .82rem; color: var(--ink-2); margin: 8px 0; }

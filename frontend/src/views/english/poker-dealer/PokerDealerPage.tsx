@@ -46,12 +46,13 @@ export function PokerDealerPage() {
   const [sidePots, setSidePots] = useState(false);
   const [round, setRound] = useState(0);
   const [perfect, setPerfect] = useState(0);
+  const [guideOpen, setGuideOpen] = useState(true);
   function begin() {
     setDeal(dealRound(sidePots));
     setRound(n => n + 1);
   }
   return <section className={s.page}>
-    <div className={s.gameLayout}>
+    <div className={s.gameLayout} data-guide-open={guideOpen}>
     <div className={s.game}>
     <header className={s.header}>
       <div className={s.eyebrow}><Spade size={15}/> DEALER PRACTICE / TEXAS HOLD’EM</div>
@@ -62,6 +63,9 @@ export function PokerDealerPage() {
       <div><span className={s.muted}>Раздача</span> <strong>{round || '—'}</strong></div>
       <div><span className={s.muted}>Без ошибок</span> <strong>{perfect}</strong></div>
       <label className={s.toggle}><input type="checkbox" checked={sidePots} onChange={e => setSidePots(e.target.checked)}/> All-in / side pots</label>
+      <button type="button" className={s.guideToggle} aria-expanded={guideOpen} aria-controls="poker-guide-aside" onClick={() => setGuideOpen(open => !open)}>
+        <BookOpen size={15}/> {guideOpen ? 'Скрыть комбинации' : 'Показать комбинации'}
+      </button>
     </div>
     <Guide/>
     {!deal ? <div className={s.intro}>
@@ -71,7 +75,7 @@ export function PokerDealerPage() {
       <button className={s.primary} onClick={begin}>Раздать карты</button>
     </div> : <Round key={round} deal={deal} onNext={begin} onPerfect={() => setPerfect(n => n + 1)}/>}
     </div>
-    <aside className={s.guideAside} aria-label="Таблица комбинаций">
+    <aside id="poker-guide-aside" className={s.guideAside} aria-label="Таблица комбинаций">
       <h2><BookOpen size={17}/> Комбинации</h2>
       <GuideContent/>
     </aside>
@@ -141,14 +145,14 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
     <div className={s.board}>
       <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span></div>
       <Cards cards={deal.board}/>
-      <div className={s.boardFoot}>
-        <label className={s.boardNote} htmlFor="total-pot">Общий банк (фишки)</label>
-        <input id="total-pot" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
+      <div className={s.boardFoot + " " + s.desktopBank}>
+        <label className={s.boardNote} htmlFor="total-pot-desktop">Общий банк (фишки)</label>
+        <input id="total-pot-desktop" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
         {checked && <span className={bankCorrect ? s.correct : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total}</span>}
       </div>
     </div>
     <div className={s.winnerHint}>
-      <p>Нажми на карточки победителей основного банка. Повторное нажатие снимает выбор.</p>
+      <p>Нажми на карточку победителя. Повторное нажатие снимает выбор.</p>
       <details>
         <summary>Голосом</summary>
         {pots.map((pot, i) => <div key={i} className={s.voicePot}>
@@ -215,6 +219,11 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
         </article>;
       })}
     </div>
+      <div className={s.mobileBank}>
+        <label className={s.boardNote} htmlFor="total-pot-mobile">Общий банк (фишки)</label>
+        <input id="total-pot-mobile" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
+        {checked && <span className={bankCorrect ? s.correct : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total}</span>}
+      </div>
     <div className={s.tasks}>
       {checked && pots.map((pot, i) => <div key={i} className={s.task}>
         <h2>{i === 0 ? 'Основной банк' : 'Побочный банк ' + i}</h2>
