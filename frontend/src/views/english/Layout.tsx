@@ -16,6 +16,7 @@ import {
   Menu,
   Mic,
   PenLine,
+  Spade,
   Volume2,
   VolumeX,
   X,
@@ -38,6 +39,7 @@ const TABS: Tab[] = [
   { href: '/english', label: 'Сегодня', icon: CalendarCheck },
   { href: '/english/game', label: 'Игра', icon: Gamepad2 },
   { href: '/english/mental-math', label: 'Устный счёт', icon: Calculator },
+  { href: '/english/poker-dealer', label: 'Покер · дилер', icon: Spade },
   { href: '/english/lessons', label: 'Уроки', icon: BookOpen },
   { href: '/english/practice', label: 'Практика', icon: PenLine },
   { href: '/english/speak', label: 'Речь', icon: Mic },
@@ -74,6 +76,7 @@ const GROUPS: { title: string; items: Tab[] }[] = [
     items: [
       { href: '/english/game', label: 'Дилерская практика', icon: Gamepad2 },
       { href: '/english/mental-math', label: 'Устный счёт', icon: Calculator },
+      { href: '/english/poker-dealer', label: 'Покер · дилер', icon: Spade },
       { href: '/english/hold', label: 'Ashen Hold', icon: Castle },
     ],
   },
