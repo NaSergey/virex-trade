@@ -3,11 +3,11 @@
 .game { min-width: 0; }
 .guideAside, .guideToggle, .mobileBank { display: none; }
 @container poker (min-width: 900px) {
-  .gameLayout[data-guide-open=true] { grid-template-columns: minmax(0,1fr) minmax(300px, 26%); gap: 24px; }
+  .gameLayout[data-guide-open=true] { grid-template-columns: minmax(0,1fr) minmax(270px, 22%); gap: 16px; }
   .game .guide { display: none; }
-  .gameLayout[data-guide-open=true] .guideAside { display: block; position: sticky; top: 16px; min-width: 0; padding-left: 14px; border-left: 1px solid var(--hair); }
+  .gameLayout[data-guide-open=true] .guideAside { display: block; position: sticky; top: 16px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--hair); }
   .guideToggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 8px; color: var(--ink); background: transparent; border: 1px solid var(--hair-2); cursor: pointer; font: inherit; }
-  .guideAside h2 { display: flex; align-items: center; gap: 7px; font-size: 1rem; margin: 0 0 12px; }
+  .guideAside h2 { display: flex; align-items: center; gap: 7px; font-size: 1rem; margin: 0 0 5px; }
   .guideAside .guideTable { max-width: none; }
 }
 .header { margin-bottom: 18px; }
@@ -25,16 +25,15 @@
 .guide summary::-webkit-details-marker { display: none; }
 .chevron { margin-left: auto; }
 .guide[open] .chevron { transform: rotate(180deg); }
-.guideTable { width: 100%; max-width: 540px; margin: 0 auto; border-collapse: collapse; text-align: left; font-size: .82rem; line-height: 1.15; }
-.guideTable th, .guideTable td { padding: 4px 5px; border-top: 1px solid var(--hair); vertical-align: middle; }
-.guideTable thead th { color: var(--ink-3); font-size: .7rem; font-weight: 500; }
-.guideRank { width: 1%; color: var(--ink-3); text-align: center; font-variant-numeric: tabular-nums; }
+.guideTable { width: 100%; max-width: 340px; margin: 0; border-collapse: collapse; text-align: left; font-size: 12px; line-height: 1.2; }
+.guideTable th, .guideTable td { padding: 2px 3px; border-top: 1px solid var(--hair); vertical-align: middle; }
+.guideRank { width: 1%; color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
 .guideName { font-weight: 600; }
-.guideName small { display: block; color: var(--ink-3); font-size: .68rem; font-weight: 400; margin-top: 2px; }
 .guideExample { width: 1%; }
-.guideExample .smallCards { gap: 2px; }
-.guideExample .card { width: 20px; font-size: 11px; }
-.guideNote { max-width: 540px; margin: 6px auto 10px; color: var(--ink-3); font-size: .72rem; line-height: 1.35; }
+.guideCards { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.guideCard { display: inline-flex; align-items: center; justify-content: center; min-width: 21px; height: 17px; padding: 0 2px; font-size: 11px; font-weight: 600; line-height: 1; background: #faf8f3; color: #1b2027; border-radius: 2px; }
+.guideCard[data-red=true] { color: #bc2639; }
+.guideNote { margin: 4px 0 6px; color: var(--ink-3); font-size: .72rem; line-height: 1.25; }
 .intro { padding: 36px 16px; text-align: center; border: 1px solid var(--hair); background: var(--band); display: grid; justify-items: center; gap: 12px; }
 .intro h2 { font-size: 1.3rem; }
 .intro p { max-width: 52ch; }
@@ -82,7 +81,7 @@
   .top .toggle { grid-column: 1/-1; min-height: 32px; }
   .guide { margin: 0 0 8px; }
   .guide summary { padding: 5px 0; min-height: 44px; }
-  .guideTable th, .guideTable td { padding: 3px; }
+  .guideTable th, .guideTable td { padding: 2px 3px; }
   .intro { padding: 18px 10px; }
   .board { position: sticky; top: calc(49px + env(safe-area-inset-top)); z-index: 5; padding: 7px 8px; gap: 5px; margin-bottom: 6px; }
   .board .card { width: clamp(34px, 10cqw, 42px); font-size: 20px; }
