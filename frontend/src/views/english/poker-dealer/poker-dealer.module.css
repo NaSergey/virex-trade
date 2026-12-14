@@ -35,7 +35,7 @@
 .bet span { color: #bca66b; }
 .dealer { font-size: .68rem; border-radius: 50%; background: var(--ink); color: var(--ground); padding: 2px 4px; }
 .answer { display: flex; gap: 4px; min-width: 0; }
-.answer select, .task input { min-width: 0; width: 100%; min-height: 44px; font: inherit; color: var(--ink); border-radius: 5px; border: 1px solid var(--hair-2); background: var(--band); padding: 6px; }
+.answer select { min-width: 0; width: 100%; min-height: 44px; font: inherit; color: var(--ink); border-radius: 5px; border: 1px solid var(--hair-2); background: var(--band); padding: 6px; }
 .answer select { flex: 1; font-size: .79rem; }
 .mic, .primary { min-height: 44px; border: 1px solid var(--hair-2); padding: 8px 10px; border-radius: 5px; font: inherit; color: var(--ink); background: var(--ground); display: inline-flex; justify-content: center; align-items: center; gap: 7px; cursor: pointer; }
 .mic { flex: 0 0 36px; padding: 0; }
@@ -45,7 +45,7 @@
 .page button:focus-visible, .page select:focus-visible, .page input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tasks { display: grid; gap: 10px; margin-top: 12px; }
 .task { border: 1px solid var(--hair); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
-.task label, .task h2 { font-size: .95rem; font-weight: 600; }
+.task h2 { font-size: .95rem; font-weight: 600; }
 .solution { font-size: .8rem; display: grid; gap: 5px; line-height: 1.4; }
 .correct, .wrong { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 600; }
 .correct { color: #429f70; }

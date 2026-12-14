@@ -44,7 +44,7 @@ export function PokerDealerPage() {
     <header className={s.header}>
       <div className={s.eyebrow}><Spade size={15}/> DEALER PRACTICE / TEXAS HOLD’EM</div>
       <h1>Покер · дилер</h1>
-      <p>Вскрытие: назови комбинации, найди победителей и рассчитай банк. Только учебные фишки.</p>
+      <p>Вскрытие: назови комбинации и найди победителей. Только учебные фишки.</p>
     </header>
     <div className={s.top}>
       <div><span className={s.muted}>Раздача</span> <strong>{round || '—'}</strong></div>
@@ -54,7 +54,7 @@ export function PokerDealerPage() {
     <Guide/>
     {!deal ? <div className={s.intro}>
       <Spade size={36}/><h2>Готов к вскрытию?</h2>
-      <p>За столом случайно от 3 до 7 игроков. Назови комбинации по-английски или выбери их из списка, объяви банк и отметь всех победителей.</p>
+      <p>За столом случайно от 3 до 7 игроков. Назови комбинации по-английски или выбери их из списка и отметь всех победителей.</p>
       <p className={s.muted}>В режиме All-in вклады могут отличаться. Нужно определить победителей каждого банка отдельно. Рейка нет.</p>
       <button className={s.primary} onClick={begin}>Раздать карты</button>
     </div> : <Round key={round} deal={deal} onNext={begin} onPerfect={() => setPerfect(n => n + 1)}/>}
@@ -64,10 +64,8 @@ export function PokerDealerPage() {
 function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; onPerfect: () => void }) {
   const ranked = rankPlayers(deal);
   const pots = settle(deal, ranked);
-  const total = pots.reduce((sum, pot) => sum + pot.amount, 0);
   const [hands, setHands] = useState<Record<number, HandId | undefined>>({});
   const [winners, setWinners] = useState<Record<number, number[]>>({});
-  const [amount, setAmount] = useState('');
   const [checked, setChecked] = useState(false);
   const [voice, setVoice] = useState<string | null>(null);
   const [voiceTarget, setVoiceTarget] = useState<string | null>(null);
@@ -77,9 +75,8 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
   useEffect(() => () => { request.current++; stop.current?.(); }, []);
   const handCorrect = ranked.filter(player => hands[player.id] === player.hand).length;
   const potCorrect = pots.filter((pot, i) => sameWinners(winners[i] ?? [], pot.winners)).length;
-  const amountCorrect = amount.trim() !== '' && Number(amount) === total;
-  const complete = ranked.every(p => !!hands[p.id]) && pots.every((_, i) => !!winners[i]?.length) && amount.trim() !== '';
-  const fullScore = handCorrect === ranked.length && potCorrect === pots.length && amountCorrect;
+  const complete = ranked.every(p => !!hands[p.id]) && pots.every((_, i) => !!winners[i]?.length);
+  const fullScore = handCorrect === ranked.length && potCorrect === pots.length;
 
   function toggleWinner(index: number, id: number, selected: boolean) {
     setWinners(old => ({
@@ -189,22 +186,17 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
       })}
     </div>
     <div className={s.tasks}>
-      <div className={s.task}>
-        <label htmlFor="dealer-pot">Размер общего банка (фишки)</label>
-        <input id="dealer-pot" inputMode="numeric" pattern="[0-9]*" placeholder="Введи сумму" value={amount} disabled={checked} onChange={e => setAmount(e.target.value.replace(/[^0-9]/g, ''))}/>
-        {checked && <p className={amountCorrect ? s.correct : s.wrong}>Правильный банк: {total}</p>}
-      </div>
       {checked && pots.map((pot, i) => <div key={i} className={s.task}>
         <h2>{i === 0 ? 'Основной банк' : 'Побочный банк ' + i}</h2>
         <div className={s.solution}>
-          <p className={sameWinners(winners[i] ?? [], pot.winners) ? s.correct : s.wrong}>{pot.winners.length > 1 ? 'Split pot' : 'Winner'}: {pot.winners.join(', ')} · {pot.amount}</p>
+          <p className={sameWinners(winners[i] ?? [], pot.winners) ? s.correct : s.wrong}>{pot.winners.length > 1 ? 'Split pot' : 'Winner'}: {pot.winners.join(', ')}</p>
           <p>{pot.winners.map(id => 'Игрок ' + id + ': ' + pot.payouts[id]).join(' · ')}</p>
           <p lang="en" className={s.muted}>{pot.winners.length === 1 ? 'Player ' + pot.winners[0] + ' wins with ' + handName(ranked.find(p => p.id === pot.winners[0])!.hand).en.toLowerCase() + '.' : 'Players ' + pot.winners.join(' and ') + ' split the pot.'}</p>
         </div>
       </div>)}
       <div className={s.footer}>
         {checked ? <>
-          <div className={fullScore ? s.correct : s.wrong} role="status">{fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'}<small>Комбинации {handCorrect}/{ranked.length} · банки {potCorrect}/{pots.length} · сумма {amountCorrect ? '✓' : '✕'}</small></div>
+          <div className={fullScore ? s.correct : s.wrong} role="status">{fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'}<small>Комбинации {handCorrect}/{ranked.length} · банки {potCorrect}/{pots.length}</small></div>
           <button className={s.primary} onClick={onNext}><RotateCcw size={17}/> Следующая раздача</button>
         </> : <><small className={s.muted}>{Object.values(hands).filter(Boolean).length}/{ranked.length} комбинаций выбрано</small>
           <button className={s.primary} disabled={!complete || !!voice} onClick={() => { setChecked(true); if (fullScore) onPerfect(); }}>Проверить раздачу</button></>}
