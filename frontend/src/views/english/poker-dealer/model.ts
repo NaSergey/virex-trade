@@ -1,4 +1,4 @@
-import { bestHand, rankOf } from '../dealer/rank';
+import { bestHand, rankOf, scoreRanks } from '../dealer/rank';
 
 export const HANDS = [
   { id: 'high', en: 'High card', ru: 'Старшая карта', example: 'As Jd 9c 6h 2s', rule: 'Нет комбинации' },
@@ -73,6 +73,78 @@ export function settle(deal: Deal, ranked = rankPlayers(deal)): Pot[] {
     const remainder = amount % winners.length;
     return { amount, eligible: eligible.map(p => p.id), winners, payouts: Object.fromEntries(winners.map((id, i) => [id, share + Number(i < remainder)])) };
   });
+}
+
+const rankLabel = (rank: number) => ['J', 'Q', 'K', 'A'][rank - 11] ?? String(rank);
+const rankList = (ranks: number[]) => ranks.map(rankLabel).join(', ');
+
+/** Explain the actual best five cards, not just the category name. */
+export function explainHand(player: Ranked): string {
+  const ranks = scoreRanks(player.score);
+  const [first, second, third] = ranks.map(rankLabel);
+  switch (player.hand) {
+    case 'high': return 'Нет пары или другой комбинации. Старшие карты: ' + rankList(ranks) + '.';
+    case 'pair': return 'Пара ' + first + ', кикеры: ' + rankList(ranks.slice(1)) + '.';
+    case 'twoPair': return 'Две пары: ' + first + ' и ' + second + ', кикер ' + third + '.';
+    case 'trips': return 'Три карты ранга ' + first + ', кикеры: ' + rankList(ranks.slice(1)) + '.';
+    case 'straight': return 'Пять карт подряд, старшая — ' + first + '.';
+    case 'flush': return 'Пять карт одной масти: ' + rankList(ranks) + '.';
+    case 'fullHouse': return 'Тройка ' + first + ' и пара ' + second + '.';
+    case 'quads': return 'Четыре карты ранга ' + first + ', кикер ' + second + '.';
+    case 'straightFlush': return 'Пять карт подряд одной масти, старшая — ' + first + '.';
+    case 'royal': return '10, J, Q, K, A одной масти.';
+  }
+}
+
+/** The first differing rank decides when the hand categories match. */
+function explainComparison(winner: Ranked, loser: Ranked): string {
+  if (winner.hand !== loser.hand) {
+    return handName(winner.hand).en + ' сильнее ' + handName(loser.hand).en + '.';
+  }
+  const a = scoreRanks(winner.score);
+  const b = scoreRanks(loser.score);
+  const i = a.findIndex((rank, index) => rank !== b[index]);
+  if (i < 0) return 'Лучшие пять карт равны по силе; масти не учитываются.';
+  const values = rankLabel(a[i]) + ' против ' + rankLabel(b[i]) + '.';
+  const kicker = 'Решает кикер: ' + values;
+  let reason: string;
+  switch (winner.hand) {
+    case 'high':
+    case 'flush':
+      reason = 'Решает ' + (i + 1) + '-я по старшинству карта: ' + values; break;
+    case 'pair':
+      reason = i === 0 ? 'Пара старше: ' + values : 'Пары равны. ' + kicker; break;
+    case 'twoPair':
+      reason = i === 0 ? 'Старшая пара выше: ' + values : i === 1 ? 'Старшие пары равны, решает младшая пара: ' + values : 'Обе пары равны. ' + kicker; break;
+    case 'trips':
+      reason = i === 0 ? 'Тройка старше: ' + values : 'Тройки равны. ' + kicker; break;
+    case 'straight':
+    case 'straightFlush':
+      reason = 'Старшая карта последовательности выше: ' + values; break;
+    case 'fullHouse':
+      reason = i === 0 ? 'Тройка старше: ' + values : 'Тройки равны, решает пара: ' + values; break;
+    case 'quads':
+      reason = i === 0 ? 'Каре старше: ' + values : 'Каре равны. ' + kicker; break;
+    case 'royal':
+      reason = 'Лучшие пять карт равны по силе.'; break;
+  }
+  return 'У обоих ' + handName(winner.hand).en + '. ' + reason;
+}
+
+export function explainPotMistake(player: Ranked, pot: Pot, ranked: Ranked[]): string {
+  const eligible = ranked.filter(p => pot.eligible.includes(p.id));
+  const winners = eligible.filter(p => pot.winners.includes(p.id));
+  if (!pot.winners.includes(player.id)) {
+    const winner = winners[0];
+    return 'Игрок ' + winner.id + ' сильнее игрока ' + player.id + ': ' + explainComparison(winner, player);
+  }
+  if (winners.length > 1) {
+    return 'Игроки ' + winners.map(p => p.id).join(', ') + ' имеют одинаковую по силе лучшую пятёрку. Банк делится между ними.';
+  }
+  const runnerUp = eligible.filter(p => p.id !== player.id).sort((a, b) => b.score - a.score)[0];
+  return runnerUp
+    ? 'Игрок ' + player.id + ' сильнее ближайшего соперника (игрок ' + runnerUp.id + '): ' + explainComparison(player, runnerUp)
+    : 'Игрок ' + player.id + ' — единственный претендент на этот банк.';
 }
 
 export function sameWinners(a: number[], b: number[]) {
