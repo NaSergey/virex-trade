@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import * as Popover from '@radix-ui/react-popover';
-import { BookOpen, ChartNoAxesColumnIncreasing, Check, ChevronDown, RotateCcw, Spade } from 'lucide-react';
+import { BookOpen, ChartNoAxesColumnIncreasing, Check, ChevronDown, RotateCcw, Spade, UserRound } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { HANDS, OUTCOMES, handName, makeDeal, qualifies, rankHand, settleBox, type Deal, type HandId, type Mode, type Outcome, type Weakness } from './model';
+import { PlayerPractice } from './PlayerPractice';
 import { LESSONS } from './lessons';
 import { perfect, skillLabels, summarize, timeLabel, type RussianRecord } from './stats';
 import { useRussianHistory } from './use-history';
@@ -17,7 +18,7 @@ const handOptions = HANDS.map(h => ({ value: h.id, label: h.en }));
 const secondOptions = [{ value: 'none', label: 'Нет второй' }, ...handOptions.filter(h => h.value !== 'noGame')];
 const outcomeOptions = OUTCOMES.map(o => ({ value: o.id, label: o.ru }));
 type Answer = { hand?: HandId; second?: HandId | 'none'; outcome?: Outcome; payout?: string };
-type Tab = 'learn' | 'practice' | 'stats';
+type Tab = 'learn' | 'practice' | 'player' | 'stats';
 const modes: { id: Mode; label: string; text: string }[] = [
   { id: 'basic', label: 'Основы', text: '5 карт, квалификация и обычные выплаты' },
   { id: 'advanced', label: 'Сложные', text: '6 карт, двойные комбинации и страховка' },
@@ -201,6 +202,7 @@ function Trainer({ userId }: { userId: string }) {
     <nav className={r.tabs} aria-label="Разделы русского покера">
       <button type="button" aria-pressed={tab==='learn'} onClick={()=>setTab('learn')}><BookOpen size={15}/> Обучение</button>
       <button type="button" aria-pressed={tab==='practice'} onClick={()=>setTab('practice')}><Spade size={15}/> Практика</button>
+      <button type="button" aria-pressed={tab==='player'} onClick={()=>setTab('player')}><UserRound size={15}/> Игра за игрока</button>
       <button type="button" aria-pressed={tab==='stats'} onClick={()=>setTab('stats')}><ChartNoAxesColumnIncreasing size={15}/> Статистика</button>
     </nav>
     <section className={r.section} hidden={tab!=='learn'}><Learn onPractice={()=>setTab('practice')}/></section>
@@ -211,6 +213,7 @@ function Trainer({ userId }: { userId: string }) {
       {session ? <Round key={session.id} deal={session.deal} started={session.started} active={tab==='practice'} onNext={()=>begin()} onSave={history.add}/>
         : tab==='practice' && <><div className={r.panel}><h2>Готов к расчёту боксов?</h2><p>Определи руку дилера, комбинации игроков, результат каждого бокса и сумму выигрыша сверх ставки.</p><p className={s.muted}>Начни с основ. Сложные случаи добавляют шестую карту, двойные комбинации и страховку.</p></div><Dock label="Раздать карты" action={()=>begin()}/></>}
     </section>
+    <section className={r.section} hidden={tab!=='player'}><PlayerPractice/></section>
     {tab==='stats' && <Stats history={history.history} pending={history.pending} status={history.status} retry={history.retry} onWeak={()=>{setMode('weak'); if (!session) begin('weak'); else setTab('practice');}}/>}
     {history.storageWarning && <p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;
