@@ -1,5 +1,5 @@
 import { dealRound, rankPlayers, settle, type Deal, type HandId } from './model';
-import { comparisonKind, type ComparisonKind, type TrainingFocus } from './stats';
+import { chooseFocus, comparisonKind, type ComparisonKind, type RoundRecord, type TrainingFocus } from './stats';
 
 const RANKS = [...'23456789TJQKA'];
 const SUITS = [...'shdc'];
@@ -250,7 +250,7 @@ export function focusedDeal(focus: TrainingFocus, random = Math.random): { deal:
     const deal = directedComparison(focus.comparison, random);
     if (deal) return { deal, focus };
   } else if (focus.kind === 'side') {
-    return { deal: trainingDeal(true, random), focus };
+    return { deal: dealRound(true, random), focus };
   } else if (focus.kind === 'split') {
     return { deal: tiedDeal(random), focus };
   } else if (focus.kind === 'winner') {
@@ -260,9 +260,21 @@ export function focusedDeal(focus: TrainingFocus, random = Math.random): { deal:
     // Practice both equal contributions and sums with several different all-ins.
     const side = random() < 0.5;
     for (let attempt = 0; attempt < 30; attempt++) {
-      const deal = trainingDeal(side, random);
+      const deal = dealRound(side, random);
       if (deal.players.length >= 5) return { deal, focus };
     }
   }
-  return { deal: trainingDeal(random() < 0.3, random), focus: { kind: 'mixed' } };
+  return { deal: dealRound(random() < 0.3, random), focus: { kind: 'mixed' } };
+}
+
+export type PracticeMode = 'normal' | 'adaptive' | 'boosted';
+
+/** Always use the original shuffled deck for ordinary practice. Weighted
+ * distributions are opt-in and never interfere with adaptive targets. */
+export function createPracticeDeal(mode: PracticeMode, sidePots: boolean, history: RoundRecord[], random = Math.random): {
+  deal: Deal; focus?: TrainingFocus;
+} {
+  if (mode === 'adaptive') return focusedDeal(chooseFocus(history, random), random);
+  if (mode === 'boosted') return { deal: trainingDeal(sidePots, random), focus: { kind: 'boosted' } };
+  return { deal: dealRound(sidePots, random) };
 }

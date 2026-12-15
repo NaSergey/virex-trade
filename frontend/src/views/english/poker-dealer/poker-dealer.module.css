@@ -240,3 +240,6 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
 .clockControl .roundClock { font-size: .72rem; }
 .clockControl:focus-visible { outline: 2px solid #e5f2e9; outline-offset: 2px; }
 @container poker (max-width: 350px) { .boardHead { gap: 4px; letter-spacing: 0; } .clockControl { min-width: 62px; padding-inline: 3px; } }
+
+.statModes { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@container poker (min-width: 700px) { .statModes { grid-template-columns: repeat(4,minmax(0,1fr)); } }

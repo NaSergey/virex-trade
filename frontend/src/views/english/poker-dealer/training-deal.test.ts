@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { rankPlayers, settle, type Deal, type HandId } from './model';
-import { sampleTrainingHand, trainingDeal, TRAINING_HAND_WEIGHTS } from './adaptive';
+import { dealRound, rankPlayers, settle, type Deal, type HandId } from './model';
+import { createPracticeDeal, focusedDeal, sampleTrainingHand, trainingDeal, TRAINING_HAND_WEIGHTS } from './adaptive';
 
 const strongest = (deal: Deal) => rankPlayers(deal).reduce((a, b) => a.score > b.score ? a : b).hand;
 function checkDeal(deal: Deal, side: boolean) {
@@ -67,6 +67,32 @@ describe('weighted winning categories for dealer practice', () => {
       expect(strongest(deal)).toBe(item.hand);
       checkDeal(deal, false);
       offset += item.weight;
+    }
+  });
+});
+
+describe('separate practice modes', () => {
+  it('restores ordinary game to the original deck shuffle, even with history and side pots', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const side = seed % 2 === 0;
+      const result = createPracticeDeal('normal', side, [], seeded(seed));
+      expect(result).toEqual({ deal: dealRound(side, seeded(seed)) });
+    }
+  });
+  it('uses increased probabilities only when explicitly selected', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const side = seed % 2 === 0;
+      expect(createPracticeDeal('boosted', side, [], seeded(seed))).toEqual({
+        deal: trainingDeal(side, seeded(seed)), focus: { kind: 'boosted' },
+      });
+      const mixed = seeded(seed);
+      const mixedSide = mixed() < 0.3;
+      expect(focusedDeal({ kind: 'mixed' }, seeded(seed))).toEqual({
+        deal: dealRound(mixedSide, mixed), focus: { kind: 'mixed' },
+      });
+      expect(focusedDeal({ kind: 'side' }, seeded(seed))).toEqual({
+        deal: dealRound(true, seeded(seed)), focus: { kind: 'side' },
+      });
     }
   });
 });

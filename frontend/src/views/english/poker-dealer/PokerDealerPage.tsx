@@ -7,8 +7,8 @@ import { BookOpen, Check, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-reac
 import { listen } from '../model/speech';
 import { explainHand, explainPotMistake, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
 import { PokerStats } from './PokerStats';
-import { chooseFocus, focusLabel, formatDuration, HISTORY_KEY, isPerfect, mergeHistory, parseHistory, recordRound, type RoundRecord, type TrainingFocus } from './stats';
-import { focusedDeal, trainingDeal } from './adaptive';
+import { focusLabel, formatDuration, HISTORY_KEY, isPerfect, mergeHistory, parseHistory, recordRound, type RoundRecord, type TrainingFocus } from './stats';
+import { createPracticeDeal, type PracticeMode } from './adaptive';
 import s from './poker-dealer.module.css';
 
 const suits: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
@@ -170,7 +170,9 @@ function RoundClock({ startedAt, finishedAt, enabled, onEnabledChange }: {
 export function PokerDealerPage() {
   const [deal, setDeal] = useState<Deal | null>(null);
   const [sidePots, setSidePots] = useState(false);
-  const [adaptive, setAdaptive] = useState(false);
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>('normal');
+  const adaptive = practiceMode === 'adaptive';
+  const boosted = practiceMode === 'boosted';
   const [focus, setFocus] = useState<TrainingFocus | undefined>();
   const [round, setRound] = useState(0);
   const [perfect, setPerfect] = useState(0);
@@ -219,14 +221,9 @@ export function PokerDealerPage() {
 
   function begin() {
     setStartedAt(Date.now());
-    if (adaptive) {
-      const next = focusedDeal(chooseFocus(historyRef.current));
-      setDeal(next.deal);
-      setFocus(next.focus);
-    } else {
-      setDeal(trainingDeal(sidePots));
-      setFocus(undefined);
-    }
+    const next = createPracticeDeal(practiceMode, sidePots, historyRef.current);
+    setDeal(next.deal);
+    setFocus(next.focus);
     setRound(n => n + 1);
   }
   return <section className={s.page}>
@@ -241,14 +238,16 @@ export function PokerDealerPage() {
       <div><span className={s.muted}>Раздача</span> <strong>{round || '—'}</strong></div>
       <div><span className={s.muted}>Без ошибок</span> <strong>{perfect}</strong></div>
       <label className={s.toggle}><input type="checkbox" checked={sidePots} disabled={adaptive} onChange={e => setSidePots(e.target.checked)}/> All-in / side pots</label>
-      <label className={s.toggle}><input type="checkbox" checked={adaptive} onChange={e => setAdaptive(e.target.checked)}/> Слабые места</label>
+      <label className={s.toggle}><input type="checkbox" checked={adaptive} onChange={e => setPracticeMode(e.target.checked ? 'adaptive' : 'normal')}/> Слабые места</label>
+      <label className={s.toggle}><input type="checkbox" checked={boosted} onChange={e => setPracticeMode(e.target.checked ? 'boosted' : 'normal')}/> Повышенные шансы</label>
       {adaptive && <span className={s.adaptiveHint}>Следующие раздачи подстраиваются под твои ошибки; All-in выбирается автоматически.</span>}
+      {boosted && <span className={s.adaptiveHint}>Следующие раздачи: повышенные шансы редких комбинаций.</span>}
       <button type="button" className={s.guideToggle} aria-expanded={guideOpen} aria-controls="poker-guide-aside" onClick={() => setGuideOpen(open => !open)}>
         <BookOpen size={15}/> {guideOpen ? 'Скрыть комбинации' : 'Показать комбинации'}
       </button>
     </div>
     <Guide/>
-    <PokerStats history={history} storageWarning={storageWarning} adaptive={adaptive} onTrain={() => setAdaptive(true)}/>
+    <PokerStats history={history} storageWarning={storageWarning} adaptive={adaptive} onTrain={() => setPracticeMode('adaptive')}/>
     {!deal ? <div className={s.intro}>
       <Spade size={36}/><h2>Готов к вскрытию?</h2>
       <p>За столом случайно от 3 до 7 игроков. Назови комбинации по-английски или выбери их из списка и отметь всех победителей.</p>
