@@ -6,6 +6,8 @@ import * as Popover from '@radix-ui/react-popover';
 import { BookOpen, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-react';
 import { listen } from '../model/speech';
 import { dealRound, explainHand, explainPotMistake, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
+import { PokerStats } from './PokerStats';
+import { HISTORY_KEY, isPerfect, mergeHistory, parseHistory, recordRound, type RoundRecord } from './stats';
 import s from './poker-dealer.module.css';
 
 const suits: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
@@ -144,7 +146,41 @@ export function PokerDealerPage() {
   const [round, setRound] = useState(0);
   const [perfect, setPerfect] = useState(0);
   const [guideOpen, setGuideOpen] = useState(true);
+  const [startedAt, setStartedAt] = useState(0);
+  const [history, setHistory] = useState<RoundRecord[]>([]);
+  const [storageWarning, setStorageWarning] = useState(false);
+  const historyRef = useRef<RoundRecord[]>([]);
+
+  useEffect(() => {
+    const load = () => {
+      try {
+        const saved = parseHistory(localStorage.getItem(HISTORY_KEY));
+        historyRef.current = mergeHistory(saved, historyRef.current);
+        setHistory(historyRef.current);
+      } catch { setStorageWarning(true); }
+    };
+    const frame = requestAnimationFrame(load);
+    const sync = (event: StorageEvent) => { if (event.key === HISTORY_KEY) load(); };
+    window.addEventListener('storage', sync);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('storage', sync); };
+  }, []);
+
+  function saveRound(record: RoundRecord) {
+    if (historyRef.current.some(row => row.id === record.id)) return;
+    const next = mergeHistory(historyRef.current, [record]);
+    historyRef.current = next;
+    try {
+      const merged = mergeHistory(parseHistory(localStorage.getItem(HISTORY_KEY)), next);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(merged));
+      historyRef.current = merged;
+      setStorageWarning(false);
+    } catch { setStorageWarning(true); }
+    setHistory(historyRef.current);
+    if (isPerfect(record)) setPerfect(n => n + 1);
+  }
+
   function begin() {
+    setStartedAt(Date.now());
     setDeal(dealRound(sidePots));
     setRound(n => n + 1);
   }
@@ -165,11 +201,12 @@ export function PokerDealerPage() {
       </button>
     </div>
     <Guide/>
+    <PokerStats history={history} storageWarning={storageWarning}/>
     {!deal ? <div className={s.intro}>
       <Spade size={36}/><h2>Готов к вскрытию?</h2>
       <p>За столом случайно от 3 до 7 игроков. Назови комбинации по-английски или выбери их из списка и отметь всех победителей.</p>
       <p className={s.muted}>В режиме All-in вклады могут отличаться. Нужно определить победителей каждого банка отдельно. Рейка нет.</p>
-    </div> : <Round key={round} deal={deal} onNext={begin} onPerfect={() => setPerfect(n => n + 1)}/>}
+    </div> : <Round key={round} deal={deal} startedAt={startedAt} onNext={begin} onComplete={saveRound}/>}
     {!deal && <ActionDock label="Раздать карты" onAction={begin}/>}
     </div>
     <aside id="poker-guide-aside" className={s.guideAside} aria-label="Таблица комбинаций">
@@ -180,7 +217,9 @@ export function PokerDealerPage() {
   </section>;
 }
 
-function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; onPerfect: () => void }) {
+function Round({ deal, startedAt, onNext, onComplete }: {
+  deal: Deal; startedAt: number; onNext: () => void; onComplete: (record: RoundRecord) => void;
+}) {
   const ranked = rankPlayers(deal);
   const pots = settle(deal, ranked);
   const total = pots.reduce((sum, pot) => sum + pot.amount, 0);
@@ -194,6 +233,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
   const [status, setStatus] = useState('');
   const stop = useRef<(() => void) | null>(null);
   const request = useRef(0);
+  const recorded = useRef(false);
   const playersRef = useRef<HTMLDivElement>(null);
   const tasksRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -226,6 +266,8 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
     if (checked) { onNext(); return; }
     if (voice) return;
     if (missing.length) { setSubmitAttempted(true); return; }
+    if (recorded.current) return;
+    recorded.current = true;
     const visibleTop = Math.max(0, boardRef.current?.getBoundingClientRect().bottom ?? 0);
     const visibleBottom = document.querySelector<HTMLElement>('.' + s.actionDock)?.getBoundingClientRect().top ?? window.innerHeight;
     const candidates = [
@@ -239,7 +281,9 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
     });
     scrollAnchor.current = window.scrollY > 1 && anchor ? { element: anchor, top: anchor.getBoundingClientRect().top } : null;
     setChecked(true);
-    if (fullScore) onPerfect();
+    const now = Date.now();
+    const id = globalThis.crypto?.randomUUID?.() ?? now + '-' + Math.random().toString(36).slice(2);
+    onComplete(recordRound(id, now, now - startedAt, ranked, pots, hands, winners, bankCorrect));
   }
 
   const dockNotice = !checked && (voice ? 'Дождись завершения голосового ввода.' : submitAttempted ? missing[0] : undefined);

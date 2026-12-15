@@ -192,3 +192,34 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
 .dockNext { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: .78rem; font-weight: 500; }
 .dockNotice { font-size: .72rem; font-weight: 400; line-height: 1.2; }
 .actionDock button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Training analytics: collapsed by default and independent of the round layout. */
+.statistics { margin: 8px 0 12px; border: 1px solid var(--hair); background: var(--ground); min-width: 0; }
+.statistics > summary { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 9px; list-style: none; cursor: pointer; font-weight: 600; font-size: .9rem; }
+.statistics > summary::-webkit-details-marker { display: none; }
+.statistics[open] > summary .chevron { transform: rotate(180deg); }
+.statSummary { color: var(--ink-2); font-size: .75rem; font-weight: 400; }
+.statsContent { display: grid; gap: 12px; padding: 9px; border-top: 1px solid var(--hair); }
+.statPeriods { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+.statPeriods button { min-height: 40px; padding: 4px; border: 1px solid var(--hair-2); background: var(--band); color: var(--ink); font: inherit; font-size: .76rem; cursor: pointer; }
+.statPeriods button[aria-pressed=true] { background: var(--ink); color: var(--ground); }
+.statGrid, .statPair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+@container poker (min-width: 700px) { .statGrid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+.statMetric { min-width: 0; display: grid; gap: 3px; padding: 8px; background: var(--band); border: 1px solid var(--hair); align-content: start; }
+.statMetric strong { color: var(--ink); font: 600 1.15rem/1.2 var(--font-mono); overflow-wrap: anywhere; }
+.statMetric small, .statHistoryRow small { color: var(--ink-2); font-size: .72rem; line-height: 1.35; }
+.statSection { display: grid; gap: 6px; min-width: 0; padding-top: 9px; border-top: 1px solid var(--hair); }
+.statSection h3 { font-size: .9rem; margin: 0; }
+.statSection p { font-size: .8rem; line-height: 1.4; }
+.statAccuracyRow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px; align-items: center; font-size: .8rem; }
+.statAccuracyRow strong, .statAccuracyRow small { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.statAccuracyRow small { font-size: .68rem; color: var(--ink-2); text-align: right; }
+.statMeter { height: 5px; background: var(--hair); overflow: hidden; }
+.statMeter i { display: block; height: 100%; background: #429f70; }
+.statTimeline { display: grid; grid-template-columns: repeat(20,minmax(0,1fr)); gap: 3px; }
+.statTimeline span { height: 18px; background: #b95760; }
+.statTimeline span[data-perfect=true] { background: #429f70; }
+.statHistoryRow { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.statHistoryRow > div { display: grid; gap: 3px; min-width: 0; }
+.statHistoryRow > div:last-child { text-align: right; justify-items: end; }
+.statHistoryRow strong { font-size: .8rem; }
