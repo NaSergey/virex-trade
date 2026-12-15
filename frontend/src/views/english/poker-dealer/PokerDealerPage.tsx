@@ -7,7 +7,8 @@ import { BookOpen, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-react';
 import { listen } from '../model/speech';
 import { dealRound, explainHand, explainPotMistake, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
 import { PokerStats } from './PokerStats';
-import { HISTORY_KEY, isPerfect, mergeHistory, parseHistory, recordRound, type RoundRecord } from './stats';
+import { chooseFocus, focusLabel, formatDuration, HISTORY_KEY, isPerfect, mergeHistory, parseHistory, recordRound, type RoundRecord, type TrainingFocus } from './stats';
+import { focusedDeal } from './adaptive';
 import s from './poker-dealer.module.css';
 
 const suits: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
@@ -140,9 +141,23 @@ function ActionDock({ label, result, notice, onAction }: {
 
 type VoiceTarget = { id: string; apply: (text: string) => boolean };
 
+function RoundClock({ startedAt, finishedAt }: { startedAt: number; finishedAt: number | null }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (finishedAt !== null) return;
+    const timer = window.setInterval(() => setElapsed(Math.max(0, Date.now() - startedAt)), 1000);
+    return () => window.clearInterval(timer);
+  }, [startedAt, finishedAt]);
+  const seconds = Math.floor((finishedAt === null ? elapsed : Math.max(0, finishedAt - startedAt)) / 1000);
+  const clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  return <span className={s.roundClock} aria-label={'Время раздачи ' + clock}>{clock}</span>;
+}
+
 export function PokerDealerPage() {
   const [deal, setDeal] = useState<Deal | null>(null);
   const [sidePots, setSidePots] = useState(false);
+  const [adaptive, setAdaptive] = useState(false);
+  const [focus, setFocus] = useState<TrainingFocus | undefined>();
   const [round, setRound] = useState(0);
   const [perfect, setPerfect] = useState(0);
   const [guideOpen, setGuideOpen] = useState(true);
@@ -181,7 +196,14 @@ export function PokerDealerPage() {
 
   function begin() {
     setStartedAt(Date.now());
-    setDeal(dealRound(sidePots));
+    if (adaptive) {
+      const next = focusedDeal(chooseFocus(historyRef.current));
+      setDeal(next.deal);
+      setFocus(next.focus);
+    } else {
+      setDeal(dealRound(sidePots));
+      setFocus(undefined);
+    }
     setRound(n => n + 1);
   }
   return <section className={s.page}>
@@ -195,18 +217,20 @@ export function PokerDealerPage() {
     <div className={s.top}>
       <div><span className={s.muted}>Раздача</span> <strong>{round || '—'}</strong></div>
       <div><span className={s.muted}>Без ошибок</span> <strong>{perfect}</strong></div>
-      <label className={s.toggle}><input type="checkbox" checked={sidePots} onChange={e => setSidePots(e.target.checked)}/> All-in / side pots</label>
+      <label className={s.toggle}><input type="checkbox" checked={sidePots} disabled={adaptive} onChange={e => setSidePots(e.target.checked)}/> All-in / side pots</label>
+      <label className={s.toggle}><input type="checkbox" checked={adaptive} onChange={e => setAdaptive(e.target.checked)}/> Слабые места</label>
+      {adaptive && <span className={s.adaptiveHint}>Следующие раздачи подстраиваются под твои ошибки; All-in выбирается автоматически.</span>}
       <button type="button" className={s.guideToggle} aria-expanded={guideOpen} aria-controls="poker-guide-aside" onClick={() => setGuideOpen(open => !open)}>
         <BookOpen size={15}/> {guideOpen ? 'Скрыть комбинации' : 'Показать комбинации'}
       </button>
     </div>
     <Guide/>
-    <PokerStats history={history} storageWarning={storageWarning}/>
+    <PokerStats history={history} storageWarning={storageWarning} adaptive={adaptive} onTrain={() => setAdaptive(true)}/>
     {!deal ? <div className={s.intro}>
       <Spade size={36}/><h2>Готов к вскрытию?</h2>
       <p>За столом случайно от 3 до 7 игроков. Назови комбинации по-английски или выбери их из списка и отметь всех победителей.</p>
       <p className={s.muted}>В режиме All-in вклады могут отличаться. Нужно определить победителей каждого банка отдельно. Рейка нет.</p>
-    </div> : <Round key={round} deal={deal} startedAt={startedAt} onNext={begin} onComplete={saveRound}/>}
+    </div> : <Round key={round} deal={deal} startedAt={startedAt} focus={focus} onNext={begin} onComplete={saveRound}/>}
     {!deal && <ActionDock label="Раздать карты" onAction={begin}/>}
     </div>
     <aside id="poker-guide-aside" className={s.guideAside} aria-label="Таблица комбинаций">
@@ -217,8 +241,8 @@ export function PokerDealerPage() {
   </section>;
 }
 
-function Round({ deal, startedAt, onNext, onComplete }: {
-  deal: Deal; startedAt: number; onNext: () => void; onComplete: (record: RoundRecord) => void;
+function Round({ deal, startedAt, focus, onNext, onComplete }: {
+  deal: Deal; startedAt: number; focus?: TrainingFocus; onNext: () => void; onComplete: (record: RoundRecord) => void;
 }) {
   const ranked = rankPlayers(deal);
   const pots = settle(deal, ranked);
@@ -227,6 +251,7 @@ function Round({ deal, startedAt, onNext, onComplete }: {
   const [winners, setWinners] = useState<Record<number, number[]>>({});
   const [bank, setBank] = useState('');
   const [checked, setChecked] = useState(false);
+  const [finishedAt, setFinishedAt] = useState<number | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [voice, setVoice] = useState<string | null>(null);
   const [voiceTarget, setVoiceTarget] = useState<string | null>(null);
@@ -280,10 +305,11 @@ function Round({ deal, startedAt, onNext, onComplete }: {
       return rect.height > 0 && rect.bottom > visibleTop && rect.top < visibleBottom;
     });
     scrollAnchor.current = window.scrollY > 1 && anchor ? { element: anchor, top: anchor.getBoundingClientRect().top } : null;
-    setChecked(true);
     const now = Date.now();
+    setFinishedAt(now);
+    setChecked(true);
     const id = globalThis.crypto?.randomUUID?.() ?? now + '-' + Math.random().toString(36).slice(2);
-    onComplete(recordRound(id, now, now - startedAt, ranked, pots, hands, winners, bankCorrect));
+    onComplete(recordRound(id, now, now - startedAt, ranked, pots, hands, winners, bankCorrect, focus));
   }
 
   const dockNotice = !checked && (voice ? 'Дождись завершения голосового ввода.' : submitAttempted ? missing[0] : undefined);
@@ -328,7 +354,7 @@ function Round({ deal, startedAt, onNext, onComplete }: {
 
   return <>
     <div className={s.board} ref={boardRef}>
-      <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span></div>
+      <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span><RoundClock startedAt={startedAt} finishedAt={finishedAt}/></div>
       <Cards cards={deal.board}/>
       <div className={s.roundBank}>
         <label className={s.bankLabel} htmlFor="total-pot">Общий банк (фишки)</label>
@@ -415,7 +441,7 @@ function Round({ deal, startedAt, onNext, onComplete }: {
       </details>}
       <div className={s.footer}>
         {checked ? <>
-          <div className={fullScore ? s.answerRight : s.wrong} role="status">{fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'}<small>Комбинации: {handCorrect}/{ranked.length} · выбор победителей: {potCorrect === pots.length ? 'верно' : 'ошибка'} · банк: {bankCorrect ? 'верно' : 'ошибка'}</small></div>
+          <div className={fullScore ? s.answerRight : s.wrong} role="status">{fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'}<small>Комбинации: {handCorrect}/{ranked.length} · выбор победителей: {potCorrect === pots.length ? 'верно' : 'ошибка'} · банк: {bankCorrect ? 'верно' : 'ошибка'} · время: {formatDuration(finishedAt === null ? null : finishedAt - startedAt)}</small>{focus && <small>Фокус тренировки: {focusLabel(focus)}</small>}</div>
         </> : <>
           <div className={s.submitProgress} aria-live="polite">
             <span>Комбинации: {selectedCount}/{ranked.length}</span>

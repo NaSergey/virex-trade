@@ -223,3 +223,10 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
 .statHistoryRow > div { display: grid; gap: 3px; min-width: 0; }
 .statHistoryRow > div:last-child { text-align: right; justify-items: end; }
 .statHistoryRow strong { font-size: .8rem; }
+
+.roundClock { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: 0; color: #e5f2e9; }
+.adaptiveHint { font-size: .72rem; color: var(--ink-2); line-height: 1.3; }
+@container poker (max-width: 550px) { .adaptiveHint { grid-column: 1/-1; } }
+.weakPoint { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; padding: 6px; background: var(--band); border-left: 2px solid #b95760; font-size: .8rem; }
+.weakPoint span { color: var(--ink-2); font-size: .74rem; }
+.statTrain { min-height: 44px; background: var(--ink); color: var(--ground); border: 1px solid var(--ink); padding: 5px 8px; font: inherit; font-weight: 600; cursor: pointer; }

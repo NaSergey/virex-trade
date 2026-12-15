@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { ChartNoAxesColumnIncreasing, ChevronDown } from 'lucide-react';
 import { HANDS, handName } from './model';
-import { formatDuration, HISTORY_LIMIT, isPerfect, percent, summarizeHistory, type Accuracy, type RoundRecord } from './stats';
+import { COMPARISONS, focusLabel, formatDuration, HISTORY_LIMIT, isPerfect, percent, summarizeHistory, weakPoints, type Accuracy, type RoundRecord } from './stats';
 import s from './poker-dealer.module.css';
 
 type Period = 'all' | 'today' | 'recent';
+type PracticeMode = 'all' | 'normal' | 'adaptive';
 const rate = (m: Accuracy) => percent(m) === null ? '—' : percent(m) + '%';
 const dateLabel = (date: number) => new Intl.DateTimeFormat('ru-RU', {
   day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
@@ -25,14 +26,17 @@ function AccuracyRow({ label, value }: { label: string; value: Accuracy }) {
   </div>;
 }
 
-export function PokerStats({ history, storageWarning }: { history: RoundRecord[]; storageWarning: boolean }) {
+export function PokerStats({ history, storageWarning, adaptive, onTrain }: {
+  history: RoundRecord[]; storageWarning: boolean; adaptive: boolean; onTrain: () => void;
+}) {
   const [period, setPeriod] = useState<Period>('all');
+  const [mode, setMode] = useState<PracticeMode>('all');
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const selected = period === 'recent' ? history.slice(0, 20) : period === 'today'
-    ? history.filter(row => row.date >= today.getTime()) : history;
+  const filtered = mode === 'normal' ? history.filter(row => !row.focus) : mode === 'adaptive' ? history.filter(row => !!row.focus) : history;
+  const selected = period === 'recent' ? filtered.slice(0, 20) : period === 'today'
+    ? filtered.filter(row => row.date >= today.getTime()) : filtered;
   const stats = summarizeHistory(selected);
-  const weakest = [...stats.categories].filter(c => c.total > c.correct)
-    .sort((a, b) => (b.total - b.correct) - (a.total - a.correct))[0];
+  const weaknesses = weakPoints(selected);
   const confusion = stats.confusions[0];
   const periods: { value: Period; label: string }[] = [
     { value: 'all', label: 'Всё время' }, { value: 'today', label: 'Сегодня' }, { value: 'recent', label: 'Последние 20' },
@@ -44,6 +48,10 @@ export function PokerStats({ history, storageWarning }: { history: RoundRecord[]
       <div className={s.statPeriods} aria-label="Период статистики">
         {periods.map(option => <button type="button" key={option.value} aria-pressed={period === option.value}
           onClick={() => setPeriod(option.value)}>{option.label}</button>)}
+      </div>
+      <div className={s.statPeriods} aria-label="Режим тренировки">
+        {([{value: 'all', label: 'Все режимы'}, {value: 'normal', label: 'Обычная'}, {value: 'adaptive', label: 'Слабые места'}] as const).map(option =>
+          <button type="button" key={option.value} aria-pressed={mode === option.value} onClick={() => setMode(option.value)}>{option.label}</button>)}
       </div>
       {storageWarning && <p className={s.wrong}>Не удалось сохранить историю в браузере. Результаты доступны до закрытия страницы.</p>}
       {!selected.length ? <p className={s.muted}>Здесь появится статистика после проверки первой раздачи за выбранный период.</p> : <>
@@ -67,12 +75,21 @@ export function PokerStats({ history, storageWarning }: { history: RoundRecord[]
           </div>
         </section>
         <section className={s.statSection}>
-          <h3>Что повторить</h3>
-          {weakest ? <p>Больше всего ошибок: <strong>{handName(weakest.id).en}</strong> ({weakest.total - weakest.correct} из {weakest.total}).</p> : <p className={s.muted}>Ошибок в комбинациях за этот период нет.</p>}
+          <h3>Слабые места и рекомендации</h3>
+          {weaknesses.length ? weaknesses.slice(0, 4).map(point => <div key={focusLabel(point.focus)} className={s.weakPoint}>
+            <strong>{focusLabel(point.focus)}</strong><span>{point.errors} ошибок из {point.total} · точность {rate(point)}</span>
+          </div>) : <p className={s.muted}>Пока нет выявленных слабых мест. Продолжай тренировку, чтобы накопить данные.</p>}
           {confusion && <p>Часто путаешь <strong>{handName(confusion.actual).en}</strong> с <strong>{handName(confusion.selected).en}</strong> ({confusion.count}).</p>}
-          {stats.bank.total > stats.bank.correct && <p>Подсчёт банка: {stats.bank.total - stats.bank.correct} ошибок — повтори устное сложение ставок.</p>}
-          {stats.pots.total > stats.pots.correct && <p>Выбор победителей: проверь сравнение пар, кикеров и право на побочный банк.</p>}
+          {stats.bank.total > stats.bank.correct && <p>Подсчёт банка: повтори устное сложение ставок.</p>}
+          {stats.pots.total > stats.pots.correct && <p>Выбор победителей: сравнивай пары, кикеры и проверяй право на каждый побочный банк.</p>}
+          <button type="button" className={s.statTrain} disabled={adaptive} onClick={onTrain}>{adaptive ? 'Адаптивный режим включён' : 'Тренировать слабые места'}</button>
+          <p className={s.muted}>Следующие раздачи подстраиваются под результаты последних 50 проверенных раздач.</p>
           {HANDS.map(hand => <AccuracyRow key={hand.id} label={hand.en} value={stats.categories.find(c => c.id === hand.id)!}/>)}
+        </section>
+        <section className={s.statSection}>
+          <h3>Сравнение комбинаций — причины ошибок</h3>
+          <p className={s.muted}>Учитываются решающие факторы при выборе победителя. Например, два стрита с разными старшими картами или равные пары с разными кикерами.</p>
+          {COMPARISONS.map(comparison => <AccuracyRow key={comparison.id} label={comparison.label} value={stats.comparisons.find(c => c.id === comparison.id)!}/>)}
         </section>
         <section className={s.statSection}>
           <h3>Прогресс</h3>
@@ -89,7 +106,7 @@ export function PokerStats({ history, storageWarning }: { history: RoundRecord[]
         <section className={s.statSection}>
           <h3>Последние раздачи</h3>
           {selected.slice(0, 10).map(row => <div className={s.statHistoryRow} key={row.id}>
-            <div><strong>{dateLabel(row.date)}</strong><small>{row.hands.length} игроков · {row.pots.length > 1 ? 'All-in' : 'Обычная'} · {formatDuration(row.durationMs)}</small></div>
+            <div><strong>{dateLabel(row.date)}</strong><small>{row.hands.length} игроков · {row.pots.length > 1 ? 'All-in' : 'Обычная'} · {formatDuration(row.durationMs)}</small>{row.focus && <small>Фокус: {focusLabel(row.focus)}</small>}</div>
             <div><strong className={isPerfect(row) ? s.wonText : s.wrong}>{isPerfect(row) ? 'Без ошибок' : 'Ошибка'}</strong>
               <small>Карты {row.hands.filter(h => h.actual === h.selected).length}/{row.hands.length} · Победители {row.pots.filter(p => p.correct).length}/{row.pots.length} · Банк {row.bankCorrect ? '✓' : '✗'}</small></div>
           </div>)}
