@@ -182,16 +182,17 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
 
 /* The action stays in the same viewport position before and after checking.
    The measured spacer keeps the last answer and explanation scrollable. */
-.dockSpace { height: 104px; pointer-events: none; }
+.dockSpace { height: 70px; pointer-events: none; }
 .actionDock {
   position: fixed; inset-inline: 0; bottom: 0; z-index: 30;
   background: var(--ground); color: var(--ink); border-top: 1px solid var(--hair-2);
   padding: 6px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 .dockInner { display: grid; gap: 4px; width: 100%; max-width: 640px; margin-inline: auto; }
-.dockStatus {
-  min-height: 30px; display: flex; align-items: center; justify-content: center;
-  color: var(--ink-2); font-size: .78rem; line-height: 1.2; text-align: center;
-}
-.dockStatus[data-error=true] { color: #dc6870; }
+.dockButton { display: flex; flex-direction: column; gap: 2px; min-height: 56px; line-height: 1.2; text-align: center; }
+.dockResult { font-size: 1rem; font-weight: 700; }
+.dockResult[data-result=success] { color: #166534; }
+.dockResult[data-result=error] { color: #a52530; }
+.dockNext { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: .78rem; font-weight: 500; }
+.dockNotice { font-size: .72rem; font-weight: 400; line-height: 1.2; }
 .actionDock button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
