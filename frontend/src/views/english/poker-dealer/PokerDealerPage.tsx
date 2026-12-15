@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import * as Popover from '@radix-ui/react-popover';
 import { BookOpen, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-react';
 import { listen } from '../model/speech';
@@ -97,6 +98,43 @@ function HandPicker({ playerId, value, disabled, onChange }: {
   </>;
 }
 
+const subscribeToBody = () => () => {};
+
+function ActionDock({ label, status, error = false, next = false, onAction }: {
+  label: string; status?: string; error?: boolean; next?: boolean; onAction: () => void;
+}) {
+  const body = useSyncExternalStore(subscribeToBody, () => document.body, () => null);
+  const panel = useRef<HTMLDivElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const el = panel.current;
+    const space = spacer.current;
+    if (!el || !space) return;
+    const resize = () => { space.style.height = el.getBoundingClientRect().height + 'px'; };
+    resize();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [body]);
+
+  return <>
+    <div ref={spacer} className={s.dockSpace} aria-hidden="true"/>
+    {body && createPortal(
+      <div ref={panel} className={s.actionDock}>
+        <div className={s.dockInner}>
+          {status && <div className={s.dockStatus} data-error={error} role="status">{status}</div>}
+          <button type="button" className={s.primary} onClick={onAction}>
+            {next && <RotateCcw size={17}/>} {label}
+          </button>
+        </div>
+      </div>,
+      body,
+    )}
+  </>;
+}
+
 type VoiceTarget = { id: string; apply: (text: string) => boolean };
 
 export function PokerDealerPage() {
@@ -130,8 +168,8 @@ export function PokerDealerPage() {
       <Spade size={36}/><h2>Готов к вскрытию?</h2>
       <p>За столом случайно от 3 до 7 игроков. Назови комбинации по-английски или выбери их из списка и отметь всех победителей.</p>
       <p className={s.muted}>В режиме All-in вклады могут отличаться. Нужно определить победителей каждого банка отдельно. Рейка нет.</p>
-      <button className={s.primary} onClick={begin}>Раздать карты</button>
     </div> : <Round key={round} deal={deal} onNext={begin} onPerfect={() => setPerfect(n => n + 1)}/>}
+    {!deal && <ActionDock label="Раздать карты" onAction={begin}/>}
     </div>
     <aside id="poker-guide-aside" className={s.guideAside} aria-label="Таблица комбинаций">
       <h2><BookOpen size={17}/> Комбинации</h2>
@@ -155,6 +193,22 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
   const [status, setStatus] = useState('');
   const stop = useRef<(() => void) | null>(null);
   const request = useRef(0);
+  const playersRef = useRef<HTMLDivElement>(null);
+  const bankRef = useRef<HTMLDivElement>(null);
+  const tasksRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const scrollAnchor = useRef<{ element: HTMLElement; top: number } | null>(null);
+
+  // Checking replaces input controls with results. Keep the visible player (or
+  // bank/status if scrolled past the players) at the same viewport position.
+  useLayoutEffect(() => {
+    if (!checked || !scrollAnchor.current) return;
+    const { element, top } = scrollAnchor.current;
+    scrollAnchor.current = null;
+    if (!element.isConnected) return;
+    const delta = element.getBoundingClientRect().top - top;
+    if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
+  }, [checked]);
   useEffect(() => () => { request.current++; stop.current?.(); }, []);
   const handCorrect = ranked.filter(player => hands[player.id] === player.hand).length;
   const potCorrect = pots.filter((pot, i) => sameWinners(winners[i] ?? [], pot.winners)).length;
@@ -167,6 +221,33 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
     if (!winners[i]?.length) missing.push(i === 0 ? 'Нажми на карточку победителя основного банка.' : 'Выбери победителя побочного банка ' + i + '.');
   });
   const fullScore = bankCorrect && handCorrect === ranked.length && potCorrect === pots.length;
+
+  function submitRound() {
+    if (checked) { onNext(); return; }
+    if (voice) return;
+    if (missing.length) { setSubmitAttempted(true); return; }
+    const visibleTop = Math.max(0, boardRef.current?.getBoundingClientRect().bottom ?? 0);
+    const visibleBottom = document.querySelector<HTMLElement>('.' + s.actionDock)?.getBoundingClientRect().top ?? window.innerHeight;
+    const candidates = [
+      ...Array.from(playersRef.current?.children ?? []),
+      bankRef.current,
+      tasksRef.current,
+    ];
+    const anchor = candidates.find((element): element is HTMLElement => {
+      if (!(element instanceof HTMLElement)) return false;
+      const rect = element.getBoundingClientRect();
+      return rect.height > 0 && rect.bottom > visibleTop && rect.top < visibleBottom;
+    });
+    scrollAnchor.current = window.scrollY > 1 && anchor ? { element: anchor, top: anchor.getBoundingClientRect().top } : null;
+    setChecked(true);
+    if (fullScore) onPerfect();
+  }
+
+  const dockStatus = checked
+    ? fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'
+    : voice ? 'Дождись завершения голосового ввода.'
+    : submitAttempted && missing.length ? missing[0]
+    : 'Комбинации ' + selectedCount + '/' + ranked.length + ' · Банк ' + (bank.trim() ? '✓' : '—') + ' · Победители ' + (pots.every((_, i) => winners[i]?.length) ? '✓' : '—');
 
   function toggleWinner(index: number, id: number) {
     setWinners(old => ({
@@ -207,7 +288,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
   }
 
   return <>
-    <div className={s.board}>
+    <div className={s.board} ref={boardRef}>
       <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span></div>
       <Cards cards={deal.board}/>
       <div className={s.boardFoot + " " + s.desktopBank}>
@@ -234,7 +315,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
         </div>)}
       </details>
     </div>}
-    <div className={s.players}>
+    <div className={s.players} ref={playersRef}>
       {ranked.map(player => {
         const correct = hands[player.id] === player.hand;
         const selectedMain = (winners[0] ?? []).includes(player.id);
@@ -288,12 +369,12 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
         </article>;
       })}
     </div>
-      <div className={s.mobileBank}>
+      <div className={s.mobileBank} ref={bankRef}>
         <label className={s.boardNote} htmlFor="total-pot-mobile">Общий банк (фишки)</label>
         <input id="total-pot-mobile" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
         {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
       </div>
-    <div className={s.tasks}>
+    <div className={s.tasks} ref={tasksRef}>
       {checked && <details className={s.announcement}>
         <summary>Объявление результата по-английски</summary>
         {pots.map((pot, i) => <p key={i} lang="en">{pots.length > 1 ? (i === 0 ? 'Main pot: ' : 'Side pot ' + i + ': ') : ''}{pot.winners.length === 1 ? 'Player ' + pot.winners[0] + ' wins with ' + handName(ranked.find(p => p.id === pot.winners[0])!.hand).en.toLowerCase() + '.' : 'Players ' + pot.winners.join(' and ') + ' split the pot.'}</p>)}
@@ -301,7 +382,6 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
       <div className={s.footer}>
         {checked ? <>
           <div className={fullScore ? s.answerRight : s.wrong} role="status">{fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'}<small>Комбинации: {handCorrect}/{ranked.length} · выбор победителей: {potCorrect === pots.length ? 'верно' : 'ошибка'} · банк: {bankCorrect ? 'верно' : 'ошибка'}</small></div>
-          <button className={s.primary} onClick={onNext}><RotateCcw size={17}/> Следующая раздача</button>
         </> : <>
           <div className={s.submitProgress} aria-live="polite">
             <span>Комбинации: {selectedCount}/{ranked.length}</span>
@@ -312,12 +392,10 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
             {missing.map(message => <p key={message}>{message}</p>)}
           </div>}
           {voice && <p className={s.muted}>Дождись завершения голосового ввода.</p>}
-          <button type="button" className={s.primary} onClick={() => {
-            if (voice) return;
-            if (missing.length) { setSubmitAttempted(true); return; }
-            setChecked(true); if (fullScore) onPerfect();
-          }}>Проверить раздачу</button></>}
+        </>}
       </div>
     </div>
+    <ActionDock label={checked ? 'Следующая раздача' : 'Проверить раздачу'} status={dockStatus}
+      error={checked ? !fullScore : submitAttempted && missing.length > 0} next={checked} onAction={submitRound}/>
   </>;
 }

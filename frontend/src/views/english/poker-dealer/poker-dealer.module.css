@@ -1,4 +1,4 @@
-.page { width: 100%; min-width: 0; padding-bottom: 32px; container: poker / inline-size; }
+.page { width: 100%; min-width: 0; padding-bottom: 32px; container: poker / inline-size; overflow-anchor: none; }
 .gameLayout { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; }
 .game { min-width: 0; }
 .guideAside, .guideToggle, .mobileBank { display: none; }
@@ -100,7 +100,6 @@
   .mobileBank .boardNote { color: var(--ink); font-size: .9rem; font-weight: 600; }
   .mobileBank .bankInput { width: 100%; min-height: 44px; font-size: 16px; background: var(--band); color: var(--ink); border-color: var(--hair-2); }
   .mobileBank .bankInput::placeholder { color: var(--ink-3); }
-  .footer { padding-bottom: env(safe-area-inset-bottom); }
 }
 
 .winnerHint { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; font-size: .82rem; color: var(--ink-2); margin: 8px 0; }
@@ -180,3 +179,19 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
   .answer .nativeHandPicker { display: none; }
   .compactHandPicker { display: block; flex: 1 1 0; min-width: 0; }
 }
+
+/* The action stays in the same viewport position before and after checking.
+   The measured spacer keeps the last answer and explanation scrollable. */
+.dockSpace { height: 104px; pointer-events: none; }
+.actionDock {
+  position: fixed; inset-inline: 0; bottom: 0; z-index: 30;
+  background: var(--ground); color: var(--ink); border-top: 1px solid var(--hair-2);
+  padding: 6px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.dockInner { display: grid; gap: 4px; width: 100%; max-width: 640px; margin-inline: auto; }
+.dockStatus {
+  min-height: 30px; display: flex; align-items: center; justify-content: center;
+  color: var(--ink-2); font-size: .78rem; line-height: 1.2; text-align: center;
+}
+.dockStatus[data-error=true] { color: #dc6870; }
+.actionDock button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
