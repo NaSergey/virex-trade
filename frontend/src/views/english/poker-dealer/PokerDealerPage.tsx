@@ -195,13 +195,12 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
   const stop = useRef<(() => void) | null>(null);
   const request = useRef(0);
   const playersRef = useRef<HTMLDivElement>(null);
-  const bankRef = useRef<HTMLDivElement>(null);
   const tasksRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const scrollAnchor = useRef<{ element: HTMLElement; top: number } | null>(null);
 
   // Checking replaces input controls with results. Keep the visible player (or
-  // bank/status if scrolled past the players) at the same viewport position.
+  // status if scrolled past the players) at the same viewport position.
   useLayoutEffect(() => {
     if (!checked || !scrollAnchor.current) return;
     const { element, top } = scrollAnchor.current;
@@ -230,7 +229,6 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
     const visibleTop = Math.max(0, boardRef.current?.getBoundingClientRect().bottom ?? 0);
     const visibleBottom = document.querySelector<HTMLElement>('.' + s.actionDock)?.getBoundingClientRect().top ?? window.innerHeight;
     const candidates = [
-      bankRef.current,
       ...Array.from(playersRef.current?.children ?? []),
       tasksRef.current,
     ];
@@ -288,11 +286,11 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
     <div className={s.board} ref={boardRef}>
       <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span></div>
       <Cards cards={deal.board}/>
-    </div>
-    <div className={s.roundBank} ref={bankRef}>
-      <label className={s.bankLabel} htmlFor="total-pot">Общий банк (фишки)</label>
-      <input id="total-pot" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
-      {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
+      <div className={s.roundBank}>
+        <label className={s.bankLabel} htmlFor="total-pot">Общий банк (фишки)</label>
+        <input id="total-pot" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
+        {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
+      </div>
     </div>
     <div className={s.players} ref={playersRef}>
       {ranked.map(player => {
