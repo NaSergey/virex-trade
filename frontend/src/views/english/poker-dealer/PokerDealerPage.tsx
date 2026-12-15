@@ -361,7 +361,11 @@ function Round({ deal, startedAt, focus, onNext, onComplete }: {
     </div>
     <div className={s.roundBank} ref={bankRef}>
       <label className={s.bankLabel} htmlFor="total-pot">Общий банк (фишки)</label>
-      <input id="total-pot" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
+      <div className={s.bankRow}>
+        <input id="total-pot" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
+        <button type="button" className={s.primary + ' ' + s.bankCheck} disabled={checked || !!voice}
+          aria-label={checked ? 'Раздача проверена' : 'Проверить банк и всех игроков'} onClick={submitRound}>{checked ? 'Проверено' : 'Проверить'}</button>
+      </div>
       {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
     </div>
     <div className={s.players} ref={playersRef}>
