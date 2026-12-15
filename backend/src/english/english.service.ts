@@ -10,6 +10,7 @@ import type { WordDto } from './dto/word.dto';
 import type { AnswerDto } from './dto/answer.dto';
 import type { RunDto } from './dto/run.dto';
 import { validatePokerBatch } from './poker-rounds';
+import { validateRussianPokerBatch } from './russian-poker-rounds';
 
 /** Карточка своего слова — тот же id строит фронт (`views/english/model/deck.ts`). */
 export const myCardId = (wordId: string) => `my:${wordId}`;
@@ -300,6 +301,22 @@ export class EnglishService {
         userId, id: row.id, finishedAt: new Date(row.date),
         data: row as Prisma.InputJsonValue,
       })),
+      skipDuplicates: true,
+    });
+    return { ids: [...new Set(validated.map(row => row.id))] };
+  }
+
+  async russianPokerRounds(userId: string) {
+    const rows = await this.prisma.englishRussianPokerRound.findMany({
+      where: { userId }, orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }], take: 2000, select: { data: true },
+    });
+    return rows.map(row => row.data);
+  }
+
+  async saveRussianPokerRounds(userId: string, rounds: unknown[]) {
+    const validated = validateRussianPokerBatch(rounds);
+    await this.prisma.englishRussianPokerRound.createMany({
+      data: validated.map(row => ({ userId, id: row.id, finishedAt: new Date(row.date), data: row as Prisma.InputJsonValue })),
       skipDuplicates: true,
     });
     return { ids: [...new Set(validated.map(row => row.id))] };

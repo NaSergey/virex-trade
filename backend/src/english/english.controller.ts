@@ -135,6 +135,16 @@ export class EnglishController {
     return this.english.savePokerRounds(userId, dto.rounds);
   }
 
+  @Get('russian-poker-rounds')
+  russianPokerRounds(@CurrentUser('userId') userId: string) {
+    return this.english.russianPokerRounds(userId);
+  }
+
+  @Post('russian-poker-rounds')
+  saveRussianPokerRounds(@CurrentUser('userId') userId: string, @Body() dto: PokerRoundsDto) {
+    return this.english.saveRussianPokerRounds(userId, dto.rounds);
+  }
+
   /** POST /api/admin/english/themes — своя тема, можно сразу со словами (`cards`). */
   @Post('themes')
   addTheme(@Body() dto: ThemeDto) {

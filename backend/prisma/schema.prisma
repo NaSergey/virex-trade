@@ -77,6 +77,7 @@ model User {
   donations          Donation[]
   backtestSessions   BacktestSession[]
   englishPokerRounds EnglishPokerRound[]
+  englishRussianPokerRounds EnglishRussianPokerRound[]
   tournamentsCreated Tournament[]            @relation("TournamentCreator")
   tournamentEntries  TournamentParticipant[]
 
@@ -1712,6 +1713,19 @@ model EnglishPokerRound {
   @@id([userId, id])
   @@index([userId, finishedAt])
   @@map("english_poker_rounds")
+}
+
+/// Отдельная история учебного русского покера, без смешивания с Hold’em.
+model EnglishRussianPokerRound {
+  userId     String
+  id         String
+  finishedAt DateTime
+  data       Json
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, finishedAt])
+  @@map("english_russian_poker_rounds")
 }
 
 // ═══ /english ═══
