@@ -2,12 +2,14 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { useAuth } from '@/features/auth';
+import { usePokerHistory } from './use-poker-history';
 import * as Popover from '@radix-ui/react-popover';
 import { BookOpen, Check, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-react';
 import { listen } from '../model/speech';
 import { explainHand, explainPotMistake, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
 import { PokerStats } from './PokerStats';
-import { focusLabel, formatDuration, HISTORY_KEY, isPerfect, mergeHistory, parseHistory, recordRound, type RoundRecord, type TrainingFocus } from './stats';
+import { focusLabel, formatDuration, isPerfect, recordRound, type RoundRecord, type TrainingFocus } from './stats';
 import { createPracticeDeal, type PracticeMode } from './adaptive';
 import s from './poker-dealer.module.css';
 
@@ -168,6 +170,12 @@ function RoundClock({ startedAt, finishedAt, enabled, onEnabledChange }: {
 }
 
 export function PokerDealerPage() {
+  const { user } = useAuth();
+  if (!user) return <section className={s.page}><p className={s.muted}>Загрузка тренировок…</p></section>;
+  return <PokerDealerTrainer key={user.id} userId={user.id}/>;
+}
+
+function PokerDealerTrainer({ userId }: { userId: string }) {
   const [deal, setDeal] = useState<Deal | null>(null);
   const [sidePots, setSidePots] = useState(false);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>('normal');
@@ -179,25 +187,13 @@ export function PokerDealerPage() {
   const [guideOpen, setGuideOpen] = useState(true);
   const [startedAt, setStartedAt] = useState(0);
   const [showTimer, setShowTimer] = useState(true);
-  const [history, setHistory] = useState<RoundRecord[]>([]);
-  const [storageWarning, setStorageWarning] = useState(false);
-  const historyRef = useRef<RoundRecord[]>([]);
+  const { history, historyRef, status: syncStatus, pending, storageWarning, addRound, retry } = usePokerHistory(userId);
 
   useEffect(() => {
-    const load = () => {
-      try {
-        const saved = parseHistory(localStorage.getItem(HISTORY_KEY));
-        historyRef.current = mergeHistory(saved, historyRef.current);
-        setHistory(historyRef.current);
-      } catch { setStorageWarning(true); }
-    };
     const frame = requestAnimationFrame(() => {
-      load();
       try { setShowTimer(localStorage.getItem(TIMER_VISIBILITY_KEY) !== 'off'); } catch {}
     });
-    const sync = (event: StorageEvent) => { if (event.key === HISTORY_KEY) load(); };
-    window.addEventListener('storage', sync);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('storage', sync); };
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   function changeTimer(visible: boolean) {
@@ -206,16 +202,7 @@ export function PokerDealerPage() {
   }
 
   function saveRound(record: RoundRecord) {
-    if (historyRef.current.some(row => row.id === record.id)) return;
-    const next = mergeHistory(historyRef.current, [record]);
-    historyRef.current = next;
-    try {
-      const merged = mergeHistory(parseHistory(localStorage.getItem(HISTORY_KEY)), next);
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(merged));
-      historyRef.current = merged;
-      setStorageWarning(false);
-    } catch { setStorageWarning(true); }
-    setHistory(historyRef.current);
+    addRound(record);
     if (isPerfect(record)) setPerfect(n => n + 1);
   }
 
@@ -247,7 +234,7 @@ export function PokerDealerPage() {
       </button>
     </div>
     <Guide/>
-    <PokerStats history={history} storageWarning={storageWarning} adaptive={adaptive} onTrain={() => setPracticeMode('adaptive')}/>
+    <PokerStats history={history} storageWarning={storageWarning} syncStatus={syncStatus} pending={pending} onRetry={retry} adaptive={adaptive} onTrain={() => setPracticeMode('adaptive')}/>
     {!deal ? <div className={s.intro}>
       <Spade size={36}/><h2>Готов к вскрытию?</h2>
       <p>За столом случайно от 3 до 7 игроков. Назови комбинации по-английски или выбери их из списка и отметь всех победителей.</p>

@@ -76,6 +76,7 @@ model User {
   dismissedTagCombos DismissedTagCombo[]
   donations          Donation[]
   backtestSessions   BacktestSession[]
+  englishPokerRounds EnglishPokerRound[]
   tournamentsCreated Tournament[]            @relation("TournamentCreator")
   tournamentEntries  TournamentParticipant[]
 
@@ -1697,6 +1698,20 @@ model EnglishHold {
   savedAt DateTime
 
   @@map("english_hold")
+}
+
+/// Завершённые раздачи учебного покера. Одна запись на ID раздачи и владельца;
+/// повторная отправка после обрыва соединения не удваивает статистику.
+model EnglishPokerRound {
+  userId     String
+  id         String
+  finishedAt DateTime
+  data       Json
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, finishedAt])
+  @@map("english_poker_rounds")
 }
 
 // ═══ /english ═══

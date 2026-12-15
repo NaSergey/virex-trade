@@ -100,10 +100,10 @@ function isFocus(value: unknown): value is TrainingFocus {
   return ['bank', 'winner', 'split', 'side', 'mixed', 'boosted'].includes(focus.kind ?? '');
 }
 
-function isRecord(value: unknown): value is RoundRecord {
+export function isRoundRecord(value: unknown): value is RoundRecord {
   if (!value || typeof value !== 'object') return false;
   const row = value as Partial<RoundRecord>;
-  return typeof row.id === 'string' && row.id.length > 0 && nonnegative(row.date) && nonnegative(row.durationMs)
+  return typeof row.id === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(row.id) && integer(row.date) && row.date <= 8_640_000_000_000_000 && integer(row.durationMs) && Number.isSafeInteger(row.durationMs)
     && typeof row.bankCorrect === 'boolean' && (row.focus === undefined || isFocus(row.focus))
     && Array.isArray(row.hands) && row.hands.length >= 3 && row.hands.length <= 7
     && row.hands.every(h => !!h && handIds.has(h.actual) && handIds.has(h.selected))
@@ -124,7 +124,7 @@ export function mergeHistory(...lists: RoundRecord[][]): RoundRecord[] {
 export function parseHistory(raw: string | null): RoundRecord[] {
   try {
     const value: unknown = JSON.parse(raw ?? '[]');
-    return Array.isArray(value) ? mergeHistory(value.filter(isRecord)) : [];
+    return Array.isArray(value) ? mergeHistory(value.filter(isRoundRecord)) : [];
   } catch { return []; }
 }
 
