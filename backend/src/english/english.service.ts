@@ -9,6 +9,7 @@ import type { CardStateDto } from './dto/card-state.dto';
 import type { WordDto } from './dto/word.dto';
 import type { AnswerDto } from './dto/answer.dto';
 import type { RunDto } from './dto/run.dto';
+import { validatePokerBatch } from './poker-rounds';
 
 /** Карточка своего слова — тот же id строит фронт (`views/english/model/deck.ts`). */
 export const myCardId = (wordId: string) => `my:${wordId}`;
@@ -278,6 +279,30 @@ export class EnglishService {
       skipDuplicates: true,
     });
     return { ok: true };
+  }
+
+  /** Training history is separate from real-money poker and isolated by JWT user. */
+  async pokerRounds(userId: string) {
+    const rows = await this.prisma.englishPokerRound.findMany({
+      where: { userId },
+      orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }],
+      take: 2000,
+      select: { data: true },
+    });
+    return rows.map(row => row.data);
+  }
+
+  /** Import offline rounds or save a new one. The compound primary key makes retries idempotent. */
+  async savePokerRounds(userId: string, rounds: unknown[]) {
+    const validated = validatePokerBatch(rounds);
+    await this.prisma.englishPokerRound.createMany({
+      data: validated.map(row => ({
+        userId, id: row.id, finishedAt: new Date(row.date),
+        data: row as Prisma.InputJsonValue,
+      })),
+      skipDuplicates: true,
+    });
+    return { ids: [...new Set(validated.map(row => row.id))] };
   }
 
   async addTheme(title: string, cards: string[] = []) {

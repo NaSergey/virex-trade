@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChartNoAxesColumnIncreasing, ChevronDown } from 'lucide-react';
 import { HANDS, handName } from './model';
 import { COMPARISONS, focusLabel, formatDuration, HISTORY_LIMIT, isPerfect, percent, summarizeHistory, weakPoints, type Accuracy, type RoundRecord } from './stats';
+import type { HistorySyncStatus } from './history-sync';
 import s from './poker-dealer.module.css';
 
 type Period = 'all' | 'today' | 'recent';
@@ -26,8 +27,8 @@ function AccuracyRow({ label, value }: { label: string; value: Accuracy }) {
   </div>;
 }
 
-export function PokerStats({ history, storageWarning, adaptive, onTrain }: {
-  history: RoundRecord[]; storageWarning: boolean; adaptive: boolean; onTrain: () => void;
+export function PokerStats({ history, storageWarning, syncStatus, pending, onRetry, adaptive, onTrain }: {
+  history: RoundRecord[]; storageWarning: boolean; syncStatus: HistorySyncStatus; pending: number; onRetry: () => void; adaptive: boolean; onTrain: () => void;
 }) {
   const [period, setPeriod] = useState<Period>('all');
   const [mode, setMode] = useState<PracticeMode>('all');
@@ -55,7 +56,11 @@ export function PokerStats({ history, storageWarning, adaptive, onTrain }: {
         {([{value: 'all', label: 'Все режимы'}, {value: 'normal', label: 'Обычная'}, {value: 'adaptive', label: 'Слабые места'}, {value: 'boosted', label: 'Повышенные шансы'}] as const).map(option =>
           <button type="button" key={option.value} aria-pressed={mode === option.value} onClick={() => setMode(option.value)}>{option.label}</button>)}
       </div>
-      {storageWarning && <p className={s.wrong}>Не удалось сохранить историю в браузере. Результаты доступны до закрытия страницы.</p>}
+      {syncStatus === 'synced' ? <p className={s.muted}>Синхронизировано с аккаунтом</p> : syncStatus === 'offline'
+        ? <div><p className={s.wrong}>Нет связи с сервером.{pending ? ' Не отправлено: ' + pending : ' Показана локальная копия.'} {pending && !storageWarning ? 'Раздачи сохранены в очереди.' : ''}</p>
+          <button type="button" className={s.statTrain} onClick={onRetry}>Повторить синхронизацию</button></div>
+        : <p className={s.muted}>Синхронизация истории…{pending ? ' В очереди: ' + pending : ''}</p>}
+      {storageWarning && <p className={s.wrong}>Не удалось сохранить очередь локально. Не закрывай страницу до синхронизации.</p>}
       {!selected.length ? <p className={s.muted}>Здесь появится статистика после проверки первой раздачи за выбранный период.</p> : <>
         <div className={s.statGrid}>
           <Metric label="Раздачи" value={stats.rounds.total}/>
@@ -114,7 +119,7 @@ export function PokerStats({ history, storageWarning, adaptive, onTrain }: {
           </div>)}
         </section>
       </>}
-      <p className={s.muted}>История хранится в этом браузере (до {HISTORY_LIMIT} проверенных раздач). Незавершённые раздачи не учитываются.</p>
+      <p className={s.muted}>История хранится на сервере аккаунта. Показаны последние {HISTORY_LIMIT} проверенных раздач. Незавершённые раздачи не учитываются.</p>
     </div>
   </details>;
 }

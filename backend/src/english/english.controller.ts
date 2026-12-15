@@ -20,6 +20,8 @@ import { PhraseDto } from './dto/phrase.dto';
 import { ThemeDto, ThemeWordDto } from './dto/theme.dto';
 import { RunDto } from './dto/run.dto';
 import { HoldDto } from './dto/hold.dto';
+import { PokerRoundsDto } from './dto/poker-rounds.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 /** id из адреса: слово владельца или раздел курса. */
 function idParam(value: string): string {
@@ -119,6 +121,18 @@ export class EnglishController {
   @Post('runs')
   saveRun(@Body() dto: RunDto) {
     return this.english.saveRun(dto);
+  }
+
+  /** GET /api/admin/english/poker-rounds — личная история тренировок. */
+  @Get('poker-rounds')
+  pokerRounds(@CurrentUser('userId') userId: string) {
+    return this.english.pokerRounds(userId);
+  }
+
+  /** POST /api/admin/english/poker-rounds — пакет новых/офлайн раздач. */
+  @Post('poker-rounds')
+  savePokerRounds(@CurrentUser('userId') userId: string, @Body() dto: PokerRoundsDto) {
+    return this.english.savePokerRounds(userId, dto.rounds);
   }
 
   /** POST /api/admin/english/themes — своя тема, можно сразу со словами (`cards`). */
