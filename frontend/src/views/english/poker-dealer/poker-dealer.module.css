@@ -147,3 +147,36 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
 .submitHint, .submitProblems { display: grid; gap: 3px; font-size: .85rem; line-height: 1.4; }
 .submitHint { color: var(--ink-2); }
 .submitProblems { border-left: 2px solid #dc6870; padding-left: 8px; color: #dc6870; }
+
+/* Touch devices: compact in-page picker instead of the system select sheet. */
+.compactHandPicker { display: none; }
+.handTrigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  width: 100%; min-width: 0; min-height: 44px; padding: 4px 8px;
+  border: 1px solid var(--hair-2); border-radius: 5px;
+  background: var(--band); color: var(--ink); font: inherit; font-size: .85rem; cursor: pointer;
+}
+.handTrigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handTrigger span[data-placeholder=true] { color: var(--ink-2); }
+.handTrigger svg { flex-shrink: 0; }
+.handTrigger[data-state=open] { border-color: var(--ink-2); }
+.handTrigger[data-state=open] svg { transform: rotate(180deg); }
+.handMenu {
+  z-index: 1000; width: min(280px, var(--radix-popover-content-available-width));
+  max-height: var(--radix-popover-content-available-height); overflow-y: auto; overscroll-behavior: contain;
+  padding: 5px; border: 1px solid var(--hair-2); border-radius: 6px;
+  background: var(--ground); color: var(--ink); box-shadow: 0 6px 22px rgba(0,0,0,.35);
+}
+.handOptions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
+.handOption, .handReset {
+  min-height: 44px; min-width: 0; padding: 4px 5px; background: var(--band);
+  border: 1px solid var(--hair); border-radius: 3px; color: var(--ink);
+  font: inherit; font-size: 13px; line-height: 1.2; text-align: center; cursor: pointer;
+}
+.handOption[aria-pressed=true] { color: var(--ground); background: var(--ink); border-color: var(--ink); }
+.handOption:focus-visible, .handReset:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.handReset { width: 100%; margin-top: 4px; min-height: 36px; color: var(--ink-2); }
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .answer .nativeHandPicker { display: none; }
+  .compactHandPicker { display: block; flex: 1 1 0; min-width: 0; }
+}

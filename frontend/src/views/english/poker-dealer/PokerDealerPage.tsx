@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import * as Popover from '@radix-ui/react-popover';
 import { BookOpen, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-react';
 import { listen } from '../model/speech';
 import { dealRound, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
@@ -57,6 +58,43 @@ function Guide() {
     <summary><BookOpen size={17} /> Таблица комбинаций <ChevronDown size={16} className={s.chevron}/></summary>
     <GuideContent/>
   </details>;
+}
+
+function HandPicker({ playerId, value, disabled, onChange }: {
+  playerId: number; value: HandId | undefined; disabled: boolean; onChange: (value: HandId | undefined) => void;
+}) {
+  const label = 'Комбинация игрока ' + playerId;
+  const name = value ? handName(value).en : 'Комбинация?';
+  return <>
+    <select className={s.nativeHandPicker} aria-label={label} value={value ?? ''} disabled={disabled}
+      onChange={event => onChange(event.target.value as HandId || undefined)}>
+      <option value="">Комбинация?</option>
+      {HANDS.map(hand => <option key={hand.id} value={hand.id}>{hand.en}</option>)}
+    </select>
+    <div className={s.compactHandPicker}>
+      <Popover.Root>
+        <Popover.Trigger asChild>
+          <button type="button" className={s.handTrigger} disabled={disabled} aria-label={label + ': ' + name}>
+            <span data-placeholder={!value}>{name}</span><ChevronDown size={15} aria-hidden="true"/>
+          </button>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content className={s.handMenu} aria-label={label} side="bottom" align="start" sideOffset={5}
+            collisionPadding={12} onClick={event => event.stopPropagation()}>
+            <div className={s.handOptions}>
+              {HANDS.map(hand => <Popover.Close asChild key={hand.id}>
+                <button type="button" lang="en" className={s.handOption} aria-pressed={value === hand.id}
+                  onClick={() => onChange(hand.id)}>{hand.en}</button>
+              </Popover.Close>)}
+            </div>
+            {value && <Popover.Close asChild>
+              <button type="button" className={s.handReset} onClick={() => onChange(undefined)}>Сбросить</button>
+            </Popover.Close>}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    </div>
+  </>;
 }
 
 type VoiceTarget = { id: string; apply: (text: string) => boolean };
@@ -216,11 +254,8 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
           </div>
           <Cards cards={player.cards}/>
           {!checked && <div className={s.answer}>
-            <select aria-label={'Комбинация игрока ' + player.id} value={hands[player.id] ?? ''} disabled={checked || !!voice}
-              onChange={e => setHands(old => ({ ...old, [player.id]: e.target.value as HandId || undefined }))}>
-              <option value="">Комбинация?</option>
-              {HANDS.map(hand => <option key={hand.id} value={hand.id}>{hand.en}</option>)}
-            </select>
+            <HandPicker playerId={player.id} value={hands[player.id]} disabled={checked || !!voice}
+              onChange={hand => setHands(old => ({ ...old, [player.id]: hand }))}/>
             {mic({ id: 'hand' + player.id, apply: text => {
               const hand = spokenHand(text);
               if (!hand) return false;
