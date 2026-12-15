@@ -232,3 +232,11 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
 .weakPoint { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; padding: 6px; background: var(--band); border-left: 2px solid #b95760; font-size: .8rem; }
 .weakPoint span { color: var(--ink-2); font-size: .74rem; }
 .statTrain { min-height: 44px; background: var(--ink); color: var(--ground); border: 1px solid var(--ink); padding: 5px 8px; font: inherit; font-weight: 600; cursor: pointer; }
+
+.clockControl { display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex-shrink: 0; min-height: 32px; min-width: 68px; padding: 3px 5px; border: 1px solid #739581; border-radius: 5px; background: #10271f; color: #e5f2e9; cursor: pointer; }
+.clockCheck { display: inline-flex; justify-content: center; align-items: center; flex: 0 0 16px; width: 16px; height: 16px; border: 1px solid #91b8a3; border-radius: 4px; background: transparent; color: #16362b; }
+.clockControl[aria-checked=true] .clockCheck { background: #b6dec5; border-color: #b6dec5; }
+.clockControl[aria-checked=false] .roundClock { color: #bdd5c5; }
+.clockControl .roundClock { font-size: .72rem; }
+.clockControl:focus-visible { outline: 2px solid #e5f2e9; outline-offset: 2px; }
+@container poker (max-width: 350px) { .boardHead { gap: 4px; letter-spacing: 0; } .clockControl { min-width: 62px; padding-inline: 3px; } }

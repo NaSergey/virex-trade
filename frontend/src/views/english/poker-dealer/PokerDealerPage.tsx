@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import * as Popover from '@radix-ui/react-popover';
-import { BookOpen, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-react';
 import { listen } from '../model/speech';
 import { explainHand, explainPotMistake, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
 import { PokerStats } from './PokerStats';
@@ -141,16 +141,30 @@ function ActionDock({ label, result, notice, onAction }: {
 
 type VoiceTarget = { id: string; apply: (text: string) => boolean };
 
-function RoundClock({ startedAt, finishedAt }: { startedAt: number; finishedAt: number | null }) {
+const TIMER_VISIBILITY_KEY = 'virex.english.poker-dealer.timer-visible';
+
+function RoundClock({ startedAt, finishedAt, enabled, onEnabledChange }: {
+  startedAt: number; finishedAt: number | null; enabled: boolean; onEnabledChange: (enabled: boolean) => void;
+}) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    if (finishedAt !== null) return;
+    if (!enabled || finishedAt !== null) return;
     const timer = window.setInterval(() => setElapsed(Math.max(0, Date.now() - startedAt)), 1000);
     return () => window.clearInterval(timer);
-  }, [startedAt, finishedAt]);
+  }, [startedAt, finishedAt, enabled]);
   const seconds = Math.floor((finishedAt === null ? elapsed : Math.max(0, finishedAt - startedAt)) / 1000);
   const clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-  return <span className={s.roundClock} aria-label={'Время раздачи ' + clock}>{clock}</span>;
+  return <button type="button" className={s.clockControl} role="checkbox" aria-checked={enabled}
+    aria-label="Показывать время раздачи" title={enabled ? 'Скрыть таймер' : 'Показать таймер'}
+    onClick={() => {
+      if (!enabled && finishedAt === null) setElapsed(Math.max(0, Date.now() - startedAt));
+      onEnabledChange(!enabled);
+    }}>
+    <span className={s.clockCheck} aria-hidden="true">{enabled && <Check size={13} strokeWidth={3}/>}</span>
+    <span className={s.roundClock} aria-label={enabled ? 'Время раздачи ' + clock : 'Без времени'}>
+      {enabled ? clock : 'Выкл.'}
+    </span>
+  </button>;
 }
 
 export function PokerDealerPage() {
@@ -162,6 +176,7 @@ export function PokerDealerPage() {
   const [perfect, setPerfect] = useState(0);
   const [guideOpen, setGuideOpen] = useState(true);
   const [startedAt, setStartedAt] = useState(0);
+  const [showTimer, setShowTimer] = useState(true);
   const [history, setHistory] = useState<RoundRecord[]>([]);
   const [storageWarning, setStorageWarning] = useState(false);
   const historyRef = useRef<RoundRecord[]>([]);
@@ -174,11 +189,19 @@ export function PokerDealerPage() {
         setHistory(historyRef.current);
       } catch { setStorageWarning(true); }
     };
-    const frame = requestAnimationFrame(load);
+    const frame = requestAnimationFrame(() => {
+      load();
+      try { setShowTimer(localStorage.getItem(TIMER_VISIBILITY_KEY) !== 'off'); } catch {}
+    });
     const sync = (event: StorageEvent) => { if (event.key === HISTORY_KEY) load(); };
     window.addEventListener('storage', sync);
     return () => { cancelAnimationFrame(frame); window.removeEventListener('storage', sync); };
   }, []);
+
+  function changeTimer(visible: boolean) {
+    setShowTimer(visible);
+    try { localStorage.setItem(TIMER_VISIBILITY_KEY, visible ? 'on' : 'off'); } catch {}
+  }
 
   function saveRound(record: RoundRecord) {
     if (historyRef.current.some(row => row.id === record.id)) return;
@@ -230,7 +253,7 @@ export function PokerDealerPage() {
       <Spade size={36}/><h2>Готов к вскрытию?</h2>
       <p>За столом случайно от 3 до 7 игроков. Назови комбинации по-английски или выбери их из списка и отметь всех победителей.</p>
       <p className={s.muted}>В режиме All-in вклады могут отличаться. Нужно определить победителей каждого банка отдельно. Рейка нет.</p>
-    </div> : <Round key={round} deal={deal} startedAt={startedAt} focus={focus} onNext={begin} onComplete={saveRound}/>}
+    </div> : <Round key={round} deal={deal} startedAt={startedAt} focus={focus} showTimer={showTimer} onTimerChange={changeTimer} onNext={begin} onComplete={saveRound}/>}
     {!deal && <ActionDock label="Раздать карты" onAction={begin}/>}
     </div>
     <aside id="poker-guide-aside" className={s.guideAside} aria-label="Таблица комбинаций">
@@ -241,8 +264,8 @@ export function PokerDealerPage() {
   </section>;
 }
 
-function Round({ deal, startedAt, focus, onNext, onComplete }: {
-  deal: Deal; startedAt: number; focus?: TrainingFocus; onNext: () => void; onComplete: (record: RoundRecord) => void;
+function Round({ deal, startedAt, focus, showTimer, onTimerChange, onNext, onComplete }: {
+  deal: Deal; startedAt: number; focus?: TrainingFocus; showTimer: boolean; onTimerChange: (visible: boolean) => void; onNext: () => void; onComplete: (record: RoundRecord) => void;
 }) {
   const ranked = rankPlayers(deal);
   const pots = settle(deal, ranked);
@@ -356,7 +379,7 @@ function Round({ deal, startedAt, focus, onNext, onComplete }: {
 
   return <>
     <div className={s.board} ref={boardRef}>
-      <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span><RoundClock startedAt={startedAt} finishedAt={finishedAt}/></div>
+      <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span><RoundClock startedAt={startedAt} finishedAt={finishedAt} enabled={showTimer} onEnabledChange={onTimerChange}/></div>
       <Cards cards={deal.board}/>
     </div>
     <div className={s.roundBank} ref={bankRef}>
@@ -447,7 +470,7 @@ function Round({ deal, startedAt, focus, onNext, onComplete }: {
       </details>}
       <div className={s.footer}>
         {checked ? <>
-          <div className={fullScore ? s.answerRight : s.wrong} role="status">{fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'}<small>Комбинации: {handCorrect}/{ranked.length} · выбор победителей: {potCorrect === pots.length ? 'верно' : 'ошибка'} · банк: {bankCorrect ? 'верно' : 'ошибка'} · время: {formatDuration(finishedAt === null ? null : finishedAt - startedAt)}</small>{focus && <small>Фокус тренировки: {focusLabel(focus)}</small>}</div>
+          <div className={fullScore ? s.answerRight : s.wrong} role="status">{fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'}<small>Комбинации: {handCorrect}/{ranked.length} · выбор победителей: {potCorrect === pots.length ? 'верно' : 'ошибка'} · банк: {bankCorrect ? 'верно' : 'ошибка'}{showTimer && ' · время: ' + formatDuration(finishedAt === null ? null : finishedAt - startedAt)}</small>{focus && <small>Фокус тренировки: {focusLabel(focus)}</small>}</div>
         </> : <>
           <div className={s.submitProgress} aria-live="polite">
             <span>Комбинации: {selectedCount}/{ranked.length}</span>
