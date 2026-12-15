@@ -65,6 +65,10 @@ export function evaluate5(cards: Card[]): number {
 
 export const categoryOf = (score: number): Category => CATEGORIES[Math.floor(score / BASE ** 5)];
 
+/** The exact rank comparison order used by evaluate5, excluding zero padding. */
+export const scoreRanks = (score: number): number[] =>
+  Array.from({ length: 5 }, (_, i) => Math.floor(score / BASE ** (4 - i)) % BASE).filter(Boolean);
+
 /** Лучшие пять из пяти–семи карт перебором: 21 сочетание на семи — дёшево. */
 export function bestHand(cards: Card[]): HandValue {
   let best: HandValue | null = null;

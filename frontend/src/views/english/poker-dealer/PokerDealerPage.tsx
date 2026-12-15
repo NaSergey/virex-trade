@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { BookOpen, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-react';
 import { listen } from '../model/speech';
-import { dealRound, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
+import { dealRound, explainHand, explainPotMistake, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
 import s from './poker-dealer.module.css';
 
 const suits: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
@@ -213,7 +213,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
       <div className={s.boardFoot + " " + s.desktopBank}>
         <label className={s.boardNote} htmlFor="total-pot-desktop">Общий банк (фишки)</label>
         <input id="total-pot-desktop" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
-        {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total}</span>}
+        {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
       </div>
     </div>
     {!checked && <div className={s.winnerHint}>
@@ -274,7 +274,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
               return <div key={i} className={s.potOutcome}>
                 <span>{label}</span>
                 <span className={actual ? s.wonText : s.lostBadge}>{actual ? '+' + pot.payouts[player.id] : '—'}</span>
-                {selected !== actual && <small className={s.wrong}>{selected ? 'Лишний выбор' : 'Пропущен выигрыш'}</small>}
+                {selected !== actual && <small className={s.wrong}>{selected ? 'Лишний выбор. ' : 'Пропущен выигрыш. '}{explainPotMistake(player, pot, ranked)}</small>}
               </div>;
             })}
           </div>}
@@ -282,8 +282,8 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
           {checked && <div className={s.solution}>
             <div className={s.handResult}><div><small className={s.muted}>Комбинация</small><strong lang="en">{handName(player.hand).en}</strong></div>
               <Cards cards={player.best} small/></div>
-            {!correct && <p className={s.wrong}>Твой ответ: {hands[player.id] ? handName(hands[player.id]!).en : 'нет ответа'}</p>}
-            {pots.length === 1 && !mainChoiceCorrect && <p className={s.wrong}>{selectedMain ? 'Ты ошибочно выбрал этого игрока.' : 'Ты не выбрал победителя.'}</p>}
+            {!correct && <p className={s.wrong}>Твой ответ: {hands[player.id] ? handName(hands[player.id]!).en : 'нет ответа'}. {explainHand(player)}</p>}
+            {pots.length === 1 && !mainChoiceCorrect && <p className={s.wrong}>{selectedMain ? 'Лишний выбор. ' : 'Ты не выбрал победителя. '}{explainPotMistake(player, pots[0], ranked)}</p>}
           </div>}
         </article>;
       })}
@@ -291,7 +291,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
       <div className={s.mobileBank}>
         <label className={s.boardNote} htmlFor="total-pot-mobile">Общий банк (фишки)</label>
         <input id="total-pot-mobile" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
-        {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total}</span>}
+        {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
       </div>
     <div className={s.tasks}>
       {checked && <details className={s.announcement}>
