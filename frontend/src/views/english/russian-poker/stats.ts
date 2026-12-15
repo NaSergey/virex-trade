@@ -1,0 +1,38 @@
+import type { Mode, Weakness } from './model';
+export type RussianRecord = { id: string; date: number; durationMs: number; mode: Mode; focus?: Weakness; dealerCorrect: boolean; boxes: { hand?: boolean; outcome: boolean; payout: boolean; double?: boolean }[] };
+const MODES = ['basic', 'advanced', 'weak'];
+const FOCUS = ['dealer', 'hand', 'outcome', 'payout', 'double'];
+export const HISTORY_LIMIT = 2000;
+export const HISTORY_KEY = 'virex.english.russian-poker.history.v1';
+export function isRecord(value: unknown): value is RussianRecord {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as Partial<RussianRecord>;
+  return typeof r.id === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(r.id) && Number.isSafeInteger(r.date) && r.date! >= 0 && r.date! <= 8640000000000000
+    && Number.isSafeInteger(r.durationMs) && r.durationMs! >= 0 && typeof r.dealerCorrect === 'boolean' && MODES.includes(r.mode ?? '')
+    && (r.focus === undefined || FOCUS.includes(r.focus)) && Array.isArray(r.boxes) && r.boxes.length >= 1 && r.boxes.length <= 4
+    && r.boxes.every(b => !!b && (b.hand === undefined || typeof b.hand === 'boolean') && typeof b.outcome === 'boolean' && typeof b.payout === 'boolean' && (b.double === undefined || typeof b.double === 'boolean'));
+}
+export function parse(raw: string | null): RussianRecord[] {
+  try { const data: unknown = JSON.parse(raw ?? '[]'); return Array.isArray(data) ? data.filter(isRecord) : []; } catch { return []; }
+}
+export function merge(...lists: RussianRecord[][]): RussianRecord[] {
+  const map = new Map<string, RussianRecord>();
+  for (const list of lists) for (const row of list) map.set(row.id, row);
+  return [...map.values()].sort((a, b) => b.date - a.date);
+}
+export function perfect(row: RussianRecord) { return row.dealerCorrect && row.boxes.every(b => b.hand !== false && b.outcome && b.payout && b.double !== false); }
+export const skillLabels: Record<Weakness, string> = { dealer: 'Квалификация дилера', hand: 'Комбинации', outcome: 'Исход бокса', payout: 'Расчёт выплат', double: 'Вторая комбинация' };
+export function summarize(history: RussianRecord[]) {
+  const rows = (Object.keys(skillLabels) as Weakness[]).map(kind => ({ kind, total: 0, correct: 0 }));
+  function add(kind: Weakness, correct: boolean) { const row = rows.find(r => r.kind === kind)!; row.total++; if (correct) row.correct++; }
+  for (const r of history) { add('dealer', r.dealerCorrect); for (const b of r.boxes) {
+    if (b.hand !== undefined) add('hand', b.hand); add('outcome', b.outcome); add('payout', b.payout); if (b.double !== undefined) add('double', b.double);
+  } }
+  const weaknesses = rows.filter(r => r.correct < r.total).sort((a, b) => (b.total - b.correct) / Math.sqrt(b.total) - (a.total - a.correct) / Math.sqrt(a.total));
+  const times = history.map(r => r.durationMs).sort((a, b) => a - b);
+  return { rows, weaknesses, perfect: history.filter(perfect).length, count: history.length, typical: times.length ? times[Math.floor(times.length / 2)] : null };
+}
+export function timeLabel(ms: number | null) {
+  if (ms === null) return '—';
+  const sec = Math.round(ms / 1000); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}

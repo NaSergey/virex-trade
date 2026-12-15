@@ -1,0 +1,66 @@
+.page { max-width: 1120px; margin-inline: auto; }
+.section[hidden] { display:none; }
+.section,.learn,.stats { display:grid; gap:10px; min-width:0; }
+.tabs,.modeRow,.lessonNav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin: 0 0 12px; }
+.tabs button,.modeRow button,.secondary,.lessonNav button,.option,.pick {
+  display:flex; align-items:center; justify-content:center; gap:5px; min-width:0; min-height:44px; padding:5px 7px; border:1px solid var(--hair-2); color:var(--ink); background:var(--band); font:inherit; cursor:pointer;
+}
+.tabs button,.modeRow button { font-size:.76rem; }
+.tabs button[aria-pressed=true],.modeRow button[aria-pressed=true],.lessonNav button[aria-current=step] { background:var(--ink); color:var(--ground); }
+.tabs svg,.pick svg { flex:none; }
+.panel { display:grid; gap:8px; min-width:0; padding:12px; border:1px solid var(--hair-2); background:var(--ground); }
+.panel h2{font-size:1.05rem;margin:0}.panel h3{font-size:.9rem;margin:4px 0 0}.panel p{font-size:.88rem;line-height:1.5;color:var(--ink-2);margin:0}
+.lessonTop { display:flex; justify-content:space-between; align-items:center; font-size:.88rem; }
+.progress { height:5px; background:var(--hair); overflow:hidden; }
+.progress i { display:block; height:100%; background:#429f70; }
+.lessonNav { grid-template-columns:repeat(7,minmax(0,1fr)); margin:0; }
+.lessonNav button { min-height:36px; font-weight:600; }
+.lessonNav button[data-done=true]:not([aria-current=step]) { border-color:#429f70; color:#65be8e; }
+.options { display:grid; gap:5px; }
+.option { justify-content:flex-start; text-align:left; padding:8px; }
+.option[data-selected=true][data-correct=true] { border-color:#429f70; color:#65be8e; }
+.option[data-selected=true][data-correct=false] { border-color:#dc6870; color:#dc6870; }
+.lessonActions { display:grid; grid-template-columns:1fr 2fr; gap:6px; }
+.paytable summary { cursor:pointer; font-weight:600; min-height:28px; }
+.paytable[open] summary { margin-bottom:8px; }
+.payRows { display:grid; gap:3px; }
+.payRow { display:grid; grid-template-columns:minmax(0,1fr) auto 45px; align-items:center; gap:4px; padding:5px 0; border-bottom:1px solid var(--hair); font-size:.8rem; }
+.payRow span small,.historyRow small { display:block; font-weight:400; font-size:.69rem; color:var(--ink-2); }
+.paytable a { text-decoration: underline; color:var(--ink); }
+.dealer { display:grid; gap:8px; justify-items:center; padding:10px 8px; border:1px solid #365b47; background:#16362b; color:#e5f2e9; position:sticky; top:calc(49px + env(safe-area-inset-top)); z-index:5; }
+.dealerHead { display:flex; width:100%; align-items:center; justify-content:space-between; font-size:.72rem; letter-spacing:.04em; gap:5px; }
+.cards,.smallCards { display:flex; gap:4px; justify-content:center; min-width:0; align-items:center; }
+.card { width:clamp(31px,10vw,48px); aspect-ratio:5/7; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:clamp(18px,5vw,27px); line-height:1; gap:3px; background:#faf8f3; border:1px solid #d7d4cc; color:#1b2027; flex:0 1 auto; }
+.card[data-red=true] { color:#bc2639; }
+.card[data-hidden=true] { background:#233b30; color:#8aaf9a; border-color:#527b65; }
+.smallCards { justify-content:flex-start; gap:2px; }
+.smallCards .card { width:23px; font-size:13px; gap:0; }
+.boxes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.box { display:grid; min-width:0; gap:7px; border:1px solid var(--hair-2); padding:9px 8px; background:var(--ground); }
+.box[data-checked=true][data-correct=true] { border-color:#429f70; background:color-mix(in srgb,var(--ground) 94%,#429f70); }
+.box[data-checked=true][data-correct=false] { border-color:#b95760; }
+.boxHead { display:flex; align-items:center; justify-content:space-between; font-size:.86rem; gap:5px; }
+.boxHead span { font-size:.75rem; font-family:var(--font-mono); white-space:nowrap; color:var(--ink-2); }
+.boxHead span b { color:var(--ink); }
+.tags { display:flex; flex-wrap:wrap; gap:4px; }
+.tags:empty { display:none; }
+.tags span { font-size:.72rem; padding:3px 5px; border:1px solid var(--hair); color:var(--ink-2); background:var(--band); }
+.answers,.solution { display:grid; gap:5px; }
+.pick { justify-content:space-between; width:100%; font-size:.85rem; }
+.pick span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dealer .pick { color:#e5f2e9; background:#10271f; border-color:#739581; }
+.payoutLabel { display:grid; gap:3px; color:var(--ink-2); font-size:.78rem; }
+.input { min-width:0; width:100%; min-height:44px; border:1px solid var(--hair-2); padding:6px 8px; font:inherit; font-size:16px; background:var(--band); color:var(--ink); }
+.solution { border-top:1px solid var(--hair); padding-top:7px; font-size:.85rem; }
+.money { display:grid; gap:3px; padding:6px; background:var(--band); border:1px solid var(--hair); }
+.money span { display:flex; justify-content:space-between; align-items:center; gap:5px; font-size:.78rem; }.money strong{font-family:var(--font-mono);color:var(--ink)}
+.good { color:#65be8e; font-weight:600; }.error {color:#dc6870;font-weight:600;}.error small{display:block}
+.result { font-size:.86rem; }
+.metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.metrics>div { min-width:0; padding:8px; display:grid; gap:3px; border:1px solid var(--hair); background:var(--band); }
+.metrics strong {font-family:var(--font-mono);font-size:1.1rem;}.metrics small {font-size:.72rem;color:var(--ink-2)}
+.skill { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:.8rem; }.skill small{font-size:.7rem;color:var(--ink-2)}
+.historyRow { display:flex;justify-content:space-between;gap:8px;font-size:.78rem;padding:6px 0;border-bottom:1px solid var(--hair) }
+.dockSpace { height:calc(86px + env(safe-area-inset-bottom)); }
+@container poker (max-width:650px) { .boxes {grid-template-columns:minmax(0,1fr)} .payRow { grid-template-columns:minmax(0,1fr) auto 40px } .smallCards .card{width:20px} }
+@container poker (max-width:350px) { .tabs svg{display:none} .tabs button,.modeRow button{font-size:.7rem} .payRow .smallCards{display:none}.payRow{grid-template-columns:minmax(0,1fr) auto} }
