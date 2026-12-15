@@ -288,30 +288,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
     <div className={s.board} ref={boardRef}>
       <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span></div>
       <Cards cards={deal.board}/>
-      <div className={s.boardFoot + " " + s.desktopBank}>
-        <label className={s.boardNote} htmlFor="total-pot-desktop">Общий банк (фишки)</label>
-        <input id="total-pot-desktop" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
-        {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
-      </div>
     </div>
-    {!checked && <div className={s.winnerHint}>
-      <p><strong>Отметь победителя нажатием на карточку игрока.</strong> Можно выбрать нескольких.
-        <span className={s.selectionSummary}>{winners[0]?.length ? 'Выбраны: ' + [...winners[0]].sort((a, b) => a - b).map(id => 'Игрок ' + id).join(', ') : 'Победитель ещё не выбран'}</span>
-      </p>
-      <details>
-        <summary>Голосом</summary>
-        {pots.map((pot, i) => <div key={i} className={s.voicePot}>
-          <span>{i === 0 ? 'Основной банк' : 'Побочный банк ' + i}</span>
-          {mic({ id: 'pot' + i, apply: text => {
-            const ids = spokenWinners(text, pot.eligible);
-            if (!ids.length) return false;
-            setWinners(old => ({ ...old, [i]: ids }));
-            return true;
-          } }, 'Объявить победителей банка ' + (i + 1))}
-          {voiceTarget === 'pot' + i && status && <p role="status" className={s.voiceStatus}>{status}</p>}
-        </div>)}
-      </details>
-    </div>}
     <div className={s.players} ref={playersRef}>
       {ranked.map(player => {
         const correct = hands[player.id] === player.hand;
@@ -366,11 +343,29 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
         </article>;
       })}
     </div>
-      <div className={s.mobileBank} ref={bankRef}>
-        <label className={s.boardNote} htmlFor="total-pot-mobile">Общий банк (фишки)</label>
-        <input id="total-pot-mobile" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
-        {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
-      </div>
+    {!checked && <div className={s.winnerHint}>
+      <p><strong>Отметь победителя нажатием на карточку игрока.</strong> Можно выбрать нескольких.
+        <span className={s.selectionSummary}>{winners[0]?.length ? 'Выбраны: ' + [...winners[0]].sort((a, b) => a - b).map(id => 'Игрок ' + id).join(', ') : 'Победитель ещё не выбран'}</span>
+      </p>
+      <details>
+        <summary>Голосом</summary>
+        {pots.map((pot, i) => <div key={i} className={s.voicePot}>
+          <span>{i === 0 ? 'Основной банк' : 'Побочный банк ' + i}</span>
+          {mic({ id: 'pot' + i, apply: text => {
+            const ids = spokenWinners(text, pot.eligible);
+            if (!ids.length) return false;
+            setWinners(old => ({ ...old, [i]: ids }));
+            return true;
+          } }, 'Объявить победителей банка ' + (i + 1))}
+          {voiceTarget === 'pot' + i && status && <p role="status" className={s.voiceStatus}>{status}</p>}
+        </div>)}
+      </details>
+    </div>}
+    <div className={s.roundBank} ref={bankRef}>
+      <label className={s.bankLabel} htmlFor="total-pot">Общий банк (фишки)</label>
+      <input id="total-pot" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
+      {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
+    </div>
     <div className={s.tasks} ref={tasksRef}>
       {checked && <details className={s.announcement}>
         <summary>Объявление результата по-английски</summary>
