@@ -19,7 +19,8 @@ export type Deal = { board: string[]; players: Player[]; button: number };
 export type Ranked = Player & { hand: HandId; score: number; best: string[] };
 export type Pot = { amount: number; eligible: number[]; winners: number[]; payouts: Record<number, number> };
 
-const STAKES = [25, 50, 75, 100, 125, 150, 200, 250, 300];
+const CHIP_STEP = 5;
+const MAX_STAKE_UNITS = 200; // 5–1000 in steps of 5
 export function dealRound(sidePots = false, random = Math.random): Deal {
   const pick = (n: number) => Math.floor(random() * n);
   const count = 3 + pick(5);
@@ -28,16 +29,19 @@ export function dealRound(sidePots = false, random = Math.random): Deal {
     const j = pick(i + 1);
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
-  const stake = STAKES[pick(STAKES.length)];
-  const cap = 1 + pick(STAKES.length - 1);
-  const bets = Array.from({ length: count }, (_, i) =>
-    sidePots ? STAKES[i < 2 ? cap : pick(cap + 1)] : stake);
+  const stake = (1 + pick(MAX_STAKE_UNITS)) * CHIP_STEP;
+  const cap = 2 + pick(MAX_STAKE_UNITS - 1);
+  const bets = Array.from({ length: count }, (_, i) => {
+    if (!sidePots) return stake;
+    // Two matched contributions and one guaranteed shorter all-in.
+    const units = i < 2 ? cap : 1 + pick(i === 2 ? cap - 1 : cap);
+    return units * CHIP_STEP;
+  });
   // At least two players match the largest contribution (no uncalled bet).
   for (let i = bets.length - 1; i > 0; i--) {
     const j = pick(i + 1);
     [bets[i], bets[j]] = [bets[j], bets[i]];
   }
-  if (sidePots && bets.every(bet => bet === bets[0])) bets[0] = STAKES[0];
   return {
     board: deck.slice(0, 5),
     players: bets.map((bet, i) => ({ id: i + 1, cards: deck.slice(5 + i * 2, 7 + i * 2), bet })),
