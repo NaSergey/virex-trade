@@ -24,6 +24,33 @@ describe('multi-player dealer practice', () => {
     }
     expect([...sizes].sort()).toEqual([3, 4, 5, 6, 7]);
   });
+  it('generates a broad range of chip amounts and distinct all-in patterns', () => {
+    let seed = 20261215;
+    const rng = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 2 ** 32);
+    const stakes = new Set<number>();
+    const sideStakes = new Set<number>();
+    const sidePatterns = new Set<string>();
+    for (let i = 0; i < 1000; i++) {
+      const normal = dealRound(false, rng).players.map(p => p.bet);
+      stakes.add(normal[0]);
+      expect(new Set(normal).size).toBe(1);
+
+      const side = dealRound(true, rng).players.map(p => p.bet);
+      const max = Math.max(...side);
+      expect(side.filter(bet => bet === max).length).toBeGreaterThanOrEqual(2);
+      expect(Math.min(...side)).toBeLessThan(max);
+      sidePatterns.add([...side].sort((a, b) => a - b).join(','));
+      for (const bet of side) sideStakes.add(bet);
+      for (const bet of [...normal, ...side]) {
+        expect(bet).toBeGreaterThanOrEqual(5);
+        expect(bet).toBeLessThanOrEqual(1000);
+        expect(bet % 5).toBe(0);
+      }
+    }
+    expect(stakes.size).toBeGreaterThan(180);
+    expect(sideStakes.size).toBeGreaterThan(180);
+    expect(sidePatterns.size).toBeGreaterThan(900);
+  });
   it('awards the reported seven-player showdown only to player two', () => {
     const deal: Deal = { board: cards('6c 9d 4s Ad 5s'), button: 5,
       players: ['Tc Jc', '6s Ac', 'Ah 8h', 'Qc Td', '5h 6d', '4c 3s', '5c Ts'].map((hand, i) => ({
