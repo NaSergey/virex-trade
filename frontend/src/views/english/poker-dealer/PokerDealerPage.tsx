@@ -297,8 +297,8 @@ function Round({ deal, startedAt, focus, onNext, onComplete }: {
     const visibleTop = Math.max(0, boardRef.current?.getBoundingClientRect().bottom ?? 0);
     const visibleBottom = document.querySelector<HTMLElement>('.' + s.actionDock)?.getBoundingClientRect().top ?? window.innerHeight;
     const candidates = [
-      ...Array.from(playersRef.current?.children ?? []),
       bankRef.current,
+      ...Array.from(playersRef.current?.children ?? []),
       tasksRef.current,
     ];
     const anchor = candidates.find((element): element is HTMLElement => {
@@ -358,6 +358,11 @@ function Round({ deal, startedAt, focus, onNext, onComplete }: {
     <div className={s.board} ref={boardRef}>
       <div className={s.boardHead}><span>SHOWDOWN · RIVER</span><span>{deal.players.length} игроков</span><RoundClock startedAt={startedAt} finishedAt={finishedAt}/></div>
       <Cards cards={deal.board}/>
+    </div>
+    <div className={s.roundBank} ref={bankRef}>
+      <label className={s.bankLabel} htmlFor="total-pot">Общий банк (фишки)</label>
+      <input id="total-pot" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
+      {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
     </div>
     <div className={s.players} ref={playersRef}>
       {ranked.map(player => {
@@ -431,11 +436,6 @@ function Round({ deal, startedAt, focus, onNext, onComplete }: {
         </div>)}
       </details>
     </div>}
-    <div className={s.roundBank} ref={bankRef}>
-      <label className={s.bankLabel} htmlFor="total-pot">Общий банк (фишки)</label>
-      <input id="total-pot" className={s.bankInput} inputMode="numeric" pattern="[0-9]*" value={bank} placeholder="Введи сумму" disabled={checked} onChange={e => setBank(e.target.value.replace(/[^0-9]/g, ''))}/>
-      {checked && <span className={bankCorrect ? s.answerRight : s.wrong}>{bankCorrect ? 'Верно' : 'Правильная сумма: ' + total + ' (' + deal.players.map(p => p.bet).join(' + ') + ')'}</span>}
-    </div>
     <div className={s.tasks} ref={tasksRef}>
       {checked && <details className={s.announcement}>
         <summary>Объявление результата по-английски</summary>

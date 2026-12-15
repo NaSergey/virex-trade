@@ -110,7 +110,7 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
 .winnerCheck[data-selected=true] { color: var(--ink); }
 .winnerCheck > span:last-child:not(:first-of-type) { margin-left: auto; font-size: .78rem; }
 
-.roundBank { display: grid; gap: 5px; padding: 10px 0 0; margin-top: 8px; }
+.roundBank { display: grid; gap: 5px; margin: 8px 0 12px; }
 .bankLabel { color: var(--ink); font-size: .9rem; font-weight: 600; }
 .bankInput { width: 100%; max-width: 420px; min-height: 44px; min-width: 0; padding: 6px 8px; border: 1px solid var(--hair-2); border-radius: 5px; color: var(--ink); background: var(--band); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
 .bankInput::placeholder { color: var(--ink-3); }
