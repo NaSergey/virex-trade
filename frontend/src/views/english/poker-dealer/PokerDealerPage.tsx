@@ -5,10 +5,10 @@ import { createPortal } from 'react-dom';
 import * as Popover from '@radix-ui/react-popover';
 import { BookOpen, ChevronDown, Mic, RotateCcw, Spade } from 'lucide-react';
 import { listen } from '../model/speech';
-import { dealRound, explainHand, explainPotMistake, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
+import { explainHand, explainPotMistake, HANDS, handName, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
 import { PokerStats } from './PokerStats';
 import { chooseFocus, focusLabel, formatDuration, HISTORY_KEY, isPerfect, mergeHistory, parseHistory, recordRound, type RoundRecord, type TrainingFocus } from './stats';
-import { focusedDeal } from './adaptive';
+import { focusedDeal, trainingDeal } from './adaptive';
 import s from './poker-dealer.module.css';
 
 const suits: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
@@ -201,7 +201,7 @@ export function PokerDealerPage() {
       setDeal(next.deal);
       setFocus(next.focus);
     } else {
-      setDeal(dealRound(sidePots));
+      setDeal(trainingDeal(sidePots));
       setFocus(undefined);
     }
     setRound(n => n + 1);
