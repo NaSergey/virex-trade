@@ -7,7 +7,7 @@ import { COMPARISONS, focusLabel, formatDuration, HISTORY_LIMIT, isPerfect, perc
 import s from './poker-dealer.module.css';
 
 type Period = 'all' | 'today' | 'recent';
-type PracticeMode = 'all' | 'normal' | 'adaptive';
+type PracticeMode = 'all' | 'normal' | 'adaptive' | 'boosted';
 const rate = (m: Accuracy) => percent(m) === null ? '—' : percent(m) + '%';
 const dateLabel = (date: number) => new Intl.DateTimeFormat('ru-RU', {
   day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
@@ -32,7 +32,9 @@ export function PokerStats({ history, storageWarning, adaptive, onTrain }: {
   const [period, setPeriod] = useState<Period>('all');
   const [mode, setMode] = useState<PracticeMode>('all');
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const filtered = mode === 'normal' ? history.filter(row => !row.focus) : mode === 'adaptive' ? history.filter(row => !!row.focus) : history;
+  const filtered = mode === 'normal' ? history.filter(row => !row.focus)
+    : mode === 'adaptive' ? history.filter(row => !!row.focus && row.focus.kind !== 'boosted')
+    : mode === 'boosted' ? history.filter(row => row.focus?.kind === 'boosted') : history;
   const selected = period === 'recent' ? filtered.slice(0, 20) : period === 'today'
     ? filtered.filter(row => row.date >= today.getTime()) : filtered;
   const stats = summarizeHistory(selected);
@@ -49,8 +51,8 @@ export function PokerStats({ history, storageWarning, adaptive, onTrain }: {
         {periods.map(option => <button type="button" key={option.value} aria-pressed={period === option.value}
           onClick={() => setPeriod(option.value)}>{option.label}</button>)}
       </div>
-      <div className={s.statPeriods} aria-label="Режим тренировки">
-        {([{value: 'all', label: 'Все режимы'}, {value: 'normal', label: 'Обычная'}, {value: 'adaptive', label: 'Слабые места'}] as const).map(option =>
+      <div className={s.statPeriods + ' ' + s.statModes} aria-label="Режим тренировки">
+        {([{value: 'all', label: 'Все режимы'}, {value: 'normal', label: 'Обычная'}, {value: 'adaptive', label: 'Слабые места'}, {value: 'boosted', label: 'Повышенные шансы'}] as const).map(option =>
           <button type="button" key={option.value} aria-pressed={mode === option.value} onClick={() => setMode(option.value)}>{option.label}</button>)}
       </div>
       {storageWarning && <p className={s.wrong}>Не удалось сохранить историю в браузере. Результаты доступны до закрытия страницы.</p>}

@@ -21,7 +21,7 @@ export const COMPARISONS = [
 ] as const;
 export type ComparisonKind = typeof COMPARISONS[number]['id'];
 export type TrainingFocus = { kind: 'hand'; hand: HandId } | { kind: 'comparison'; comparison: ComparisonKind }
-  | { kind: 'bank' | 'winner' | 'split' | 'side' | 'mixed' };
+  | { kind: 'bank' | 'winner' | 'split' | 'side' | 'mixed' | 'boosted' };
 export type ComparisonAnswer = { kind: ComparisonKind; correct: boolean };
 
 export function comparisonKind(winner: Ranked, loser: Ranked): ComparisonKind {
@@ -65,7 +65,7 @@ export type RoundRecord = {
   hands: { actual: HandId; selected: HandId }[];
   pots: { correct: boolean; split: boolean; missed: number; extra: number; comparisons?: ComparisonAnswer[] }[];
   bankCorrect: boolean;
-  focus?: TrainingFocus; // present only for adaptive practice
+  focus?: TrainingFocus; // present for adaptive or deliberately boosted practice
 };
 
 export function recordRound(
@@ -97,7 +97,7 @@ function isFocus(value: unknown): value is TrainingFocus {
   const focus = value as Partial<TrainingFocus>;
   if (focus.kind === 'hand') return 'hand' in focus && typeof focus.hand === 'string' && handIds.has(focus.hand);
   if (focus.kind === 'comparison') return 'comparison' in focus && typeof focus.comparison === 'string' && comparisonIds.has(focus.comparison);
-  return ['bank', 'winner', 'split', 'side', 'mixed'].includes(focus.kind ?? '');
+  return ['bank', 'winner', 'split', 'side', 'mixed', 'boosted'].includes(focus.kind ?? '');
 }
 
 function isRecord(value: unknown): value is RoundRecord {
@@ -193,7 +193,7 @@ export function formatDuration(ms: number | null): string {
 export function focusLabel(focus: TrainingFocus): string {
   if (focus.kind === 'hand') return HANDS.find(h => h.id === focus.hand)!.en;
   if (focus.kind === 'comparison') return COMPARISONS.find(c => c.id === focus.comparison)!.label;
-  return { bank: 'Подсчёт общего банка', winner: 'Сравнение равных комбинаций и кикеров', split: 'Деление банка', side: 'Побочные банки', mixed: 'Смешанная практика' }[focus.kind];
+  return { bank: 'Подсчёт общего банка', winner: 'Сравнение равных комбинаций и кикеров', split: 'Деление банка', side: 'Побочные банки', mixed: 'Смешанная практика', boosted: 'Повышенные шансы' }[focus.kind];
 }
 
 export type WeakPoint = Accuracy & { focus: TrainingFocus; errors: number; weight: number };
