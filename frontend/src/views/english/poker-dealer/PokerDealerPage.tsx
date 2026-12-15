@@ -100,8 +100,8 @@ function HandPicker({ playerId, value, disabled, onChange }: {
 
 const subscribeToBody = () => () => {};
 
-function ActionDock({ label, status, error = false, next = false, onAction }: {
-  label: string; status?: string; error?: boolean; next?: boolean; onAction: () => void;
+function ActionDock({ label, result, notice, onAction }: {
+  label: string; result?: 'success' | 'error'; notice?: string; onAction: () => void;
 }) {
   const body = useSyncExternalStore(subscribeToBody, () => document.body, () => null);
   const panel = useRef<HTMLDivElement>(null);
@@ -124,9 +124,10 @@ function ActionDock({ label, status, error = false, next = false, onAction }: {
     {body && createPortal(
       <div ref={panel} className={s.actionDock}>
         <div className={s.dockInner}>
-          {status && <div className={s.dockStatus} data-error={error} role="status">{status}</div>}
-          <button type="button" className={s.primary} onClick={onAction}>
-            {next && <RotateCcw size={17}/>} {label}
+          <button type="button" className={s.primary + ' ' + s.dockButton} onClick={onAction}>
+            {result && <strong className={s.dockResult} data-result={result}>{result === 'success' ? 'Без ошибок' : 'Ошибка'}</strong>}
+            <span className={result ? s.dockNext : undefined}>{result && <RotateCcw size={13} aria-hidden="true"/>}{label}</span>
+            {!result && notice && <small className={s.dockNotice}>{notice}</small>}
           </button>
         </div>
       </div>,
@@ -243,11 +244,7 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
     if (fullScore) onPerfect();
   }
 
-  const dockStatus = checked
-    ? fullScore ? 'Раздача без ошибок!' : 'Есть ошибки — проверь разбор.'
-    : voice ? 'Дождись завершения голосового ввода.'
-    : submitAttempted && missing.length ? missing[0]
-    : 'Комбинации ' + selectedCount + '/' + ranked.length + ' · Банк ' + (bank.trim() ? '✓' : '—') + ' · Победители ' + (pots.every((_, i) => winners[i]?.length) ? '✓' : '—');
+  const dockNotice = !checked && (voice ? 'Дождись завершения голосового ввода.' : submitAttempted ? missing[0] : undefined);
 
   function toggleWinner(index: number, id: number) {
     setWinners(old => ({
@@ -395,7 +392,8 @@ function Round({ deal, onNext, onPerfect }: { deal: Deal; onNext: () => void; on
         </>}
       </div>
     </div>
-    <ActionDock label={checked ? 'Следующая раздача' : 'Проверить раздачу'} status={dockStatus}
-      error={checked ? !fullScore : submitAttempted && missing.length > 0} next={checked} onAction={submitRound}/>
+    <ActionDock label={checked ? 'Следующая раздача' : 'Проверить раздачу'}
+      result={checked ? fullScore ? 'success' : 'error' : undefined}
+      notice={dockNotice || undefined} onAction={submitRound}/>
   </>;
 }
