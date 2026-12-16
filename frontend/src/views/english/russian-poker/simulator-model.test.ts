@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { act,newSim,expectedBox,splitChips,type Action } from './simulator-model';
+import { act,newSim,expectedBox,splitChips,CHIP_VALUES,type Action } from './simulator-model';
 import { rankHand } from './model';
 describe('Otium dealer simulator',()=>{
+ it('uses all five denominations and preserves amounts',()=>{
+   expect(CHIP_VALUES).toEqual([5,10,25,50,100]);
+   expect(splitChips(190)).toEqual([100,50,25,10,5]);
+   const s=newSim(()=>.4);
+   for(const n of CHIP_VALUES)expect(s.rack[n]).toBeGreaterThan(0);
+   for(let amount=5;amount<=5000;amount+=5)expect(splitChips(amount).reduce((a,b)=>a+b,0)).toBe(amount);
+ });
  it('preserves cards and detects out-of-order actions',()=>{
   let s=newSim(()=>.4);s=act(s,{type:'advance'});s=act(s,{type:'deal',target:3});
   expect(s.issues.some(i=>i.kind==='cards')).toBe(true);

@@ -2,7 +2,7 @@ import { HANDS, handName, rankHand, qualifies, multiplier, settleBox, type HandI
 import { OTIUM_ANTES, BONUS_STAKES, bonusProfit } from './otium';
 import { rankOf } from '../dealer/rank';
 
-export const CHIP_VALUES = [5,25,100] as const;
+export const CHIP_VALUES = [5,10,25,50,100] as const;
 export type Chip = typeof CHIP_VALUES[number];
 export type Phase = 'prep'|'deal'|'request'|'draw'|'bet'|'reveal'|'buy'|'settle'|'done';
 export type Zone = 'ante'|'bonus'|'fee'|'bet'|'changeIn'|'changeOut'|'return'|'payout';
@@ -16,14 +16,14 @@ export type Sim = {phase:Phase; deck:string[]; dealer:CardView[]; discarded:stri
 export const PHASES: Record<Phase,string> = {prep:'Подготовка',deal:'Раздача',request:'Решения игроков',draw:'Обмен и шестая карта',bet:'BET / Fold',reveal:'Вскрытие дилера',buy:'Покупка игры',settle:'Расчёт боксов',done:'Разбор'};
 export const ZONES:Record<Zone,string>={ante:'ANTE',bonus:'BONUS',fee:'Оплата',bet:'BET',changeIn:'Размен · принять',changeOut:'Размен · выдать',return:'Возврат ставок',payout:'Выигрыш'};
 export const sum=(chips:readonly number[])=>chips.reduce((a,b)=>a+b,0);
-export function splitChips(amount:number):Chip[]{ const out:Chip[]=[];for(const n of [100,25,5] as const)while(amount>=n){out.push(n);amount-=n;}return out; }
+export function splitChips(amount:number):Chip[]{ const out:Chip[]=[];for(const n of [100,50,25,10,5] as const)while(amount>=n){out.push(n);amount-=n;}return out; }
 const deckOf=()=>[...'23456789TJQKA'].flatMap(r=>[...'shdc'].map(s=>r+s));
 function shuffled<T>(a:T[],rng:()=>number){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
 const emptyZones=():Record<Zone,Chip[]>=>({ante:[],bonus:[],fee:[],bet:[],changeIn:[],changeOut:[],return:[],payout:[]});
 export function newSim(rng=Math.random):Sim{
   const boxes=Array.from({length:3},(_,i):Player=>({id:i+1,ante:OTIUM_ANTES[Math.floor(rng()*OTIUM_ANTES.length)],bonus:rng()<.7?BONUS_STAKES[Math.floor(rng()*2)]:0,request:(['stand','exchange','sixth'] as const)[Math.floor(rng()*3)],exchangeCount:1+Math.floor(rng()*5),requested:[],willFold:rng()<.23,willBuy:rng()<.55,badFee:rng()<.32,cards:[],initial:[],finalCards:[],revealed:[],marker:'none',zones:emptyZones(),answer:{}}));
-  const b=boxes[Math.floor(rng()*3)];const when=(['prep','request','bet'] as const)[Math.floor(rng()*3)];b.change=rng()<.5?{value:100,denom:25,when}:{value:25,denom:5,when};
-  return {phase:'prep',deck:deckOf(),dealer:[],discarded:[],boxes,shuffled:false,cut:false,loaded:false,betsCalled:false,issues:[],events:[],chipEvents:[],spoken:[],bought:false,started:Date.now(),rack:{5:300,25:300,100:300}};
+  const b=boxes[Math.floor(rng()*3)];const when=(['prep','request','bet'] as const)[Math.floor(rng()*3)];const exchanges=[{value:100,denom:50},{value:100,denom:25},{value:50,denom:10},{value:25,denom:5}] as const;b.change={...exchanges[Math.floor(rng()*exchanges.length)],when};
+  return {phase:'prep',deck:deckOf(),dealer:[],discarded:[],boxes,shuffled:false,cut:false,loaded:false,betsCalled:false,issues:[],events:[],chipEvents:[],spoken:[],bought:false,started:Date.now(),rack:{5:300,10:300,25:300,50:300,100:300}};
 }
 function clone(s:Sim):Sim {return {...s,deck:[...s.deck],dealer:s.dealer.map(c=>({...c})),discarded:[...s.discarded],boxes:s.boxes.map(b=>({...b,cards:b.cards.map(c=>({...c})),requested:[...b.requested],initial:[...b.initial],finalCards:[...b.finalCards],revealed:[...b.revealed],zones:Object.fromEntries(Object.entries(b.zones).map(([k,v])=>[k,[...v]])) as Player['zones'],answer:{...b.answer}})),issues:[...s.issues],events:[...s.events],chipEvents:[...s.chipEvents],spoken:[...s.spoken],rack:{...s.rack}};}
 function issue(s:Sim,kind:Issue['kind'],message:string,box?:number){s.issues.push({phase:s.phase,kind,message,box});}
