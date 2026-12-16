@@ -258,11 +258,11 @@
     border-color: var(--color-line);
   }
 
-  /* Нулевой радиус и нулевые тени — глобально, без исключений: одно правило
-     держит всё направление, включая любой ещё не переписанный уголок. */
-  *,
-  *::before,
-  *::after {
+  /* Прямые углы интерфейса; игровой стол — отдельное пространство с круглыми
+     фишками, ставками и скруглённой геометрией. */
+  *:not([data-dealer-sim], [data-dealer-sim] *),
+  *:not([data-dealer-sim], [data-dealer-sim] *)::before,
+  *:not([data-dealer-sim], [data-dealer-sim] *)::after {
     border-radius: 0 !important;
     box-shadow: none !important;
   }

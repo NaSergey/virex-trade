@@ -55,3 +55,12 @@
 @keyframes turnCard{from{scale:0.15 1;opacity:.55}to{scale:1;opacity:1}}
 @media(prefers-reduced-motion:no-preference){.card{animation:dealAppear .18s ease-out both}.card[data-up=true]{animation:turnCard .19s ease-out both}}
 .actions .next:disabled{opacity:.65;cursor:wait;box-shadow:none}
+
+/* Reuse the canonical SVG chip stack from card-table. SVG geometry is not
+   affected by the dashboard's global straight-edge visual language. */
+.chip[data-value],.rackSlot .chip[data-value],.lobbyChips .chip[data-value]{background:transparent;border:0;box-shadow:none;padding:0;position:relative;display:grid;place-items:center;isolation:isolate;overflow:visible}
+.chip :global(.ct-stack-svg){width:100%;height:auto;max-height:100%;overflow:visible;display:block;pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}
+.chipValue{position:absolute;z-index:1;top:15%;left:50%;transform:translateX(-50%);font-size:10px;line-height:1;font-weight:850;color:white;text-shadow:0 1px 2px #000;pointer-events:none}
+.chip[data-active=true]{outline:0;filter:drop-shadow(0 0 3px #ffda85);transform:translateY(-4px)}.chip[data-active=true] :global(.ct-stack-svg){filter:drop-shadow(0 0 4px #ffda85)}
+.chip i{pointer-events:none}.rackSlot .chipValue{top:23%;font-size:11px}.marker[data-marker]{width:24px;height:22px;background:transparent;border:0;box-shadow:none;right:-5px;top:-6px;display:grid;place-items:center;z-index:5;pointer-events:none}.marker :global(.ct-stack-svg){width:100%;height:auto}.marker small{position:absolute;top:13%;font-size:7px;font-weight:850;color:#17212a;text-shadow:0 1px 0 white}.marker[data-marker=red] small{color:#fff;text-shadow:0 1px 1px #000}
+@media(max-width:680px){.chipValue{font-size:8px;top:15%}.rackSlot .chipValue{font-size:9px}.marker[data-marker]{width:20px;height:18px;top:-6px;right:-5px}.marker small{font-size:6px}}
