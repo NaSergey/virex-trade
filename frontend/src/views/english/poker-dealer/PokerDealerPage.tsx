@@ -323,7 +323,9 @@ function Round({ deal, startedAt, focus, showTimer, onTimerChange, onNext, onCom
     onComplete(recordRound(id, now, now - startedAt, ranked, pots, hands, winners, bankCorrect, focus));
   }
 
-  const dockNotice = !checked && (voice ? 'Дождись завершения голосового ввода.' : submitAttempted ? missing[0] : undefined);
+  const selectedMainIds = [...(winners[0] ?? [])].sort((a, b) => a - b);
+  const winnerSummary = selectedMainIds.length ? 'Победители: ' + selectedMainIds.join(', ') : 'Победители не выбраны';
+  const dockNotice = !checked && (voice ? 'Дождись завершения голосового ввода.' : [submitAttempted ? missing[0] : undefined, winnerSummary].filter(Boolean).join(' · '));
 
   function toggleWinner(index: number, id: number) {
     setWinners(old => ({
@@ -387,16 +389,19 @@ function Round({ deal, startedAt, focus, showTimer, onTimerChange, onNext, onCom
         const mainChoiceCorrect = selectedMain === pots[0].winners.includes(player.id);
         return <article key={player.id} className={s.player} data-won={hasWon} data-selected={!checked && selectedMain} data-selectable={canSelect}
           onClick={event => {
-            if (canSelect && !(event.target instanceof Element && event.target.closest('button, select, input, label'))) toggleWinner(0, player.id);
+            // Portalled menus and answer controls must never change the winner selection.
+            const target = event.target;
+            if (canSelect && target instanceof Element && event.currentTarget.contains(target) &&
+              !target.closest('[data-answer-control], button, select, input, label')) toggleWinner(0, player.id);
           }}>
           <div className={s.playerTop}>
             {checked ? <strong>Игрок {player.id} {player.id === deal.button && <span className={s.dealer} title="Dealer button">D</span>}</strong> :
-              <button type="button" className={s.playerSelect} aria-pressed={selectedMain} aria-label={'Отметить игрока ' + player.id + ' как победителя основного банка'} disabled={!canSelect} onClick={() => toggleWinner(0, player.id)}>Игрок {player.id} {player.id === deal.button && <span className={s.dealer} title="Dealer button">D</span>}</button>}
+              <button type="button" className={s.playerSelect} aria-pressed={selectedMain} aria-label={(selectedMain ? 'Снять выбор игрока ' : 'Отметить игрока ') + player.id + ' как победителя основного банка'} disabled={!canSelect} onClick={() => toggleWinner(0, player.id)}>Игрок {player.id} {player.id === deal.button && <span className={s.dealer} title="Dealer button">D</span>}{selectedMain && <span className={s.wonText}> · Выбран</span>}</button>}
             <span className={s.bet} aria-label={'Ставка ' + player.bet}><span aria-hidden>◉</span> {player.bet}</span>
             {checked && <strong className={hasWon ? s.wonBadge : s.lostBadge}>{hasWon ? 'Выиграл · ' + payout : 'Проиграл'}</strong>}
           </div>
           <Cards cards={player.cards}/>
-          {!checked && <div className={s.answer}>
+          {!checked && <div className={s.answer} data-answer-control onClick={event => event.stopPropagation()}>
             <HandPicker playerId={player.id} value={hands[player.id]} disabled={checked || !!voice}
               onChange={hand => setHands(old => ({ ...old, [player.id]: hand }))}/>
             {mic({ id: 'hand' + player.id, apply: text => {
@@ -406,7 +411,7 @@ function Round({ deal, startedAt, focus, showTimer, onTimerChange, onNext, onCom
               return true;
             } }, 'Назвать комбинацию игрока ' + player.id)}
           </div>}
-          {pots.length > 1 && (checked || pots.slice(1).some(pot => pot.eligible.includes(player.id))) && <div className={s.playerOutcomes}>
+          {pots.length > 1 && (checked || pots.slice(1).some(pot => pot.eligible.includes(player.id))) && <div className={s.playerOutcomes} data-answer-control onClick={event => event.stopPropagation()}>
             {pots.map((pot, i) => {
               if (!pot.eligible.includes(player.id) || (!checked && i === 0)) return null;
               const selected = (winners[i] ?? []).includes(player.id);
@@ -433,7 +438,7 @@ function Round({ deal, startedAt, focus, showTimer, onTimerChange, onNext, onCom
     </div>
     {!checked && <div className={s.winnerHint}>
       <p><strong>Отметь победителя нажатием на карточку игрока.</strong> Можно выбрать нескольких.
-        <span className={s.selectionSummary}>{winners[0]?.length ? 'Выбраны: ' + [...winners[0]].sort((a, b) => a - b).map(id => 'Игрок ' + id).join(', ') : 'Победитель ещё не выбран'}</span>
+        <span className={s.selectionSummary}>{selectedMainIds.length ? 'Выбраны: ' + selectedMainIds.map(id => 'Игрок ' + id).join(', ') : 'Победитель ещё не выбран'}</span>
       </p>
       <details>
         <summary>Голосом</summary>
