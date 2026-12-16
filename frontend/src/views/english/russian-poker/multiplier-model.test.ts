@@ -1,6 +1,6 @@
 import { describe,it,expect } from 'vitest';
-import { HANDS } from './model';
-import { MULTIPLIER_ITEMS,nextMultiplierQuestion,gradeMultiplier } from './multiplier-model';
+import { HANDS,rankHand,multiplier } from './model';
+import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,gradeMultiplier } from './multiplier-model';
 describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
@@ -11,8 +11,17 @@ describe('Otium multiplier drills',()=>{
   let q=nextMultiplierQuestion(), seen=[q.item.id];
   while(seen.length<MULTIPLIER_ITEMS.length){const old=q;q=nextMultiplierQuestion(q,MULTIPLIER_ITEMS.map(i=>i.id).filter(id=>!seen.includes(id)));expect(seen).not.toContain(q.item.id);expect(q.bet).not.toBe(old.bet);expect(q.bet).toBeGreaterThanOrEqual(30);expect(q.bet).toBeLessThanOrEqual(200);seen.push(q.item.id);}
  });
+ it('shows genuinely matching random hands for every single and compound combination',()=>{
+  for(const item of MULTIPLIER_ITEMS)for(let i=0;i<100;i++){
+   const cards=cardsForMultiplier(item), ranked=rankHand(cards);
+   expect(new Set(cards).size).toBe(cards.length);
+   expect(cards.length).toBeGreaterThanOrEqual(5);expect(cards.length).toBeLessThanOrEqual(6);
+   expect(ranked.hand).toBe(item.first);expect(ranked.second?.hand).toBe(item.second);
+   expect(multiplier(ranked)).toBe(item.coefficient);
+  }
+ });
  it('checks coefficient and pure profit separately',()=>{
-  const q={item:MULTIPLIER_ITEMS.find(i=>i.id==='fullHouse')!,bet:50};
+  const q={item:MULTIPLIER_ITEMS.find(i=>i.id==='fullHouse')!,bet:50,cards:[]};
   expect(gradeMultiplier(q,'7','350')).toEqual({coefficientCorrect:true,payoutCorrect:true,expected:350});
   expect(gradeMultiplier(q,'7','400').payoutCorrect).toBe(false);
   expect(gradeMultiplier(q,'','350').coefficientCorrect).toBe(false);

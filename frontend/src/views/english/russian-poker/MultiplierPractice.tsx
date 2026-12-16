@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { MULTIPLIER_ITEMS, nextMultiplierQuestion, gradeMultiplier, type MultiplierQuestion } from './multiplier-model';
 import s from './multiplier.module.css';
 
+const SUITS:Record<string,string>={s:'♠',h:'♥',d:'♦',c:'♣'};
 export function MultiplierPractice(){
  const [q,setQ]=useState<MultiplierQuestion>(()=>nextMultiplierQuestion());
  const [seen,setSeen]=useState<string[]>(()=>[q.item.id]);
@@ -16,7 +17,7 @@ export function MultiplierPractice(){
   <section className={s.game}>
    <div className={s.eyebrow}><span>OTIUM · BET PRACTICE</span><span>{correct}/{attempts}</span></div>
    <h2>Multiplier & payout</h2>
-   <div className={s.question}><span>PLAYER HAND</span><strong>{q.item.label}</strong>{q.item.detail&&<small>{q.item.detail}</small>}<div className={s.bet}><span>BET</span><b>{q.bet}</b></div></div>
+   <div className={s.question}><span>PLAYER HAND</span><div className={s.cards} aria-label="Player cards">{q.cards.map(c=><div key={c} className={s.card} data-red={['h','d'].includes(c[1])} aria-label={c}><span>{c[0]==='T'?'10':c[0]}<small>{SUITS[c[1]]}</small></span><b>{SUITS[c[1]]}</b></div>)}</div>{checked&&<><strong>{q.item.label}</strong>{q.item.detail&&<small>{q.item.detail}</small>}</>}<div className={s.bet}><span>BET</span><b>{q.bet}</b></div></div>
    <form onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
     <div className={s.inputs}><label>Multiplier <span>×</span><input inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={coefficient} disabled={checked} data-correct={checked?grade.coefficientCorrect:undefined} onChange={e=>setCoefficient(e.target.value.replace(/\D/g,'').slice(0,3))} placeholder="?" /></label><label>Profit <span>BET only</span><input inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={payout} disabled={checked} data-correct={checked?grade.payoutCorrect:undefined} onChange={e=>setPayout(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="?" /></label></div>
     {checked&&<div className={s.feedback} data-correct={grade.coefficientCorrect&&grade.payoutCorrect} aria-live="polite"><strong>{grade.coefficientCorrect&&grade.payoutCorrect?'Correct':'Incorrect'}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span></div>}
