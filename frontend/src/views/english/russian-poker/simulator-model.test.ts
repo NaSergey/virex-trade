@@ -13,6 +13,19 @@ describe('Otium dealer simulator',()=>{
    s=act(s,automaticAction(s)!);
    expect(s.phase).toBe('request');expect(s.boxes.every(b=>b.cards.length===5&&b.cards.every(c=>!c.up))).toBe(true);expect(s.issues).toEqual([]);
  });
+ it('solo mode opens the player hand and waits for manual multi-card exchange',()=>{
+   let s=newSim(()=>.4,true);
+   for(const a of [{type:'shuffle'},{type:'say',phrase:'Please place your bets.'},{type:'say',phrase:'Cut the cards, please.'},{type:'cut'},{type:'load'},{type:'say',phrase:'No more bets.'},{type:'advance'}] as Action[])s=act(s,a,()=>.4);
+   for(let i=0;i<10;i++){const next=automaticAction(s);expect(next).toEqual({type:'deal',target:[1,0][i%2]});s=act(s,next!);}
+   s=act(s,automaticAction(s)!);s=act(s,automaticAction(s)!);
+   expect(s.boxes).toHaveLength(1);expect(s.boxes[0].cards.every(c=>c.up)).toBe(true);expect(s.issues).toEqual([]);
+   const requested=s.boxes[0].requested;expect(requested.length).toBeGreaterThan(1);
+   s=act(s,{type:'advance'});expect(automaticAction(s)).toBeNull();
+   for(const card of requested)s=act(s,{type:'discard',target:1,card});
+   for(let i=0;i<requested.length+1;i++)s=act(s,automaticAction(s)!);
+   expect(s.boxes[0].cards.every(c=>c.up)).toBe(true);expect(s.boxes[0].cards).toHaveLength(5);
+   expect(automaticAction(s)).toBeNull();
+ });
  it('opens eligible player cards in box order only at settlement',()=>{
   let s=newSim(()=>.4);
   s.boxes.forEach((b,i)=>{b.willFold=i===1;b.bonus=0;b.cards=['Ac','Kd','2h','3s','4c'].map(card=>({card,up:false}));});

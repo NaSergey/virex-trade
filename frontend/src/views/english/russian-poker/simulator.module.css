@@ -132,3 +132,13 @@
  .full .extraBets{min-height:0}
  .full .rack{max-width:560px}
 }
+
+/* Solo training uses the full table width for readable, selectable cards. */
+[data-solo=true] .seat .hand{display:flex;gap:5px;min-height:77px;justify-content:center;width:100%}
+[data-solo=true] .seat .card{flex:0 1 46px;width:46px;height:66px;max-width:46px;margin:0}
+[data-solo=true] .seat .card+.card{margin:0}
+[data-solo=true] .seat .card .corner{font-size:14px}
+[data-solo=true] .seat .card b{font-size:23px}
+[data-solo=true] .seat .card[data-selected=true]{outline:2px solid #ffdc96;transform:translateY(-5px)}
+[data-solo=true] .seat .spot{width:57px;height:57px;flex-basis:57px}
+@media(max-width:350px){[data-solo=true] .seat .card{max-width:38px;height:56px}}

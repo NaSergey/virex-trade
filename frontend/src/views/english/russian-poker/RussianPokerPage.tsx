@@ -20,7 +20,7 @@ const handOptions = HANDS.map(h => ({ value: h.id, label: h.en }));
 const secondOptions = [{ value: 'none', label: 'Нет второй' }, ...handOptions.filter(h => h.value !== 'noGame')];
 const outcomeOptions = OUTCOMES.map(o => ({ value: o.id, label: o.ru }));
 type Answer = { hand?: HandId; second?: HandId | 'none'; outcome?: Outcome; payout?: string };
-type Tab = 'learn' | 'practice' | 'player' | 'bonus' | 'simulation' | 'stats';
+type Tab = 'learn' | 'practice' | 'player' | 'bonus' | 'simulation' | 'solo' | 'stats';
 const modes: { id: Mode; label: string; text: string }[] = [
   { id: 'basic', label: 'Основы', text: '5 карт, квалификация и обычные выплаты' },
   { id: 'advanced', label: 'Сложные', text: '6 карт, двойные комбинации и страховка' },
@@ -234,7 +234,8 @@ function Trainer({ userId }: { userId: string }) {
       <button type="button" aria-pressed={tab==='player'} onClick={()=>setTab('player')}><UserRound size={15}/> Игра за игрока</button>
       <button type="button" aria-pressed={tab==='bonus'} onClick={()=>setTab('bonus')}>Bonus</button>
       <button type="button" aria-pressed={tab==='simulation'} onClick={()=>setTab('simulation')}>Симулятор</button>
-      <button type="button" aria-pressed={tab==='stats'} onClick={()=>setTab('stats')}><ChartNoAxesColumnIncreasing size={15}/> Статистика</button>
+      <button type="button" aria-pressed={tab==='solo'} onClick={()=>setTab('solo')}>Solo Simulator</button>
+       <button type="button" aria-pressed={tab==='stats'} onClick={()=>setTab('stats')}><ChartNoAxesColumnIncreasing size={15}/> Статистика</button>
     </nav>
     <section className={r.section} hidden={tab!=='learn'}><Learn onPractice={()=>setTab('simulation')}/></section>
     <section className={r.section} hidden={tab!=='practice'}>
@@ -247,7 +248,8 @@ function Trainer({ userId }: { userId: string }) {
     <section className={r.section} hidden={tab!=='player'}><PlayerPractice/></section>
     {tab==='bonus' && <BonusPractice/>}
     <section className={r.section} hidden={tab!=='simulation'}><DealerSimulator onSave={history.add}/></section>
-    {tab==='stats' && <Stats history={history.history} pending={history.pending} status={history.status} retry={history.retry} onWeak={()=>{setMode('weak'); if (!session) begin('weak'); else setTab('practice');}}/>}
+    <section className={r.section} hidden={tab!=='solo'}><DealerSimulator simple onSave={history.add}/></section>
+     {tab==='stats' && <Stats history={history.history} pending={history.pending} status={history.status} retry={history.retry} onWeak={()=>{setMode('weak'); if (!session) begin('weak'); else setTab('practice');}}/>}
     {history.storageWarning && <p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;
 }

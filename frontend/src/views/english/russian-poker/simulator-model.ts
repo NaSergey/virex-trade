@@ -20,9 +20,9 @@ export function splitChips(amount:number):Chip[]{ const out:Chip[]=[];for(const 
 const deckOf=()=>[...'23456789TJQKA'].flatMap(r=>[...'shdc'].map(s=>r+s));
 function shuffled<T>(a:T[],rng:()=>number){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
 const emptyZones=():Record<Zone,Chip[]>=>({ante:[],bonus:[],fee:[],bet:[],changeIn:[],changeOut:[],return:[],payout:[]});
-export function newSim(rng=Math.random):Sim{
-  const boxes=Array.from({length:3},(_,i):Player=>({id:i+1,ante:OTIUM_ANTES[Math.floor(rng()*OTIUM_ANTES.length)],bonus:rng()<.7?BONUS_STAKES[Math.floor(rng()*2)]:0,request:(['stand','exchange','sixth'] as const)[Math.floor(rng()*3)],exchangeCount:1+Math.floor(rng()*5),requested:[],willFold:rng()<.23,willBuy:rng()<.55,badFee:rng()<.32,cards:[],initial:[],finalCards:[],revealed:[],marker:'none',zones:emptyZones(),answer:{}}));
-  const b=boxes[Math.floor(rng()*3)];const when=(['prep','request','bet'] as const)[Math.floor(rng()*3)];const exchanges=[{value:100,denom:50},{value:100,denom:25},{value:50,denom:10},{value:25,denom:5}] as const;b.change={...exchanges[Math.floor(rng()*exchanges.length)],when};
+export function newSim(rng=Math.random, simple=false):Sim{
+  const boxes=Array.from({length:simple?1:3},(_,i):Player=>({id:i+1,ante:OTIUM_ANTES[Math.floor(rng()*OTIUM_ANTES.length)],bonus:rng()<.7?BONUS_STAKES[Math.floor(rng()*2)]:0,request:(['stand','exchange','sixth'] as const)[Math.floor(rng()*3)],exchangeCount:1+Math.floor(rng()*5),requested:[],willFold:rng()<.23,willBuy:rng()<.55,badFee:rng()<.32,cards:[],initial:[],finalCards:[],revealed:[],marker:'none',zones:emptyZones(),answer:{}}));
+  const b=boxes[Math.floor(rng()*boxes.length)];const when=(['prep','request','bet'] as const)[Math.floor(rng()*3)];const exchanges=[{value:100,denom:50},{value:100,denom:25},{value:50,denom:10},{value:25,denom:5}] as const;if(!simple)b.change={...exchanges[Math.floor(rng()*exchanges.length)],when};
   return {phase:'prep',deck:deckOf(),dealer:[],discarded:[],boxes,shuffled:false,cut:false,loaded:false,betsCalled:false,issues:[],events:[],chipEvents:[],spoken:[],bought:false,started:Date.now(),rack:{5:300,10:300,25:300,50:300,100:300}};
 }
 function clone(s:Sim):Sim {return {...s,deck:[...s.deck],dealer:s.dealer.map(c=>({...c})),discarded:[...s.discarded],boxes:s.boxes.map(b=>({...b,cards:b.cards.map(c=>({...c})),requested:[...b.requested],initial:[...b.initial],finalCards:[...b.finalCards],revealed:[...b.revealed],zones:Object.fromEntries(Object.entries(b.zones).map(([k,v])=>[k,[...v]])) as Player['zones'],answer:{...b.answer}})),issues:[...s.issues],events:[...s.events],chipEvents:[...s.chipEvents],spoken:[...s.spoken],rack:{...s.rack}};}
@@ -94,7 +94,7 @@ function checkPhase(s:Sim){
    requireCheck(s,given===expected,'cards','Нужно выдать карт: '+expected+', выдано '+given+'.',b.id);
    requireCheck(s,removed.length===b.requested.length&&b.requested.every(c=>removed.includes(c)),'cards','Забрать именно запрошенные карты игрока.',b.id);
    requireCheck(s,b.cards.length===(b.request==='sixth'?6:5),'cards','Неверное итоговое количество карт.',b.id);
-   requireCheck(s,sum(b.zones.fee)===0&&collected(s,b.id,'fee','draw')===(b.request==='stand'?0:b.ante),'chips','Забрать в кассу точную оплату за карты: '+(b.request==='stand'?0:b.ante)+'.',b.id);b.finalCards=b.cards.map(c=>c.card);
+   requireCheck(s,sum(b.zones.fee)===0&&collected(s,b.id,'fee','draw')===(b.request==='stand'?0:b.ante),'chips','Забрать в кассу точную оплату за карты: '+(b.request==='stand'?0:b.ante)+'.',b.id);b.finalCards=b.cards.map(c=>c.card);if(s.boxes.length===1)b.revealed=[...b.finalCards];
   }
  }
  if(phase==='bet'){
@@ -172,11 +172,11 @@ export function act(old:Sim,a:Action,rng=Math.random):Sim{
   if(!s.loaded)issue(s,'procedure','Карты извлекаются до загрузки шуза.');
   if(a.type==='burn'){s.discarded.push(c);s.events.push({phase:s.phase,type:'burn',target:0,card:c});if(s.phase!=='draw'&&s.phase!=='buy')issue(s,'cards','Сброс карты в неверной фазе.');}
   else {const target=a.target===0?s.dealer:player(s,a.target)?.cards;if(!target){s.deck.unshift(c);return s;}
-    if(s.phase==='deal'){const sequence=[1,2,3,0];const count=events(s,'deal','deal').length;requireCheck(s,a.target===sequence[count%4]&&count<20,'cards','Раздача по кругу: ожидался '+(sequence[count%4]||'дилер')+'.',a.target||undefined);}
+    if(s.phase==='deal'){const sequence=[...s.boxes.map(b=>b.id),0];const count=events(s,'deal','deal').length;requireCheck(s,a.target===sequence[count%sequence.length]&&count<sequence.length*5,'cards','Раздача по кругу: ожидался '+(sequence[count%sequence.length]||'дилер')+'.',a.target||undefined);}
     else if(s.phase==='draw'){const b=player(s,a.target);requireCheck(s,!!b&&b.request!=='stand','cards','Новые карты выдаются только заказавшему обмен/покупку.',a.target||undefined);requireCheck(s,events(s,'draw','burn').length===1,'cards','До выдачи новых карт нужен один общий сброс.',a.target||undefined);}
     else if(s.phase==='buy')requireCheck(s,a.target===0,'cards','При покупке игры карта выдаётся дилеру.',a.target||undefined);
     else issue(s,'cards','Выдача карты в неверной фазе.',a.target||undefined);
-    target.push({card:c,up:false});s.events.push({phase:s.phase,type:'deal',target:a.target,card:c});
+    target.push({card:c,up:s.boxes.length===1&&a.target!==0&&s.phase==='draw'});s.events.push({phase:s.phase,type:'deal',target:a.target,card:c});
   }
  }
  else if(a.type==='flip'||a.type==='discard'){
@@ -206,7 +206,7 @@ export function act(old:Sim,a:Action,rng=Math.random):Sim{
  else if(a.type==='advance'){
   checkPhase(s);
   if(s.phase==='prep')s.phase='deal';
-  else if(s.phase==='deal'){s.phase='request';for(const b of s.boxes){if(b.request!=='stand')b.zones.fee=splitChips(b.badFee?b.ante-5:b.ante);if(b.change?.when==='request')b.zones.changeIn=[b.change.value];}}
+  else if(s.phase==='deal'){s.phase='request';for(const b of s.boxes){if(s.boxes.length===1)b.cards.forEach(c=>{c.up=true;});if(b.request!=='stand')b.zones.fee=splitChips(b.badFee?b.ante-5:b.ante);if(b.change?.when==='request')b.zones.changeIn=[b.change.value];}}
   else if(s.phase==='request')s.phase='draw';
   else if(s.phase==='draw'){s.phase='bet';for(const b of s.boxes){if(!b.willFold)b.zones.bet=splitChips(b.ante*2);if(b.change?.when==='bet')b.zones.changeIn=[b.change.value];}}
   else if(s.phase==='bet')s.phase='reveal';
@@ -223,13 +223,14 @@ export const handChoices=HANDS.map(h=>({id:h.id,label:h.en}));
 export function automaticAction(s:Sim):Action|null{
  if(s.phase==='deal'){
   const count=s.events.filter(e=>e.phase==='deal'&&e.type==='deal').length;
-  if(count<20&&s.deck.length)return {type:'deal',target:[1,2,3,0][count%4]};
+  const sequence=[...s.boxes.map(b=>b.id),0];
+  if(count<sequence.length*5&&s.deck.length)return {type:'deal',target:sequence[count%sequence.length]};
   const last=s.dealer[4];
   if(last&&!last.up)return {type:'flip',target:0,card:last.card};
   return {type:'advance'};
  }
  if(s.phase==='draw'){
-  for(const b of s.boxes){const card=b.cards.find(c=>b.requested.includes(c.card));if(card)return {type:'discard',target:b.id,card:card.card};}
+  for(const b of s.boxes){if(s.boxes.length===1&&b.requested.some(c=>b.cards.some(v=>v.card===c)))return null;const card=b.cards.find(c=>b.requested.includes(c.card));if(card)return {type:'discard',target:b.id,card:card.card};}
   if(s.boxes.some(b=>b.request!=='stand')&&!events(s,'draw','burn').length)return {type:'burn'};
   for(const b of s.boxes){const expected=b.request==='sixth'?6:5;if(b.cards.length<expected&&s.deck.length)return {type:'deal',target:b.id};}
  }
