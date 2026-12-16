@@ -64,3 +64,71 @@
 .chip[data-active=true]{outline:0;filter:drop-shadow(0 0 3px #ffda85);transform:translateY(-4px)}.chip[data-active=true] :global(.ct-stack-svg){filter:drop-shadow(0 0 4px #ffda85)}
 .chip i{pointer-events:none}.rackSlot .chipValue{top:23%;font-size:11px}.marker[data-marker]{width:24px;height:22px;background:transparent;border:0;box-shadow:none;right:-5px;top:-6px;display:grid;place-items:center;z-index:5;pointer-events:none}.marker :global(.ct-stack-svg){width:100%;height:auto}.marker small{position:absolute;top:13%;font-size:7px;font-weight:850;color:#17212a;text-shadow:0 1px 0 white}.marker[data-marker=red] small{color:#fff;text-shadow:0 1px 1px #000}
 @media(max-width:680px){.chipValue{font-size:8px;top:15%}.rackSlot .chipValue{font-size:9px}.marker[data-marker]{width:20px;height:18px;top:-6px;right:-5px}.marker small{font-size:6px}}
+
+/* Mobile table: use the available viewport, never scale the desktop board. */
+@media (max-width:680px), (orientation:landscape) and (max-height:500px) {
+ .full:has(.scene){display:flex;flex-direction:column;align-content:normal;overflow:auto}
+ .full .hud{flex:none;position:sticky;top:0;z-index:9}
+ .full .scene{flex:1;display:flex;flex-direction:column;overflow:visible;min-height:min-content;padding:8px 4px 0}
+ .full .table{flex:1;min-height:0;grid-template-rows:minmax(min-content,1fr) auto auto;gap:10px;padding:20px 6px 8px;border-width:5px;border-radius:38% 38% 11% 11% / 10% 10% 5% 5%}
+ .full .seats{min-height:0;gap:4px;align-items:stretch}
+ .seat{gap:6px;min-width:0}
+ .seat:nth-child(2){transform:none}
+ .avatar>span{width:38px;height:38px;font-size:16px}
+ .avatar small{font-size:10px}
+ .bubble{font-size:10px;line-height:1.25;min-height:42px;padding:3px 2px}
+ .seat .hand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:42px;gap:3px;min-height:89px;align-content:center;justify-items:center}
+ .seat .card{width:100%;max-width:36px;height:42px;margin:0}
+ .seat .card+.card{margin:0}
+ .seat .cardSlot{grid-column:2;width:100%;max-width:36px;height:42px;align-self:center}
+ .card .corner{font-size:11px;left:2px}.corner small{font-size:9px}.card b{font-size:16px}
+ .bets{gap:2px;align-items:stretch}
+ .spot{flex:1 1 0;width:auto;min-width:0;height:64px;border-radius:12px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center}
+ .spotTarget{font-size:9px;padding:0 0 4px;align-items:flex-end}
+ .stack{width:100%;max-width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;justify-items:center;padding:0 0 16px;align-content:start}
+ .stack>.chip,.stack>.chip+.chip{margin:0;width:100%;max-width:25px;height:15px}
+ .stack>.chip:only-child{grid-column:1/-1;width:27px;max-width:100%;height:30px}
+ .stack .chipValue{font-size:8px;top:8%}
+ .stack .chip i{bottom:0;right:0;font-size:7px}
+ .extraBets{width:100%;min-height:50px;align-content:start;gap:3px}
+ .extraBets .extraSpot{flex:1 1 44%;min-width:0;min-height:48px}
+ .extraBets .spotTarget{font-size:8px;white-space:normal;text-align:center}
+ .extraBets .stack{padding-bottom:15px}
+ .tableName{top:67%;font-size:12px;opacity:.65}
+ .dealerArea{grid-template-columns:46px minmax(0,1fr) 46px;gap:4px;margin:0 auto}
+ .dealerHand>span{font-size:10px}
+ .dealerHand .hand{display:flex;min-height:62px;gap:2px}
+ .dealerHand .card,.full .dealerHand .card{flex:1 1 0;min-width:0;width:auto;max-width:42px;height:57px;margin:0}
+ .full .dealerHand .card+.card{margin:0}
+ .muck,.shoe{min-height:58px;height:auto}
+ .rack{display:grid;grid-template-columns:1fr auto;gap:4px;padding:5px;max-width:100%}
+ .rackLabel{grid-column:1;grid-row:2;text-align:left;min-height:30px;font-size:10px}
+ .rackLabel small{display:inline;margin-left:5px;font-size:9px}
+ .rackSlots{grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ .rackSlot{height:46px}
+ .rackSlot .chip{width:100%;height:44px;max-width:52px}
+ .rackSlot .chip :global(.ct-stack-svg){max-width:38px}
+ .rackSlot .chipValue{font-size:11px}
+ .quantity{grid-column:2;grid-row:2}.quantity input{font-size:16px;width:48px;min-height:30px}
+ .dealerBar{flex:none;position:sticky;bottom:0;z-index:6;background:#07141b;padding:8px 2px max(8px,env(safe-area-inset-bottom));gap:5px}
+ .held{min-height:32px;font-size:12px}
+ .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.55fr);gap:4px}
+ .actions button{min-width:0;min-height:48px;font-size:10px;white-space:normal}
+ .actions .next{font-size:12px;padding:5px 2px}
+ .full .scrim{position:fixed;inset:0;padding:10px 10px max(10px,env(safe-area-inset-bottom));z-index:10}
+ .sheet{max-height:90dvh}
+ .field input,.field select{font-size:16px}
+}
+@media (max-width:350px){.full .scene{padding-inline:2px}.full .table{padding-inline:3px}.seat .hand{grid-auto-rows:39px;min-height:81px;gap:2px}.seat .card{height:39px}.spotTarget{font-size:8px}.avatar small{font-size:9px}.actions button{font-size:9px}}
+@media (orientation:landscape) and (max-height:500px){
+ .full .scene{display:grid;grid-template-columns:minmax(0,1fr) minmax(128px,22%);align-items:start;gap:8px}
+ .full .table{padding-top:10px;min-height:0}
+ .full .dealerBar{position:sticky;top:48px;bottom:auto;padding:4px;align-self:start}
+ .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .actions .next{grid-column:1/-1}
+ .full .seat .hand{display:flex;min-height:49px;gap:2px}
+ .full .seat .card{flex:1 1 0;min-width:0;max-width:35px;margin:0}
+ .full .bubble{min-height:30px}
+ .full .extraBets{min-height:0}
+ .full .rack{max-width:560px}
+}

@@ -228,6 +228,24 @@ export function automaticAction(s:Sim):Action|null{
   if(last&&!last.up)return {type:'flip',target:0,card:last.card};
   return {type:'advance'};
  }
+ if(s.phase==='draw'){
+  for(const b of s.boxes){const card=b.cards.find(c=>b.requested.includes(c.card));if(card)return {type:'discard',target:b.id,card:card.card};}
+  if(s.boxes.some(b=>b.request!=='stand')&&!events(s,'draw','burn').length)return {type:'burn'};
+  for(const b of s.boxes){const expected=b.request==='sixth'?6:5;if(b.cards.length<expected&&s.deck.length)return {type:'deal',target:b.id};}
+ }
+ if(s.phase==='reveal'){
+  const card=s.dealer.find(c=>!c.up);if(card)return {type:'flip',target:0,card:card.card};
+ }
+ if(s.phase==='buy'&&s.boxes.some(b=>!b.willFold&&b.willBuy)){
+  const removed=events(s,'buy','discard'), burns=events(s,'buy','burn'), draws=events(s,'buy','deal');
+  const last=draws[draws.length-1];
+  if(!last||rankOf(last.card)===s.purchaseRank){
+   if(removed.length===draws.length&&s.deck.length>=2){const card=s.dealer.find(c=>rankOf(c.card)===s.purchaseRank);if(card)return {type:'discard',target:0,card:card.card};}
+   if(burns.length<removed.length&&s.deck.length)return {type:'burn'};
+   if(draws.length<burns.length&&s.deck.length)return {type:'deal',target:0};
+  }
+  const card=s.dealer.find(c=>!c.up);if(card)return {type:'flip',target:0,card:card.card};
+ }
  if(s.phase==='settle'){
   for(const b of s.boxes){
    if(b.willFold&&(!b.bonus||b.request==='exchange'))continue;
