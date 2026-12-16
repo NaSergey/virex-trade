@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newRound, finishPurchase, result, checkChange, type Round } from './solo-model';
+import { newRound, finishPurchase, offerDealerPurchase, buyDealerCardStep, buyDealerCard, result, checkChange, type Round } from './solo-model';
 describe('Solo dealer practice',()=>{
  it('deals unique cards, and replaces or adds cards without creating duplicates',()=>{
   for(let i=0;i<200;i++){
@@ -18,6 +18,19 @@ describe('Solo dealer practice',()=>{
   expect(result({...round,purchase:'exchange'}).bonus).toBe(0);
   expect(result({...round,fold:true}).bet).toBe(0);
   expect(result({...round,fold:true}).returnStakes.ante).toBe(false);
+ });
+ it('burns again if a dealer replacement has the same rank, without collecting another fee',()=>{
+  const round:Round={player:['As','Ad','9c','8h','7s'],dealer:['Ts','8c','6h','4d','2s'],deck:['3c','Td','5c','Th','Qc','Js'],ante:25,bonus:0,purchase:'none',requested:[],fold:false,change:null};
+  const offered=offerDealerPurchase(round,()=>0);
+  expect(offered.dealerPurchase?.index).toBe(0);
+  const first=buyDealerCardStep(offered);
+  expect(first.dealer[0]).toBe('Td');expect(first.dealerPurchase?.done).toBe(false);
+  const second=buyDealerCardStep(first);
+  expect(second.dealer[0]).toBe('Th');expect(second.dealerPurchase?.done).toBe(false);
+  const last=buyDealerCardStep(second);
+  expect(last.dealer[0]).toBe('Js');expect(last.dealerPurchase?.done).toBe(true);
+  expect(last.deck).toEqual([]);expect(last.dealerPurchase?.replaced).toEqual(['Ts','Td','Th']);
+  expect(buyDealerCard(offered)).toEqual(last);
  });
  it('requires collection and exact denominations in change',()=>{
   const change={amount:100,denom:25 as const};
