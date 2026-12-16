@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { HANDS,rankHand,multiplier } from './model';
 import { BONUS_ROWS } from './otium';
-import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,gradeHandName } from './multiplier-model';
+import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
 describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
@@ -52,5 +52,24 @@ describe('Otium multiplier drills',()=>{
   expect(gradeMultiplier(q,'7','350')).toEqual({coefficientCorrect:true,payoutCorrect:true,expected:350});
   expect(gradeMultiplier(q,'7','400').payoutCorrect).toBe(false);
   expect(gradeMultiplier(q,'','350').coefficientCorrect).toBe(false);
+ });
+});
+
+describe('Adaptive trap mode',()=>{
+ it('only asks answerable hands with valid cards and correct Otium payouts',()=>{
+  for(const kind of ['bet','bonus'] as const){let previous: ReturnType<typeof nextTrapQuestion>|undefined;for(let n=0;n<150;n++){
+   const q=nextTrapQuestion(kind,[],previous),rank=rankHand(q.cards);
+   expect(new Set(q.cards).size).toBe(q.cards.length);
+   expect(TRAP_ITEMS.some(i=>i.id===q.item.id)).toBe(true);
+   expect(rank.hand).toBe(q.item.first);
+   if(kind==='bet'){expect(rank.second?.hand).toBe(q.item.second);expect(multiplier(rank)).toBe(q.item.coefficient);}
+   else {const row=BONUS_ROWS.find(r=>r.hand===rank.hand);expect(q.item.coefficient).toBe(q.bonusMode==='exchange'||!row?0:q.bonusMode==='reduced'?row.reduced:row.full);}
+   previous=q;
+  }}
+ });
+ it('weights previously confused combinations more heavily',()=>{
+  let normal=0,adapted=0;const error={style:'traps',kind:'bet',trap:'nearFlush',expected:'noGame',answer:'flush',coefficient:0,enteredCoefficient:5,profit:0,enteredProfit:100} as const;
+  for(let n=0;n<200;n++){const rng=()=>((n*73%199)+.5)/200;const a=nextTrapQuestion('bet',[],undefined,rng),b=nextTrapQuestion('bet',Array(20).fill(error),undefined,rng);if(a.trap==='nearFlush'||a.item.id==='noGame')normal++;if(b.trap==='nearFlush'||b.item.id==='noGame')adapted++;}
+  expect(adapted).toBeGreaterThan(normal);
  });
 });

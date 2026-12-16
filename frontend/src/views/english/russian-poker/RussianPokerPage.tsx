@@ -10,6 +10,7 @@ import { PlayerPractice } from './PlayerPractice';
 import { DealerSimulator } from './DealerSimulator';
 import { SoloSimulator } from './SoloSimulator';
 import { MultiplierPractice } from './MultiplierPractice';
+import { TRAP_ITEMS, TRAP_LABELS } from './multiplier-model';
 import { BONUS_ROWS, BONUS_STAKES, OTIUM, bonusProfit, otiumAlias, type BonusRate } from './otium';
 import { LESSONS } from './lessons';
 import { perfect, skillLabels, summarize, timeLabel, type RussianRecord } from './stats';
@@ -111,6 +112,11 @@ function BonusPractice() {
 }
 function Stats({ history, pending, status, retry, onWeak }: { history: RussianRecord[]; pending: number; status: string; retry: () => void; onWeak: () => void }) {
   const summary = summarize(history);
+  const drills=history.filter(row=>row.mode==='multiplier'&&row.drill);
+  const attempts=drills.map(row=>row.drill!);
+  const label=(id:string)=>{const item=TRAP_ITEMS.find(i=>i.id===id);return item?item.label+(item.detail?' · '+item.detail:''):id;};
+  const confusions:Record<string,{expected:string;answer:string;count:number}>={};
+  for(const d of attempts)if(d.expected!==d.answer){const key=d.expected+'→'+d.answer;confusions[key]??={expected:d.expected,answer:d.answer,count:0};confusions[key].count++;}
   const simulatorRows=history.filter(row=>row.mode==='simulation'&&row.simulation);
   const errors:Record<string,number>={}; for(const row of simulatorRows)for(const e of row.simulation!.errors)errors[e.kind]=(errors[e.kind]??0)+1;
   return <section className={r.stats}>
@@ -127,7 +133,14 @@ function Stats({ history, pending, status, retry, onWeak }: { history: RussianRe
       <button type="button" className={s.primary} onClick={onWeak}>Тренировать слабые места</button>
     </div>
     {simulatorRows.length>0 && <div className={r.panel}><h2>Симулятор дилера</h2><p>Раздач: {simulatorRows.length} · Ошибок: {simulatorRows.reduce((sum,row)=>sum+row.simulation!.errorCount,0)}</p>{Object.entries(errors).sort((a,b)=>b[1]-a[1]).map(([kind,count])=><p key={kind}>{({procedure:'Порядок действий',cards:'Карты',chips:'Фишки',english:'Английский',hand:'Комбинации',payout:'Расчёт'} as Record<string,string>)[kind]??kind}: {count}</p>)}<details><summary>Ошибки последней раздачи</summary>{simulatorRows[0].simulation!.errors.map((e,i)=><p key={i}>{e.box?'Бокс '+e.box+' · ':''}{e.message}</p>)}</details></div>}
-    <div className={r.panel}><h2>Последние раздачи</h2>{history.slice(0, 10).map(row => <div className={r.historyRow} key={row.id}><span>{new Date(row.date).toLocaleString('ru-RU', {dateStyle:'short',timeStyle:'short'})}<small>{row.mode==='simulation'?'Симулятор':modes.find(m => m.id === row.mode)?.label} · {row.boxes.length} бокса · {timeLabel(row.durationMs)}</small></span><strong className={perfect(row) ? r.good : s.wrong}>{perfect(row) ? 'Без ошибок' : 'Ошибка'}</strong></div>)}
+    <div className={r.panel}><h2>Multiplier & payout · статистика</h2>
+      {(['normal','traps'] as const).map(style=>{const a=attempts.filter(d=>d.style===style);return <div key={style}><h3>{style==='traps'?'Ловушки':'Обычный'}</h3><p>Ответов: {a.length} · Без ошибок: {a.filter(d=>d.expected===d.answer&&d.coefficient===d.enteredCoefficient&&d.profit===d.enteredProfit).length}</p><p>Комбинации: {a.filter(d=>d.expected===d.answer).length}/{a.length} · Коэффициенты: {a.filter(d=>d.coefficient===d.enteredCoefficient).length}/{a.length} · Выплаты: {a.filter(d=>d.profit===d.enteredProfit).length}/{a.length}</p></div>})}
+      <h3>Чаще всего путаешь</h3>{Object.values(confusions).sort((a,b)=>b.count-a.count).slice(0,10).map(d=><p key={d.expected+'→'+d.answer}>{label(d.expected)} → {label(d.answer)} · {d.count}</p>)}
+      {!Object.keys(confusions).length&&<p className={s.muted}>Пока нет ошибок определения комбинаций.</p>}
+      <h3>Ошибки по ловушкам</h3>{Object.entries(TRAP_LABELS).map(([id,name])=>{const a=attempts.filter(d=>d.trap===id);return a.length?<p key={id}>{name}: {a.filter(d=>d.expected!==d.answer).length} из {a.length}</p>:null})}
+      <details><summary>Последние ответы</summary>{drills.slice(0,15).map(row=>{const d=row.drill!;return <p key={row.id}>{d.kind.toUpperCase()} · {label(d.expected)} · ответ: {label(d.answer)} · коэффициент {d.enteredCoefficient}/{d.coefficient} · выплата {d.enteredProfit}/{d.profit} · {timeLabel(row.durationMs)}</p>})}</details>
+    </div>
+    <div className={r.panel}><h2>Последние раздачи</h2>{history.filter(row=>row.mode!=='multiplier').slice(0, 10).map(row => <div className={r.historyRow} key={row.id}><span>{new Date(row.date).toLocaleString('ru-RU', {dateStyle:'short',timeStyle:'short'})}<small>{row.mode==='simulation'?'Симулятор':modes.find(m => m.id === row.mode)?.label} · {row.boxes.length} бокса · {timeLabel(row.durationMs)}</small></span><strong className={perfect(row) ? r.good : s.wrong}>{perfect(row) ? 'Без ошибок' : 'Ошибка'}</strong></div>)}
       {!history.length && <p className={s.muted}>Начни практику, чтобы увидеть результаты.</p>}
     </div>
     <p className={s.muted}>{status === 'synced' ? 'Синхронизировано с аккаунтом' : status === 'offline' ? 'Нет связи с сервером' : 'Синхронизация…'}{pending ? ' · в очереди ' + pending : ''}</p>
@@ -252,7 +265,7 @@ function Trainer({ userId }: { userId: string }) {
     {tab==='bonus' && <BonusPractice/>}
     <section className={r.section} hidden={tab!=='simulation'}><DealerSimulator onSave={history.add}/></section>
     <section className={r.section} hidden={tab!=='solo'}><SoloSimulator onSave={history.add}/></section>
-    {tab==='multipliers' && <MultiplierPractice/>}
+    {tab==='multipliers' && <MultiplierPractice history={history.history} onSave={history.add}/>}
      {tab==='stats' && <Stats history={history.history} pending={history.pending} status={history.status} retry={history.retry} onWeak={()=>{setMode('weak'); if (!session) begin('weak'); else setTab('practice');}}/>}
     {history.storageWarning && <p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;

@@ -16,7 +16,7 @@ export const MULTIPLIER_ITEMS: readonly MultiplierItem[] = [
  combined('flush-straight','Flush + Straight','Two combinations','flush','straight','Jh 9h 7h 6h 5h 8s'),
  combined('royal-straight-flush','Royal flush + Straight flush','Two combinations','royal','straightFlush','As Ks Qs Js Ts 9s'),
 ];
-export type MultiplierQuestion={item:MultiplierItem;bet:number;cards:string[];kind?:'bet'|'bonus';bonusMode?:'full'|'reduced'|'exchange'};
+export type MultiplierQuestion={item:MultiplierItem;bet:number;cards:string[];kind?:'bet'|'bonus';bonusMode?:'full'|'reduced'|'exchange';trap?:string};
 const RANKS='23456789TJQKA', SUITS='shdc';
 function shuffle<T>(values:readonly T[],rng:()=>number):T[]{
  const a=[...values];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;
@@ -83,4 +83,57 @@ const HAND_ALIASES:Record<string,string[]> = {
 export function gradeHandName(item:MultiplierItem,answer:string):boolean{
  const normalized=normalizeHandName(answer);
  return normalized!==''&&[item.label,...(HAND_ALIASES[item.id]??[])].some(name=>normalizeHandName(name)===normalized);
+}
+
+export const NO_GAME_ITEM:MultiplierItem={id:'noGame',label:'No game',first:'noGame',coefficient:0,example:'As Qd 9c 6h 2s'};
+export const TRAP_ITEMS=[NO_GAME_ITEM,...MULTIPLIER_ITEMS];
+export const TRAP_LABELS:Record<string,string>={
+ nearStraight:'Почти стрит / повтор ранга', nearFlush:'Четыре карты одной масти', ace:'Туз: младший, старший или разрыв',
+ double:'Двойная комбинация или ложная вторая', six:'Шестая карта и лишние пары', royal:'Почти роял / стрит-флеш', bonus:'Бонус без выплаты',
+};
+const TRAPS:Record<string,string[]>={
+ nearStraight:['5s 6d 7c 8h Ts','5s 6d 7c 7h 9s','2s 3d 4c 6h 7s','9s Td Jc Kh As','3s 4d 5c 6h 7s','4s 5d 6c 8h 8s'],
+ nearFlush:['As Js 9s 6s 2h','Ks Qs 8s 3s 3d','2s 4s 7s 9s Js','As Js 9s 6s 2h 4d','2h 4h 6h 8h 9c'],
+ ace:['As 2d 3h 4c 5s','As 2d 3h 4c 6s','Qs Kd Ah 2c 3s','As Ks 2h 3c 4s','Ts Jd Qh Kc As','As Ad Kh 4c 5s'],
+ double:['Ah Ac Kh Th 6h','Ah Ac Kh 9c 9h','Tc Ts Th Ac Kh','5c 5d 5h Ac Ad Ks','5s 6h 7c 8d 9s Th','Jh 9h 7h 6h 5h 8s','As Ks Qs Js Ts 9s','As Ad 9c 9h 2s'],
+ six:['Qh Qd 8c 8h 3c 3d','5s 6d 7c 8h 9s 9d','As Ad Ac 6h 6s 2c','As Ad 9c 9h 2s 7d','As 2d 3h 4c 5s 6d','4c 4d 4s 8c 8d 8h','As Ks Qh Jd Tc 2s'],
+ royal:['As Ks Qs Js 9s','As Ks Qs Js Th','As Ks Qs Js Ts','5s 6s 7s 8s Ts','5s 6s 7s 8s 9s','As Ks Qs Js Ts 9s'],
+};
+export type DrillAttempt={style:'normal'|'traps';kind:'bet'|'bonus';trap?:string;expected:string;answer:string;coefficient:number;enteredCoefficient:number;profit:number;enteredProfit:number};
+export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttempt[]=[],previous?:MultiplierQuestion,rng=Math.random):MultiplierQuestion{
+ const candidates:MultiplierQuestion[]=[];
+ // Suit permutations preserve masks; rank shifts add variants without inventing combinations.
+ for(const [trap,templates] of Object.entries(TRAPS))for(const template of templates){
+  const base=template.split(' ');
+  const indices=base.map(c=>RANKS.indexOf(c[0]));
+  const lo=Math.min(...indices),hi=Math.max(...indices);
+  const shift=trap==='ace'||trap==='royal'||rng()<.45?0:Math.floor(rng()*(13-hi+lo))-lo;
+  const suits=shuffle([...SUITS],rng);
+  const cards=shuffle(base.map(c=>RANKS[RANKS.indexOf(c[0])+shift]+suits[SUITS.indexOf(c[1])]),rng);
+  const ranked=rankHand(cards);
+  const item=TRAP_ITEMS.find(i=>i.first===ranked.hand&&(kind==='bonus'?!i.second:i.second===ranked.second?.hand));
+  if(!item)continue; // Existing Otium choices only; never ask an unanswerable question.
+  if(kind==='bet'){
+   const bets=OTIUM_ANTES.map(n=>n*2).filter(n=>n!==previous?.bet);
+   candidates.push({item,bet:bets[Math.floor(rng()*bets.length)],cards,trap,kind});
+  }else{
+   const bonusMode=cards.length===6?'reduced':rng()<.25?'exchange':'full';
+   const row=BONUS_ROWS.find(r=>r.hand===ranked.hand);
+   const coefficient=bonusMode==='exchange'||!row?0:bonusMode==='reduced'?row.reduced:row.full;
+   candidates.push({item:{...item,coefficient},bet:BONUS_STAKES[Math.floor(rng()*BONUS_STAKES.length)],cards,trap,kind,bonusMode});
+  }
+ }
+ const fingerprint=(q:MultiplierQuestion)=>[...q.cards].sort().join(',');
+ const choices=candidates.filter(q=>!previous||fingerprint(q)!==fingerprint(previous));
+ const pool=choices.filter(q=>q.item.id!==previous?.item.id||q.trap!==previous?.trap);
+ const available=pool.length?pool:choices.length?choices:candidates;
+ const recent=history.filter(a=>a.kind===kind).slice(0,150);
+ const weights=available.map(q=>1+recent.reduce((sum,a,i)=>{
+  const error=a.answer!==a.expected||a.enteredCoefficient!==a.coefficient||a.enteredProfit!==a.profit;
+  if(!error)return sum;
+  return sum+(1-i/150)*(a.expected===q.item.id?2:0)+(a.trap===q.trap?1:0);
+ },0));
+ let roll=rng()*weights.reduce((a,b)=>a+b,0);
+ for(let i=0;i<available.length;i++){roll-=weights[i];if(roll<0)return available[i];}
+ return available[available.length-1];
 }

@@ -1,12 +1,17 @@
 'use client';
-import { useState } from 'react';
-import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, type MultiplierQuestion } from './multiplier-model';
+import { useRef, useState } from 'react';
+import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
 import s from './multiplier.module.css';
 import { BONUS_ROWS } from './otium';
+import type { RussianRecord } from './stats';
 import { handName } from './model';
 
 const SUITS:Record<string,string>={s:'♠',h:'♥',d:'♦',c:'♣'};
-export function MultiplierPractice(){
+export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onSave:(row:RussianRecord)=>void}){
+ const [style,setStyle]=useState<'normal'|'traps'>('normal');
+ const started=useRef(Date.now()),saved=useRef(false);
+ const recent=useRef<{id:string;drill:DrillAttempt}[]>([]);
+ const past=()=>{const ids=new Set(recent.current.map(r=>r.id));return [...recent.current.map(r=>r.drill),...history.filter(r=>r.drill&&!ids.has(r.id)).map(r=>r.drill!)];};
  const [mode,setMode]=useState<'bet'|'bonus'>('bet');
  const [q,setQ]=useState<MultiplierQuestion>(()=>nextMultiplierQuestion());
  const [seen,setSeen]=useState<string[]>(()=>[q.item.id]);
@@ -17,21 +22,25 @@ export function MultiplierPractice(){
  const grade=gradeMultiplier(q,coefficient,payout);
  const handCorrect=q.item.id===hand;
  const allCorrect=handCorrect&&grade.coefficientCorrect&&grade.payoutCorrect;
- function submit(){if(checked||!hand.trim()||!coefficient||!payout)return;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);}
- function switchMode(value:'bet'|'bonus'){if(mode===value)return;setMode(value);const fresh=value==='bet'?nextMultiplierQuestion():nextBonusQuestion();setQ(fresh);setSeen([fresh.item.id]);setHand('');setCoefficient('');setPayout('');setChecked(false);setAttempts(0);setCorrect(0);}
- function next(){if(mode==='bonus'){setQ(nextBonusQuestion(q));setHand('');setCoefficient('');setPayout('');setChecked(false);return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const newQuestion=nextMultiplierQuestion(q,remaining);setSeen(remaining.length?[...seen,newQuestion.item.id]:[newQuestion.item.id]);setQ(newQuestion);setHand('');setCoefficient('');setPayout('');setChecked(false);}
+ function submit(){if(checked||saved.current||!hand.trim()||!coefficient||!payout)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const now=Date.now();const drill:DrillAttempt={style,kind:mode,...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer:hand,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout)};const id=globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2);recent.current=[{id,drill},...recent.current].slice(0,150);onSave({id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill});}
+ function reset(fresh:MultiplierQuestion){setQ(fresh);setHand('');setCoefficient('');setPayout('');setChecked(false);started.current=Date.now();saved.current=false;}
+ function fresh(kind:'bet'|'bonus',difficulty:'normal'|'traps'){return difficulty==='traps'?nextTrapQuestion(kind,past()):kind==='bet'?nextMultiplierQuestion():nextBonusQuestion();}
+ function switchMode(value:'bet'|'bonus'){if(mode===value)return;setMode(value);const question=fresh(value,style);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);}
+ function switchStyle(value:'normal'|'traps'){if(style===value)return;setStyle(value);const question=fresh(mode,value);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);if(value==='traps')setShow(false);}
+ function next(){if(style==='traps'){reset(nextTrapQuestion(mode,past(),q));return;}if(mode==='bonus'){reset(nextBonusQuestion(q));return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const question=nextMultiplierQuestion(q,remaining);setSeen(remaining.length?[...seen,question.item.id]:[question.item.id]);reset(question);}
  return <div className={s.layout}>
   <section className={s.game}>
    <div className={s.eyebrow}><span>OTIUM · {mode==='bet'?'BET':'BONUS'} PRACTICE</span><span>{correct}/{attempts}</span></div>
    <h2>Multiplier & payout</h2><div className={s.modeTabs}><button type="button" aria-pressed={mode==='bet'} onClick={()=>switchMode('bet')}>BET</button><button type="button" aria-pressed={mode==='bonus'} onClick={()=>switchMode('bonus')}>BONUS</button></div>
+   <div className={s.modeTabs} aria-label="Сложность"><button type="button" aria-pressed={style==='normal'} onClick={()=>switchStyle('normal')}>Обычный</button><button type="button" aria-pressed={style==='traps'} onClick={()=>switchStyle('traps')}>Ловушки · адаптивный</button></div>
    <div className={s.question}><span>{mode==='bonus'?'BEST HAND · BONUS':'PLAYER HAND'}</span><div className={s.cards} aria-label="Player cards">{q.cards.map(c=><div key={c} className={s.card} data-red={['h','d'].includes(c[1])} aria-label={c}><span>{c[0]==='T'?'10':c[0]}<small>{SUITS[c[1]]}</small></span><b>{SUITS[c[1]]}</b></div>)}</div>{checked&&<><strong>{q.item.label}</strong>{q.item.detail&&<small>{q.item.detail}</small>}</>}{mode==='bonus'&&<small>{q.bonusMode==='exchange'?'Cards exchanged':q.bonusMode==='reduced'?'Sixth card purchased':'No exchange'}</small>}<div className={s.bet}><span>{mode==='bet'?'BET':'BONUS'}</span><b>{q.bet}</b></div></div>
    <form onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
     <div className={s.inputs}>
-      <label className={s.handField}><span className={s.fieldLabel}>Combination <small>English</small></span><div className={s.field+' '+s.selectField} data-correct={checked?handCorrect:undefined}><select aria-label="Combination" value={hand} disabled={checked} onChange={e=>setHand(e.target.value)}><option value="" disabled>Select combination</option>{MULTIPLIER_ITEMS.filter(item=>mode==='bet'||!item.second).map(item=><option key={item.id} value={item.id}>{item.label}{item.detail?' — '+item.detail:''}</option>)}</select></div>{checked&&!handCorrect&&<small className={s.correction}>{q.item.label}{q.item.detail?' · '+q.item.detail:''}</small>}</label>
+      <label className={s.handField}><span className={s.fieldLabel}>Combination <small>English</small></span><div className={s.field+' '+s.selectField} data-correct={checked?handCorrect:undefined}><select aria-label="Combination" value={hand} disabled={checked} onChange={e=>setHand(e.target.value)}><option value="" disabled>Select combination</option>{(style==='traps'?TRAP_ITEMS:MULTIPLIER_ITEMS).filter(item=>mode==='bet'||!item.second).map(item=><option key={item.id} value={item.id}>{item.label}{item.detail?' — '+item.detail:''}</option>)}</select></div>{checked&&!handCorrect&&<small className={s.correction}>{q.item.label}{q.item.detail?' · '+q.item.detail:''}</small>}</label>
       <label><span className={s.fieldLabel}>Multiplier <small>Ratio</small></span><div className={s.field} data-correct={checked?grade.coefficientCorrect:undefined}><input inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={coefficient} disabled={checked} onChange={e=>setCoefficient(e.target.value.replace(/\D/g,'').slice(0,4))} placeholder="0" /><span className={s.suffix}>: 1</span></div></label>
       <label><span className={s.fieldLabel}>Profit <small>{mode==='bet'?'BET only':'BONUS only'}</small></span><div className={s.field} data-correct={checked?grade.payoutCorrect:undefined}><input inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={payout} disabled={checked} onChange={e=>setPayout(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0" /><span className={s.suffix}>chips</span></div></label>
     </div>
-    {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?'Correct':'Review your answers'}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span></div>}
+    {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?'Correct':'Review your answers'}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span>{q.trap&&<small style={{width:'100%'}}>Тип ловушки: {TRAP_LABELS[q.trap]}{!handCorrect?' · твой ответ: '+TRAP_ITEMS.find(i=>i.id===hand)?.label:''}</small>}</div>}
     <button className={s.primary} type="submit" disabled={!checked&&(!hand.trim()||!coefficient||!payout)}>{checked?'Next question':'Check'}</button>
    </form>
    <p className={s.note}>{mode==='bet'?'Assume the player wins. Calculate profit before any table limit, not the returned stake.':'Calculate the bonus payout using the best hand and purchase history. Do not include the original bonus stake.'} Select the hand and say the payout aloud in English.</p>

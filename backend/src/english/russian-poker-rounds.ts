@@ -4,7 +4,7 @@ type Row = Record<string, unknown>;
 const object = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
 const num = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= max;
 const invalid = (): never => { throw new BadRequestException('Invalid Russian poker statistics'); };
-const modes = ['basic', 'advanced', 'weak', 'simulation'];
+const modes = ['basic', 'advanced', 'weak', 'simulation', 'multiplier'];
 const focus = ['dealer', 'hand', 'outcome', 'payout', 'double'];
 export function validateRussianPokerBatch(value: unknown) {
   if (!Array.isArray(value) || !value.length || value.length > POKER_BATCH_LIMIT) return invalid();
@@ -28,6 +28,13 @@ export function validateRussianPokerBatch(value: unknown) {
       });
       simulation = { errors, errorCount: s.errorCount, actions: s.actions };
     }
-    return { ...(simulation ? { simulation } : {}), id: r.id, date: r.date, durationMs: r.durationMs, mode: r.mode, dealerCorrect: r.dealerCorrect, boxes, ...(r.focus === undefined ? {} : { focus: r.focus }) };
+    let drill: unknown;
+    if(r.mode==='multiplier'){
+      const d=r.drill;
+      const key=(v:unknown):v is string=>typeof v==='string'&&/^[a-zA-Z0-9-]{1,40}$/.test(v);
+      if(!object(d)||!['normal','traps'].includes(String(d.style))||!['bet','bonus'].includes(String(d.kind))||!key(d.expected)||!key(d.answer)||(d.trap!==undefined&&!key(d.trap))||![d.coefficient,d.enteredCoefficient,d.profit,d.enteredProfit].every(v=>num(v,9999999)))return invalid();
+      drill={style:d.style,kind:d.kind,expected:d.expected,answer:d.answer,coefficient:d.coefficient,enteredCoefficient:d.enteredCoefficient,profit:d.profit,enteredProfit:d.enteredProfit,...(d.trap===undefined?{}:{trap:d.trap})};
+    }
+    return { ...(drill ? { drill } : {}), ...(simulation ? { simulation } : {}), id: r.id, date: r.date, durationMs: r.durationMs, mode: r.mode, dealerCorrect: r.dealerCorrect, boxes, ...(r.focus === undefined ? {} : { focus: r.focus }) };
   });
 }
