@@ -1,5 +1,5 @@
 import { HANDS, handName, rankHand, multiplier, type HandId } from './model';
-import { OTIUM_ANTES } from './otium';
+import { OTIUM_ANTES, BONUS_ROWS, BONUS_STAKES } from './otium';
 
 export type MultiplierItem = { id:string; label:string; detail?:string; coefficient:number; example:string; first:HandId; second?:HandId };
 const combined = (id:string,label:string,detail:string,first:HandId,second:HandId,example:string):MultiplierItem=>({
@@ -16,7 +16,7 @@ export const MULTIPLIER_ITEMS: readonly MultiplierItem[] = [
  combined('flush-straight','Flush + Straight','Two combinations','flush','straight','Jh 9h 7h 6h 5h 8s'),
  combined('royal-straight-flush','Royal flush + Straight flush','Two combinations','royal','straightFlush','As Ks Qs Js Ts 9s'),
 ];
-export type MultiplierQuestion={item:MultiplierItem;bet:number;cards:string[]};
+export type MultiplierQuestion={item:MultiplierItem;bet:number;cards:string[];kind?:'bet'|'bonus';bonusMode?:'full'|'reduced'|'exchange'};
 const RANKS='23456789TJQKA', SUITS='shdc';
 function shuffle<T>(values:readonly T[],rng:()=>number):T[]{
  const a=[...values];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;
@@ -50,6 +50,20 @@ export function nextMultiplierQuestion(previous?:MultiplierQuestion, remainingId
  const item=choices[Math.floor(rng()*choices.length)];
  const bets=OTIUM_ANTES.map(n=>n*2).filter(n=>n!==previous?.bet);
  return {item,bet:bets[Math.floor(rng()*bets.length)],cards:cardsForMultiplier(item,rng)};
+}
+export function nextBonusQuestion(previous?:MultiplierQuestion,rng=Math.random):MultiplierQuestion{
+ const items=BONUS_ROWS.filter(row=>row.hand!==previous?.item.id);
+ const row=items[Math.floor(rng()*items.length)];
+ const mode=(['full','reduced','exchange'] as const)[Math.floor(rng()*3)];
+ const base=MULTIPLIER_ITEMS.find(item=>item.id===row.hand)!;
+ const cards=cardsForMultiplier(base,rng);
+ if(mode==='reduced'){
+  const deck=[...RANKS].flatMap(rank=>[...SUITS].map(suit=>rank+suit));
+  const extra=shuffle(deck.filter(c=>!cards.includes(c)),rng).find(c=>rankHand([...cards,c]).hand===row.hand);
+  if(!extra)throw new Error('No valid sixth card');
+  cards.push(extra);
+ }
+ return {kind:'bonus',bonusMode:mode,item:{...base,coefficient:mode==='full'?row.full:mode==='reduced'?row.reduced:0},bet:BONUS_STAKES[Math.floor(rng()*BONUS_STAKES.length)],cards:shuffle(cards,rng)};
 }
 export function gradeMultiplier(q:MultiplierQuestion,coefficient:string,payout:string) {
  const expected=q.bet*q.item.coefficient;

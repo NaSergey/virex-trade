@@ -31,3 +31,5 @@
 .correction{color:#f0a2a2;font-size:11px;line-height:1.35}
 .primary{min-height:50px;border-radius:11px;font-size:15px}
 @media(max-width:350px){.field{padding-inline:9px;min-height:50px}.inputs{gap:9px}.inputs .field input{font-size:21px}.inputs .handField input{font-size:16px}}
+
+.modeTabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 0 10px;padding:4px;border:1px solid #395868;background:#0b1b24;border-radius:10px}.modeTabs button{border:0;border-radius:7px;min-height:35px;background:transparent;color:#b4c9d2;font-size:12px;font-weight:700;cursor:pointer}.modeTabs button[aria-pressed=true]{background:#e4ca95;color:#17252b}.bonusTableHead{display:grid;grid-template-columns:minmax(0,1fr) 48px 48px;gap:5px;align-items:center;padding:8px 0;border-top:1px solid #42607155;font-size:11px}.bonusTableHead b{color:#f4d18e;text-align:right}.bonusTableHead>span:not(:first-child){text-align:right;color:#adc4cc}.reference:has(.bonusTableHead) .refList{grid-template-columns:1fr}
