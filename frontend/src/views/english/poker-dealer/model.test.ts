@@ -60,6 +60,21 @@ describe('multi-player dealer practice', () => {
     expect(rankPlayers(deal).map(p => p.hand)).toEqual(['high', 'twoPair', 'pair', 'high', 'twoPair', 'pair', 'pair']);
     expect(settle(deal)[0]).toMatchObject({ amount: 350, winners: [2], payouts: { 2: 350 } });
   });
+  it('accepts all three selected winners on the reported two-pair board in any order', () => {
+    const deal: Deal = { board: cards('6c 6d 3s 3d Ah'), button: 3,
+      players: ['Qd Jd', '2d 7h', '5s Tc'].map((hand, i) => ({
+        id: i + 1, cards: cards(hand), bet: 585,
+      })) };
+    const ranked = rankPlayers(deal);
+    const [pot] = settle(deal, ranked);
+    expect(ranked.map(p => p.hand)).toEqual(['twoPair', 'twoPair', 'twoPair']);
+    expect(pot.amount).toBe(1755);
+    expect(pot.payouts).toEqual({ 1: 585, 2: 585, 3: 585 });
+    for (const selection of [[1, 2, 3], [3, 1, 2], [2, 3, 1]]) {
+      expect(sameWinners(selection, pot.winners)).toBe(true);
+    }
+    expect(sameWinners([2, 3], pot.winners)).toBe(false);
+  });
   it('splits a royal flush on the board without suit preference', () => {
     const deal: Deal = { board: cards('Ts Js Qs Ks As'), button: 2,
       players: [{ id: 1, cards: cards('2h 3h'), bet: 25 }, { id: 2, cards: cards('4d 5d'), bet: 25 }, { id: 3, cards: cards('6c 7c'), bet: 25 }] };
