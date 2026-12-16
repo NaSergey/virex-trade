@@ -57,7 +57,7 @@ function Learn({ onPractice }: { onPractice: () => void }) {
   const lesson = LESSONS[index], answer = choices[index];
   const learned = LESSONS.filter((l, i) => choices[i] === l.answer).length;
   return <section className={r.learn}>
-    <div className={r.lessonTop}><strong>Обучение с нуля</strong><span>{learned}/{LESSONS.length} уроков</span></div>
+    <div className={r.lessonTop}><strong>Обучение дилера · Otium</strong><span>{learned}/{LESSONS.length} уроков</span></div>
     <div className={r.progress}><i style={{width: learned / LESSONS.length * 100 + '%'}}/></div>
     <nav className={r.lessonNav} aria-label="Уроки">{LESSONS.map((l, i) => <button key={l.title} type="button" aria-current={i === index ? 'step' : undefined} data-done={choices[i] === l.answer} onClick={() => setIndex(i)}>{i + 1}</button>)}</nav>
     <article className={r.panel}>
@@ -70,7 +70,7 @@ function Learn({ onPractice }: { onPractice: () => void }) {
         onClick={() => setChoices(old => ({ ...old, [index]: i }))}>{option}</button>)}</div>
       {answer !== undefined && <p className={answer === lesson.answer ? r.good : s.wrong}>{answer === lesson.answer ? 'Верно. ' : 'Неверно. '}{lesson.explain}</p>}
       <div className={r.lessonActions}><button type="button" className={r.secondary} disabled={index === 0} onClick={() => setIndex(i => i - 1)}>Назад</button>
-        <button type="button" className={s.primary} onClick={() => index === LESSONS.length - 1 ? onPractice() : setIndex(i => i + 1)}>{index === LESSONS.length - 1 ? 'К практике' : 'Следующий урок'}</button></div>
+        <button type="button" className={s.primary} onClick={() => index === LESSONS.length - 1 ? onPractice() : setIndex(i => i + 1)}>{index === LESSONS.length - 1 ? 'К симулятору' : 'Следующий урок'}</button></div>
     </article>
     <Paytable/>
     <BonusTable/>
@@ -88,7 +88,7 @@ function BonusTable() {
   return <details className={r.panel}><summary>Otium · лимиты и Bonus</summary>
     <p>Ante {OTIUM.anteMin}–{OTIUM.anteMax} · Bonus {OTIUM.bonusMin}–{OTIUM.bonusMax} · Table max payout {OTIUM.maxPayout.toLocaleString('en-US')}</p>
     <div className={r.payRows}>{BONUS_ROWS.map(row => <div className={r.historyRow} key={row.hand}><span><strong>{handName(row.hand).en}</strong><small>100%: {row.full}:1 · 30%: {row.reduced}:1</small></span></div>)}</div>
-    <p className={s.muted}>Когда применяется колонка 30% и на какие выплаты распространяется лимит 5 000 — уточняется по регламенту Otium. В обычном расчёте пока не применяется автоматически.</p>
+    <p className={s.muted}>Без обмена — 100%; обмен отменяет бонус (белый маркер); покупка шестой карты — 30% (красный маркер). Эти правила действуют в симуляторе. Порядок применения лимита 5 000 ещё уточняется.</p>
   </details>;
 }
 function BonusPractice() {
@@ -236,7 +236,7 @@ function Trainer({ userId }: { userId: string }) {
       <button type="button" aria-pressed={tab==='simulation'} onClick={()=>setTab('simulation')}>Симулятор</button>
       <button type="button" aria-pressed={tab==='stats'} onClick={()=>setTab('stats')}><ChartNoAxesColumnIncreasing size={15}/> Статистика</button>
     </nav>
-    <section className={r.section} hidden={tab!=='learn'}><Learn onPractice={()=>setTab('practice')}/></section>
+    <section className={r.section} hidden={tab!=='learn'}><Learn onPractice={()=>setTab('simulation')}/></section>
     <section className={r.section} hidden={tab!=='practice'}>
       <div className={r.modeRow}>{modes.map(m => <button type="button" key={m.id} aria-pressed={mode===m.id} onClick={()=>setMode(m.id)}>{m.label}</button>)}</div>
       <p className={s.muted}>{modes.find(m=>m.id===mode)!.text}. Режим применяется к следующей раздаче.</p>

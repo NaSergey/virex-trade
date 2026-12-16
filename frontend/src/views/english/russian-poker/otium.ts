@@ -28,8 +28,8 @@ export function otiumAlias(hand: Ranked): string | null {
   return null;
 }
 
-// For an explicitly given bonus column only; when 30% applies and whether
-// bonuses are subject to the table cap must be confirmed by the instructor.
+// Otium: unchanged hand uses 100%, sixth card uses 30%, exchange cancels bonus.
+// Whether bonuses are subject to the table cap must be confirmed by the instructor.
 export function bonusProfit(hand: HandId, stake: number, rate: BonusRate): number {
   if (!BONUS_STAKES.some(n => n === stake)) throw new Error('Invalid Otium bonus stake');
   const row = BONUS_ROWS.find(r => r.hand === hand);

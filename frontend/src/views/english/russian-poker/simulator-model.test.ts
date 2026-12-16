@@ -1,7 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { act,newSim,expectedBox,splitChips,CHIP_VALUES,type Action } from './simulator-model';
+import { act,newSim,expectedBox,splitChips,CHIP_VALUES,automaticAction,type Action } from './simulator-model';
 import { rankHand } from './model';
 describe('Otium dealer simulator',()=>{
+ it('automatically deals one card per tick in round-robin order and opens only the fifth dealer card',()=>{
+   let s=newSim(()=>.4);
+   for(const a of [{type:'shuffle'},{type:'say',phrase:'Please place your bets.'},{type:'say',phrase:'Cut the cards, please.'},{type:'cut'},{type:'load'},{type:'say',phrase:'No more bets.'},{type:'advance'}] as Action[])s=act(s,a,()=>.4);
+   expect(s.phase).toBe('deal');
+   for(let i=0;i<20;i++){const next=automaticAction(s);expect(next).toEqual({type:'deal',target:[1,2,3,0][i%4]});s=act(s,next!);}
+   expect(s.dealer.every(c=>!c.up)).toBe(true);
+   s=act(s,automaticAction(s)!);
+   expect(s.dealer.map(c=>c.up)).toEqual([false,false,false,false,true]);
+   s=act(s,automaticAction(s)!);
+   expect(s.phase).toBe('request');expect(s.boxes.every(b=>b.cards.length===5&&b.cards.every(c=>!c.up))).toBe(true);expect(s.issues).toEqual([]);
+ });
+ it('opens eligible player cards in box order only at settlement',()=>{
+  let s=newSim(()=>.4);
+  s.boxes.forEach((b,i)=>{b.willFold=i===1;b.bonus=0;b.cards=['Ac','Kd','2h','3s','4c'].map(card=>({card,up:false}));});
+  s.phase='reveal';expect(automaticAction(s)).toBeNull();s.phase='settle';
+  for(const target of [1,3])for(let i=0;i<5;i++){const next=automaticAction(s);expect(next).toMatchObject({type:'flip',target});s=act(s,next!);}
+  expect(automaticAction(s)).toBeNull();expect(s.boxes[1].cards.every(c=>!c.up)).toBe(true);expect(s.issues).toEqual([]);
+ });
+
  it('uses all five denominations and preserves amounts',()=>{
    expect(CHIP_VALUES).toEqual([5,10,25,50,100]);
    expect(splitChips(190)).toEqual([100,50,25,10,5]);

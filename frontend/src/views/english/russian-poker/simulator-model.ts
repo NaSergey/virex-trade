@@ -217,3 +217,23 @@ export function act(old:Sim,a:Action,rng=Math.random):Sim{
  return s;
 }
 export const handChoices=HANDS.map(h=>({id:h.id,label:h.en}));
+
+
+/** One automatic movement per tick: normal audit rules still apply. */
+export function automaticAction(s:Sim):Action|null{
+ if(s.phase==='deal'){
+  const count=s.events.filter(e=>e.phase==='deal'&&e.type==='deal').length;
+  if(count<20&&s.deck.length)return {type:'deal',target:[1,2,3,0][count%4]};
+  const last=s.dealer[4];
+  if(last&&!last.up)return {type:'flip',target:0,card:last.card};
+  return {type:'advance'};
+ }
+ if(s.phase==='settle'){
+  for(const b of s.boxes){
+   if(b.willFold&&(!b.bonus||b.request==='exchange'))continue;
+   const card=b.cards.find(c=>!c.up&&!b.revealed.includes(c.card));
+   if(card)return {type:'flip',target:b.id,card:card.card};
+  }
+ }
+ return null;
+}
