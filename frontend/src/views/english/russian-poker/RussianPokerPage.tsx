@@ -8,6 +8,7 @@ import { useAuth } from '@/features/auth';
 import { HANDS, OUTCOMES, handName, makeDeal, qualifies, rankHand, settleBox, type Deal, type HandId, type Mode, type Outcome, type Weakness } from './model';
 import { PlayerPractice } from './PlayerPractice';
 import { DealerSimulator } from './DealerSimulator';
+import { SoloSimulator } from './SoloSimulator';
 import { BONUS_ROWS, BONUS_STAKES, OTIUM, bonusProfit, otiumAlias, type BonusRate } from './otium';
 import { LESSONS } from './lessons';
 import { perfect, skillLabels, summarize, timeLabel, type RussianRecord } from './stats';
@@ -248,7 +249,7 @@ function Trainer({ userId }: { userId: string }) {
     <section className={r.section} hidden={tab!=='player'}><PlayerPractice/></section>
     {tab==='bonus' && <BonusPractice/>}
     <section className={r.section} hidden={tab!=='simulation'}><DealerSimulator onSave={history.add}/></section>
-    <section className={r.section} hidden={tab!=='solo'}><DealerSimulator simple onSave={history.add}/></section>
+    <section className={r.section} hidden={tab!=='solo'}><SoloSimulator onSave={history.add}/></section>
      {tab==='stats' && <Stats history={history.history} pending={history.pending} status={history.status} retry={history.retry} onWeak={()=>{setMode('weak'); if (!session) begin('weak'); else setTab('practice');}}/>}
     {history.storageWarning && <p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;
