@@ -12,3 +12,22 @@
 .card{position:relative;flex:0 1 49px;min-width:0;aspect-ratio:5/7;display:grid;place-items:center;background:#fffdf5;color:#19232b;border:1px solid #d6d7cf;border-radius:6px;box-shadow:0 3px 5px #0006}
 .card[data-red=true]{color:#bc3844}.card span{position:absolute;top:5px;left:5px;font-size:14px;font-weight:800;line-height:1;display:grid}.card span small{font-size:11px;color:inherit}.card b{font-size:24px;margin-top:9px}.question .cards+.bet{margin-top:0}.question>strong{font-size:18px}
 @media(max-width:350px){.cards{gap:3px}.card span{font-size:12px;left:3px;top:4px}.card b{font-size:19px}}
+
+/* Answer fields: a full-width text field and two compact numeric fields. */
+.inputs{gap:12px;margin:18px 0 14px}
+.inputs label{gap:6px}
+.handField{grid-column:1/-1}
+.inputs .fieldLabel{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:12px;font-weight:650;color:#edf2f4}
+.fieldLabel small{font-size:10px;font-weight:500;color:#9eb5bf}
+.field{display:flex;align-items:center;gap:4px;background:#0d2029;border:1px solid #3f5d6b;border-radius:11px;min-height:54px;padding:0 12px;transition:border-color .15s,box-shadow .15s;box-sizing:border-box;min-width:0}
+.field:focus-within{border-color:#e6c58b;box-shadow:0 0 0 3px #e6c58b24}
+.field[data-correct=true]{border-color:#5fc39c;background:#14332d}
+.field[data-correct=false]{border-color:#d97777;background:#35252d}
+.inputs .field input{width:100%;min-width:0;min-height:52px;border:0;background:transparent;box-shadow:none;outline:none!important;border-radius:0;padding:7px 0;text-align:left;color:#f3f7f8;font-size:23px;font-weight:700;font-variant-numeric:tabular-nums}
+.inputs .field input::placeholder{color:#7c99a5;font-weight:500}
+.inputs .field input:disabled{opacity:1;-webkit-text-fill-color:#f3f7f8}
+.inputs .handField input{font-size:16px;font-weight:550}
+.inputs .suffix{font-size:12px;color:#9eb5bf;flex:none;white-space:nowrap}
+.correction{color:#f0a2a2;font-size:11px;line-height:1.35}
+.primary{min-height:50px;border-radius:11px;font-size:15px}
+@media(max-width:350px){.field{padding-inline:9px;min-height:50px}.inputs{gap:9px}.inputs .field input{font-size:21px}.inputs .handField input{font-size:16px}}

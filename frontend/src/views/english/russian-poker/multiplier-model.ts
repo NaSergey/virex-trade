@@ -56,3 +56,17 @@ export function gradeMultiplier(q:MultiplierQuestion,coefficient:string,payout:s
  return {coefficientCorrect:coefficient.trim()!==''&&Number(coefficient)===q.item.coefficient,
  payoutCorrect:payout.trim()!==''&&Number(payout)===expected,expected};
 }
+
+const normalizeHandName = (value:string) => value.toLowerCase().replace(/&/g,'+').replace(/\band\b/g,'+').replace(/[^a-z0-9+]/g,'');
+const HAND_ALIASES:Record<string,string[]> = {
+ aceKing:['Ace King','A K','AK'], pair:['Pair','One pair'], twoPair:['Two pairs','2 pairs','2 pair'],
+ trips:['Trips','Three of a kind'], quads:['Quads','Four of a kind'], 'pair-ak':['Two pair','One pair + Ace-King','Pair + AK'],
+ 'two-pair-ak':['Three pair','3 pairs','Two pair + Ace-King','Two pairs + AK'],
+ 'three-pairs-six':['Three pair','3 pairs','Two pair + Two pair','Two pairs + Two pairs'],
+ 'trips-ak':['Trips + AK'], 'full-house-ak':['Full house + AK'],
+ 'double-straight':['Two straights','Double straight'], 'royal-straight-flush':['Royal flush + Straight flush'],
+};
+export function gradeHandName(item:MultiplierItem,answer:string):boolean{
+ const normalized=normalizeHandName(answer);
+ return normalized!==''&&[item.label,...(HAND_ALIASES[item.id]??[])].some(name=>normalizeHandName(name)===normalized);
+}
