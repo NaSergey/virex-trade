@@ -33,3 +33,10 @@
 @media(max-width:350px){.field{padding-inline:9px;min-height:50px}.inputs{gap:9px}.inputs .field input{font-size:21px}.inputs .handField input{font-size:16px}}
 
 .modeTabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 0 10px;padding:4px;border:1px solid #395868;background:#0b1b24;border-radius:10px}.modeTabs button{border:0;border-radius:7px;min-height:35px;background:transparent;color:#b4c9d2;font-size:12px;font-weight:700;cursor:pointer}.modeTabs button[aria-pressed=true]{background:#e4ca95;color:#17252b}.bonusTableHead{display:grid;grid-template-columns:minmax(0,1fr) 48px 48px;gap:5px;align-items:center;padding:8px 0;border-top:1px solid #42607155;font-size:11px}.bonusTableHead b{color:#f4d18e;text-align:right}.bonusTableHead>span:not(:first-child){text-align:right;color:#adc4cc}.reference:has(.bonusTableHead) .refList{grid-template-columns:1fr}
+
+.selectField{position:relative;padding:0}
+.selectField::after{content:"";position:absolute;right:16px;top:50%;width:8px;height:8px;transform:translateY(-70%) rotate(45deg);border-right:2px solid #bcd0d7;border-bottom:2px solid #bcd0d7;pointer-events:none}
+.inputs .selectField select{appearance:none;-webkit-appearance:none;width:100%;min-width:0;min-height:54px;padding:8px 40px 8px 12px;border:0;border-radius:11px;background:transparent;color:#f3f7f8;font-size:16px;font-weight:550;outline:none;cursor:pointer;text-overflow:ellipsis;color-scheme:dark}
+.inputs .selectField select:invalid{color:#9eb5bf}
+.inputs .selectField select:disabled{opacity:1;color:#f3f7f8;-webkit-text-fill-color:#f3f7f8;cursor:default}
+.inputs .selectField select option{background:#10242d;color:#edf5f4;font-size:16px}
