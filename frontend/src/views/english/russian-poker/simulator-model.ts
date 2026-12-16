@@ -33,7 +33,7 @@ const hand=(cards:CardView[]):Ranked|undefined=>cards.length>=5&&cards.length<=6
 const events=(s:Sim,phase:Phase,type:CardEvent['type'])=>s.events.filter(e=>e.phase===phase&&e.type===type);
 const collected=(s:Sim,id:number,z:Zone,phase:Phase)=>s.chipEvents.filter(e=>e.phase===phase&&e.from?.box===id&&e.from.zone===z&&!e.to).reduce((a,e)=>a+e.amount,0);
 export type Action =
- | {type:'shuffle'|'cut'|'load'|'advance'|'burn'}
+ | {type:'shuffle'} | {type:'cut'} | {type:'load'} | {type:'advance'} | {type:'burn'}
  | {type:'say';phrase:string;box?:number}
  | {type:'deal';target:number}
  | {type:'flip'|'discard';target:number;card:string}
