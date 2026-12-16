@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { otiumAlias } from './otium';
 import { ANTES, startPlayerRound, committed, insuranceMax, exchangeCards, buySixth, placeBet, foldPlayer, chooseInsurance, revealDealer, collectAnte, buyDealerGame, type PlayerRound } from './player-model';
 import { handName, rankHand, qualifies, OUTCOMES } from './model';
 import s from '../poker-dealer/poker-dealer.module.css';
@@ -30,7 +31,7 @@ export function PlayerPractice() {
     <div className={r.playerIntro}><strong>PLAYER PRACTICE / RUSSIAN POKER</strong><p>Ты за игровым боксом, дилер ведёт раздачу. Все фишки условные, для изучения процедур.</p></div>
     <ol className={r.playerSteps} aria-label="Этапы раздачи">{stages.map((label,i)=><li key={label} data-done={i<stage} aria-current={i===stage?'step':undefined}><b>{i+1}</b><span>{label}</span></li>)}</ol>
     {!round ? <div className={r.panel}><h2>1. Поставь Ante</h2><p>Обязательная начальная ставка перед раздачей пяти карт.</p>
-      <div className={r.anteChoices}>{ANTES.map(n=><button className={r.secondary} key={n} type="button" aria-pressed={ante===n} onClick={()=>setAnte(n)}>{n}</button>)}</div>
+      <label className={r.payoutLabel}>Ante (15–100)<select className={r.input} value={ante} onChange={e=>setAnte(Number(e.target.value))}>{ANTES.map(n=><option key={n} value={n}>{n}</option>)}</select></label>
       <button className={s.primary} type="button" onClick={()=>{setInsurance(String(ante));change(startPlayerRound(ante));}}>Раздать карты · Ante {ante}</button></div> : <>
       <div className={r.dealer+' '+r.playerDealer}>
         <div className={r.dealerHead}><strong>DEALER · ДИЛЕР</strong><span>{dealer ? qualifies(dealer) ? 'Есть игра' : 'No game' : 'Одна открытая карта'}</span></div>
@@ -40,7 +41,7 @@ export function PlayerPractice() {
       <div className={r.panel}>
         <div className={r.boxHead}><strong>PLAYER · Твои карты</strong><span>{round.hand.length} карт</span></div>
         <div className={r.cards}>{round.hand.map((card,i)=><Card key={i} card={card} selected={selected.includes(i)} onClick={canBuy?()=>setSelected(old=>old.includes(i)?old.filter(n=>n!==i):[...old,i]):undefined}/>)}</div>
-        {hand && <><strong>{handName(hand.hand).en} · {handName(hand.hand).ru}</strong>{hand.second && <p>Вторая комбинация: {handName(hand.second.hand).en}</p>}</>}
+        {hand && <><strong>{handName(hand.hand).en} · {handName(hand.hand).ru}</strong>{hand.second && <p>Вторая комбинация: {handName(hand.second.hand).en}</p>}{otiumAlias(hand) && <p>Otium: {otiumAlias(hand)}</p>}</>}
         <div className={r.money}>
           <span>Ante <strong>{round.ante}</strong></span><span>BET <strong>{round.bet}</strong></span>
           {round.purchase!=='none' && <span>Плата за карты <strong>{round.ante}</strong></span>}

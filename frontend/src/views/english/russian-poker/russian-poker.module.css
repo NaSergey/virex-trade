@@ -66,7 +66,7 @@
 @container poker (max-width:350px) { .tabs svg{display:none} .tabs button,.modeRow button{font-size:.7rem} .payRow .smallCards{display:none}.payRow{grid-template-columns:minmax(0,1fr) auto} }
 
 /* Player perspective: independent simulation, all actions in flow. */
-.tabs { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.tabs { grid-template-columns:repeat(5,minmax(0,1fr)); }
 .player { display:grid;gap:10px;min-width:0; }
 .playerIntro { display:grid;gap:4px;padding:4px 0; }
 .playerIntro strong {font-size:.76rem;letter-spacing:.08em;}

@@ -7,6 +7,7 @@ import { BookOpen, ChartNoAxesColumnIncreasing, Check, ChevronDown, RotateCcw, S
 import { useAuth } from '@/features/auth';
 import { HANDS, OUTCOMES, handName, makeDeal, qualifies, rankHand, settleBox, type Deal, type HandId, type Mode, type Outcome, type Weakness } from './model';
 import { PlayerPractice } from './PlayerPractice';
+import { BONUS_ROWS, BONUS_STAKES, OTIUM, bonusProfit, otiumAlias, type BonusRate } from './otium';
 import { LESSONS } from './lessons';
 import { perfect, skillLabels, summarize, timeLabel, type RussianRecord } from './stats';
 import { useRussianHistory } from './use-history';
@@ -18,7 +19,7 @@ const handOptions = HANDS.map(h => ({ value: h.id, label: h.en }));
 const secondOptions = [{ value: 'none', label: 'Нет второй' }, ...handOptions.filter(h => h.value !== 'noGame')];
 const outcomeOptions = OUTCOMES.map(o => ({ value: o.id, label: o.ru }));
 type Answer = { hand?: HandId; second?: HandId | 'none'; outcome?: Outcome; payout?: string };
-type Tab = 'learn' | 'practice' | 'player' | 'stats';
+type Tab = 'learn' | 'practice' | 'player' | 'bonus' | 'stats';
 const modes: { id: Mode; label: string; text: string }[] = [
   { id: 'basic', label: 'Основы', text: '5 карт, квалификация и обычные выплаты' },
   { id: 'advanced', label: 'Сложные', text: '6 карт, двойные комбинации и страховка' },
@@ -71,6 +72,7 @@ function Learn({ onPractice }: { onPractice: () => void }) {
         <button type="button" className={s.primary} onClick={() => index === LESSONS.length - 1 ? onPractice() : setIndex(i => i + 1)}>{index === LESSONS.length - 1 ? 'К практике' : 'Следующий урок'}</button></div>
     </article>
     <Paytable/>
+    <BonusTable/>
   </section>;
 }
 function Paytable() {
@@ -80,6 +82,29 @@ function Paytable() {
     </div>)}</div>
     <p className={s.muted}>Учебный регламент: при победе Ante возвращается, оплачивается BET. При No game выигрыш равен Ante. Правила конкретного казино могут отличаться. <a href="https://tigredecristal.ru/storage/app/media/casino/ENG_GamesRules.pdf#page=4" target="_blank" rel="noreferrer">Регламент</a>.</p>
   </details>;
+}
+function BonusTable() {
+  return <details className={r.panel}><summary>Otium · лимиты и Bonus</summary>
+    <p>Ante {OTIUM.anteMin}–{OTIUM.anteMax} · Bonus {OTIUM.bonusMin}–{OTIUM.bonusMax} · Table max payout {OTIUM.maxPayout.toLocaleString('en-US')}</p>
+    <div className={r.payRows}>{BONUS_ROWS.map(row => <div className={r.historyRow} key={row.hand}><span><strong>{handName(row.hand).en}</strong><small>100%: {row.full}:1 · 30%: {row.reduced}:1</small></span></div>)}</div>
+    <p className={s.muted}>Когда применяется колонка 30% и на какие выплаты распространяется лимит 5 000 — уточняется по регламенту Otium. В обычном расчёте пока не применяется автоматически.</p>
+  </details>;
+}
+function BonusPractice() {
+  const makeQuestion = () => ({ row: BONUS_ROWS[Math.floor(Math.random()*BONUS_ROWS.length)], stake: BONUS_STAKES[Math.floor(Math.random()*BONUS_STAKES.length)], rate: (Math.random() < .5 ? '100' : '30') as BonusRate });
+  const [q, setQ] = useState(makeQuestion);
+  const [answer, setAnswer] = useState('');
+  const [checked, setChecked] = useState(false);
+  const expected = bonusProfit(q.row.hand, q.stake, q.rate);
+  const factor = q.rate === '100' ? q.row.full : q.row.reduced;
+  return <section className={r.panel}>
+    <h2>Практика Bonus · Otium</h2><p>Колонка выплаты задана в упражнении. Рассчитай выигрыш сверх ставки, без применения лимита и без возврата Bonus.</p>
+    <Cards cards={handName(q.row.hand).example.split(' ')}/><p><strong>{handName(q.row.hand).en}</strong> · Bonus {q.stake} · {q.rate}%</p>
+    <label className={r.payoutLabel}>Выплата бонуса<input className={r.input} inputMode="numeric" value={answer} disabled={checked} onChange={e=>setAnswer(e.target.value.replace(/[^0-9]/g,''))}/></label>
+    {checked && <p role="status" className={Number(answer)===expected?r.good:s.wrong}>{Number(answer)===expected?'Верно':'Ошибка'}: {q.stake} × {factor} = {expected}</p>}
+    <button className={s.primary} type="button" disabled={!checked && !answer} onClick={()=>{if(checked){setQ(makeQuestion());setAnswer('');setChecked(false);}else setChecked(true);}}>{checked?'Следующий бонус':'Проверить'}</button>
+    <BonusTable/>
+  </section>;
 }
 function Stats({ history, pending, status, retry, onWeak }: { history: RussianRecord[]; pending: number; status: string; retry: () => void; onWeak: () => void }) {
   const summary = summarize(history);
@@ -167,7 +192,7 @@ function Round({ deal, started, active, onNext, onSave }: { deal: Deal; started:
         </div> : <div className={r.solution}>
           <strong>{OUTCOMES.find(o=>o.id===result.outcome)!.ru}</strong>
           {box.action !== 'fold' && <><span className={check.hand ? r.good : s.wrong}>{handName(result.hand.hand).en}{!check.hand && ' · твой ответ: ' + (a.hand ? handName(a.hand).en : '—')}</span>
-            <Cards cards={result.hand.best} small/>
+            <Cards cards={result.hand.best} small/>{otiumAlias(result.hand) && <span>Otium: {otiumAlias(result.hand)}</span>}
             {(advanced || !!result.hand.second) && <span className={!advanced || check.double ? r.good : s.wrong}>Вторая: {result.hand.second ? handName(result.hand.second.hand).en : 'нет'}{advanced && !check.double && ' · твой ответ: ' + (a.second === 'none' ? 'нет' : a.second ? handName(a.second).en : '—')}</span>}</>}
           <div className={r.money}><span>Выплатить сверху <strong>{result.payout}</strong></span><span>Вернуть ставки <strong>{result.returned}</strong></span><span>Забрать (включая плату) <strong>{result.collected}</strong></span></div>
           {!check.outcome && <p className={s.wrong}>Неверный исход бокса.</p>}
@@ -203,6 +228,7 @@ function Trainer({ userId }: { userId: string }) {
       <button type="button" aria-pressed={tab==='learn'} onClick={()=>setTab('learn')}><BookOpen size={15}/> Обучение</button>
       <button type="button" aria-pressed={tab==='practice'} onClick={()=>setTab('practice')}><Spade size={15}/> Практика</button>
       <button type="button" aria-pressed={tab==='player'} onClick={()=>setTab('player')}><UserRound size={15}/> Игра за игрока</button>
+      <button type="button" aria-pressed={tab==='bonus'} onClick={()=>setTab('bonus')}>Bonus</button>
       <button type="button" aria-pressed={tab==='stats'} onClick={()=>setTab('stats')}><ChartNoAxesColumnIncreasing size={15}/> Статистика</button>
     </nav>
     <section className={r.section} hidden={tab!=='learn'}><Learn onPractice={()=>setTab('practice')}/></section>
@@ -214,6 +240,7 @@ function Trainer({ userId }: { userId: string }) {
         : tab==='practice' && <><div className={r.panel}><h2>Готов к расчёту боксов?</h2><p>Определи руку дилера, комбинации игроков, результат каждого бокса и сумму выигрыша сверх ставки.</p><p className={s.muted}>Начни с основ. Сложные случаи добавляют шестую карту, двойные комбинации и страховку.</p></div><Dock label="Раздать карты" action={()=>begin()}/></>}
     </section>
     <section className={r.section} hidden={tab!=='player'}><PlayerPractice/></section>
+    {tab==='bonus' && <BonusPractice/>}
     {tab==='stats' && <Stats history={history.history} pending={history.pending} status={history.status} retry={history.retry} onWeak={()=>{setMode('weak'); if (!session) begin('weak'); else setTab('practice');}}/>}
     {history.storageWarning && <p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;

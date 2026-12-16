@@ -1,3 +1,4 @@
+import { OTIUM_ANTES } from './otium';
 import { bestHand, categoryOf, evaluate5, rankOf, scoreRanks } from '../dealer/rank';
 
 export const HANDS = [
@@ -112,6 +113,9 @@ const CASES = [
   ['As Kd 9c 6h 2s', 'Qh Qd 8c 8h 3c'], // double pair
   ['As Kd 9c 6h 2s', 'Ah Kh 8c 8d 3s'], // pair + AK
   ['As Qd 9c 6h 2s', '5c 5d 5h 8c 8d 8s'], // no game, double full house
+  ['7s 7d 4c 3h 2s', 'Ah Ac Kh Th 6h'], // Otium: Two pairs (pair + AK)
+  ['7s 7d 4c 3h 2s', 'Ah Ac Kh 9c 9h'], // Otium: Three pairs (two pair + AK)
+  ['7s 7d 4c 3h 2s', 'Tc Ts Th Ac Kh'], // trips + AK
 ] as const;
 
 export function makeDeal(mode: Mode, focus?: Weakness, random = Math.random): Deal {
@@ -119,8 +123,8 @@ export function makeDeal(mode: Mode, focus?: Weakness, random = Math.random): De
   const advanced = mode !== 'basic';
   let dealer: string[] = [], special: string[] = [];
   if (advanced && (focus === 'double' || focus === 'payout' || focus === 'outcome' || focus === 'dealer' || focus === 'hand' || random() < 0.65)) {
-    const options = focus === 'double' ? [0,1,2,3,9,10] : focus === 'dealer' ? [4,6,7,10]
-      : focus === 'outcome' ? [4,5,6,7] : focus === 'payout' ? [0,1,2,3,4,9,10] : CASES.map((_, i) => i);
+    const options = focus === 'double' ? [0,1,2,3,9,10,11,12,13] : focus === 'dealer' ? [4,6,7,10]
+      : focus === 'outcome' ? [4,5,6,7] : focus === 'payout' ? [0,1,2,3,4,9,10,11,12,13] : CASES.map((_, i) => i);
     const [d, p] = CASES[options[pick(options.length, random)]];
     const suits = shuffle(SUITS, random);
     const transform = (text: string) => shuffle(cards(text).map(c => c[0] + suits[SUITS.indexOf(c[1])]), random);
@@ -133,7 +137,7 @@ export function makeDeal(mode: Mode, focus?: Weakness, random = Math.random): De
   const boxes = Array.from({ length: count }, (_, i): Box => {
     const targeted = special.length && i === specialSeat;
     const chosen = targeted ? special : deck.splice(0, advanced && random() < 0.35 ? 6 : 5);
-    const ante = (1 + pick(40, random)) * 5;
+    const ante = OTIUM_ANTES[pick(OTIUM_ANTES.length, random)];
     const action = !targeted && random() < 0.12 ? 'fold' : 'bet';
     const purchase = chosen.length === 6 ? 'sixth' : advanced && !targeted && random() < 0.15 ? 'exchange' : 'none';
     const bet = action === 'bet' ? ante * 2 : 0;

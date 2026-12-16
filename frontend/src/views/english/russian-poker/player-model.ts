@@ -1,7 +1,9 @@
 import { rankOf } from '../dealer/rank';
 import { handName, multiplier, qualifies, rankHand, settleBox, type Box, type Settlement } from './model';
 
-export const ANTES = [25, 50, 100, 200] as const;
+import { OTIUM_ANTES } from './otium';
+
+export const ANTES = OTIUM_ANTES;
 export type PlayerPhase = 'decision' | 'insurance' | 'reveal' | 'noGame' | 'settled';
 export type PlayerResult = Settlement & { committed: number; net: number; totalReturned: number };
 export type PlayerRound = {

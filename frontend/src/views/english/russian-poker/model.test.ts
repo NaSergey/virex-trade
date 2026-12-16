@@ -1,4 +1,5 @@
 import {describe,it,expect} from 'vitest';
+import { OTIUM, bonusProfit, otiumAlias } from './otium';
 import { makeDeal, rankHand, qualifies, settleBox, multiplier, type Box, type Weakness } from './model';
 const c=(s:string)=>s.split(' ');
 const box=(text:string, other:Partial<Box>={}):Box=>({id:1,cards:c(text),ante:25,bet:50,action:'bet',purchase:'none',insurance:0,...other});
@@ -28,6 +29,17 @@ describe('Russian poker rules',()=>{
   ] as const)('counts distinct significant cards: %s',(text,main,second,pay)=>{
     const hand=rankHand(c(text)); expect(hand.hand).toBe(main); expect(hand.second?.hand??null).toBe(second);expect(multiplier(hand)).toBe(pay);
   });
+  it('recognizes instructor examples and explicit bonus columns',()=>{
+    const pair=rankHand(c('Ah Ac Kh Th 6h'));
+    const two=rankHand(c('Ah Ac Kh 9c 9h'));
+    const trips=rankHand(c('Tc Ts Th Ac Kh'));
+    expect(multiplier(pair)).toBe(2); expect(otiumAlias(pair)).toContain('Two pairs');
+    expect(multiplier(two)).toBe(3); expect(otiumAlias(two)).toContain('Three pairs');
+    expect(multiplier(trips)).toBe(4);
+    expect(bonusProfit('straight',5,'30')).toBe(40);
+    expect(bonusProfit('royal',10,'100')).toBe(10000);
+    expect(bonusProfit('trips',5,'100')).toBe(0);
+  });
   it('never pays a second combination when primary loses or ties',()=>{
     const result=settleBox(rankHand(c('7s 7d 7c 4h 2s')),box('Qh Qd 8c 8h 3c 3d',{purchase:'sixth'}));
     expect(result).toMatchObject({outcome:'lose',payout:0,returned:0,collected:100});
@@ -42,6 +54,8 @@ describe('Russian poker rules',()=>{
       expect(deal.boxes.length).toBeGreaterThanOrEqual(1);expect(deal.boxes.length).toBeLessThanOrEqual(4);
       for(const b of deal.boxes){
         expect(b.cards.length).toBe(b.purchase==='sixth'?6:5);
+        expect(b.ante).toBeGreaterThanOrEqual(OTIUM.anteMin);
+        expect(b.ante).toBeLessThanOrEqual(OTIUM.anteMax);
         expect(b.bet).toBe(b.action==='fold'?0:b.ante*2);
         const result=settleBox(rankHand(deal.dealer),b);
         expect(result.payout).toBeGreaterThanOrEqual(0);
