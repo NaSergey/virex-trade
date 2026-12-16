@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newRound, finishPurchase, offerDealerPurchase, buyDealerCardStep, buyDealerCard, result, checkChange, type Round } from './solo-model';
+import { newRound, finishPurchase, offerDealerPurchase, buyDealerCardStep, buyDealerCard, result, checkWrittenPayout, checkChange, type Round } from './solo-model';
 describe('Solo dealer practice',()=>{
  it('deals unique cards, and replaces or adds cards without creating duplicates',()=>{
   for(let i=0;i<200;i++){
@@ -31,6 +31,14 @@ describe('Solo dealer practice',()=>{
   expect(last.dealer[0]).toBe('Js');expect(last.dealerPurchase?.done).toBe(true);
   expect(last.deck).toEqual([]);expect(last.dealerPurchase?.replaced).toEqual(['Ts','Td','Th']);
   expect(buyDealerCard(offered)).toEqual(last);
+ });
+ it('grades written profit separately from the chip payout, with optional bonus',()=>{
+  const round:Round={player:['As','Ad','Ac','Ah','2s'],dealer:['7c','7d','4c','3h','2h'],deck:[],ante:25,bonus:5,purchase:'none',requested:[],fold:false,change:null};
+  expect(checkWrittenPayout(round,'1000','1500')).toEqual({mainCorrect:true,bonusCorrect:true});
+  expect(checkWrittenPayout(round,'1075','1500')).toEqual({mainCorrect:false,bonusCorrect:true});
+  expect(checkWrittenPayout(round,'1000','')).toEqual({mainCorrect:true,bonusCorrect:false});
+  expect(checkWrittenPayout({...round,bonus:0},'1000','')).toEqual({mainCorrect:true,bonusCorrect:true});
+  expect(checkWrittenPayout({...round,fold:true,bonus:0},'','')).toEqual({mainCorrect:true,bonusCorrect:true});
  });
  it('requires collection and exact denominations in change',()=>{
   const change={amount:100,denom:25 as const};

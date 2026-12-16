@@ -76,6 +76,14 @@ export function result(round: Round) {
   const returnStakes: Record<Stake,boolean>={ante:main.returned>0,bet:main.returned>0,bonus:bonus>0};
   return {hand,dealer,bet,main,bonus,returnStakes,mult:multiplier(hand),profit:main.payout+bonus};
 }
+/** Written arithmetic and physical chip payout are deliberately graded separately. */
+export function checkWrittenPayout(round: Round, main: string, bonus: string) {
+  const expected=result(round);
+  return {
+    mainCorrect:round.fold||(main.trim()!==''&&Number(main)===expected.main.payout),
+    bonusCorrect:round.bonus===0||(bonus.trim()!==''&&Number(bonus)===expected.bonus),
+  };
+}
 export const total=(chips: readonly number[])=>chips.reduce((a,b)=>a+b,0);
 export function checkChange(change: NonNullable<Round['change']>, collected:boolean, chips:readonly Denom[]) {
   return collected&&total(chips)===change.amount&&chips.every(c=>c===change.denom);
