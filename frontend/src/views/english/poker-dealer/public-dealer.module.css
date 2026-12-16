@@ -1,0 +1,13 @@
+.shell { max-width: 1280px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 24px max(12px, env(safe-area-inset-left)); color: var(--ink); }
+.headerLine { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.languages { display: flex; flex-wrap: wrap; gap: 4px; }
+.languages button { min-height: 36px; padding: 4px 10px; border: 1px solid var(--hair-2); color: var(--ink); background: var(--band); cursor: pointer; font: inherit; font-size: .8rem; }
+.languages button[aria-pressed=true] { background: var(--ink); color: var(--ground); }
+.help { border: 1px solid var(--hair-2); padding: 0 10px; margin: 10px 0; font-size: .85rem; line-height: 1.5; }
+.help summary { display: flex; align-items: center; gap: 7px; min-height: 44px; cursor: pointer; font-weight: 600; list-style: none; }
+.help summary::-webkit-details-marker { display: none; }
+.help ol { padding-left: 20px; list-style: decimal; display: grid; gap: 6px; margin-bottom: 10px; }
+.help p { background: var(--band); padding: 8px; margin-bottom: 10px; }
+.handTrigger { flex: 1; min-width: 0; }
+.board { top: env(safe-area-inset-top); }
+@media (max-width: 550px) { .shell { padding-top: max(10px, env(safe-area-inset-top)); } }

@@ -125,6 +125,14 @@ export function proxy(request: NextRequest) {
    * Оба пропускаются здесь, а не исключением в matcher: на поддомене админки
    * `/login` обязан пройти развилку выше.
    */
+  // Standalone dealer practice is public; admin and its API remain guarded.
+  if (pathname === '/poker-dealer') {
+    if (host && part === 'journal') {
+      return NextResponse.redirect(`${originOf(request, playHost(host))}${pathname}${request.nextUrl.search}`);
+    }
+    return NextResponse.next();
+  }
+
   if (pathname === '/login' || pathname.startsWith('/profile/')) return NextResponse.next();
 
   /*
@@ -185,3 +193,4 @@ export const config = {
   // получал редирект на форму входа вместо файла.
   matcher: ['/((?!_next/static|_next/image|assets/|favicon.ico|robots.txt|sitemap.xml|api/|auth/).*)'],
 };
+
