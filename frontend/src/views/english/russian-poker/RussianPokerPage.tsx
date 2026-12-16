@@ -7,6 +7,7 @@ import { BookOpen, ChartNoAxesColumnIncreasing, Check, ChevronDown, RotateCcw, S
 import { useAuth } from '@/features/auth';
 import { HANDS, OUTCOMES, handName, makeDeal, qualifies, rankHand, settleBox, type Deal, type HandId, type Mode, type Outcome, type Weakness } from './model';
 import { PlayerPractice } from './PlayerPractice';
+import { DealerSimulator } from './DealerSimulator';
 import { BONUS_ROWS, BONUS_STAKES, OTIUM, bonusProfit, otiumAlias, type BonusRate } from './otium';
 import { LESSONS } from './lessons';
 import { perfect, skillLabels, summarize, timeLabel, type RussianRecord } from './stats';
@@ -19,7 +20,7 @@ const handOptions = HANDS.map(h => ({ value: h.id, label: h.en }));
 const secondOptions = [{ value: 'none', label: 'Нет второй' }, ...handOptions.filter(h => h.value !== 'noGame')];
 const outcomeOptions = OUTCOMES.map(o => ({ value: o.id, label: o.ru }));
 type Answer = { hand?: HandId; second?: HandId | 'none'; outcome?: Outcome; payout?: string };
-type Tab = 'learn' | 'practice' | 'player' | 'bonus' | 'stats';
+type Tab = 'learn' | 'practice' | 'player' | 'bonus' | 'simulation' | 'stats';
 const modes: { id: Mode; label: string; text: string }[] = [
   { id: 'basic', label: 'Основы', text: '5 карт, квалификация и обычные выплаты' },
   { id: 'advanced', label: 'Сложные', text: '6 карт, двойные комбинации и страховка' },
@@ -108,6 +109,8 @@ function BonusPractice() {
 }
 function Stats({ history, pending, status, retry, onWeak }: { history: RussianRecord[]; pending: number; status: string; retry: () => void; onWeak: () => void }) {
   const summary = summarize(history);
+  const simulatorRows=history.filter(row=>row.mode==='simulation'&&row.simulation);
+  const errors:Record<string,number>={}; for(const row of simulatorRows)for(const e of row.simulation!.errors)errors[e.kind]=(errors[e.kind]??0)+1;
   return <section className={r.stats}>
     <div className={r.metrics}>
       {[['Раздачи', summary.count], ['Без ошибок', summary.count ? Math.round(summary.perfect / summary.count * 100) + '%' : '—'], ['Типичное время', timeLabel(summary.typical)]].map(([label, value]) =>
@@ -121,7 +124,8 @@ function Stats({ history, pending, status, retry, onWeak }: { history: RussianRe
       {summary.weaknesses.length ? summary.weaknesses.slice(0,3).map(row => <p key={row.kind}>{skillLabels[row.kind]} — {row.total - row.correct} ошибок из {row.total}.</p>) : <p className={s.muted}>Пока нет выявленных ошибок.</p>}
       <button type="button" className={s.primary} onClick={onWeak}>Тренировать слабые места</button>
     </div>
-    <div className={r.panel}><h2>Последние раздачи</h2>{history.slice(0, 10).map(row => <div className={r.historyRow} key={row.id}><span>{new Date(row.date).toLocaleString('ru-RU', {dateStyle:'short',timeStyle:'short'})}<small>{modes.find(m => m.id === row.mode)?.label} · {row.boxes.length} бокса · {timeLabel(row.durationMs)}</small></span><strong className={perfect(row) ? r.good : s.wrong}>{perfect(row) ? 'Без ошибок' : 'Ошибка'}</strong></div>)}
+    {simulatorRows.length>0 && <div className={r.panel}><h2>Симулятор дилера</h2><p>Раздач: {simulatorRows.length} · Ошибок: {simulatorRows.reduce((sum,row)=>sum+row.simulation!.errorCount,0)}</p>{Object.entries(errors).sort((a,b)=>b[1]-a[1]).map(([kind,count])=><p key={kind}>{({procedure:'Порядок действий',cards:'Карты',chips:'Фишки',english:'Английский',hand:'Комбинации',payout:'Расчёт'} as Record<string,string>)[kind]??kind}: {count}</p>)}<details><summary>Ошибки последней раздачи</summary>{simulatorRows[0].simulation!.errors.map((e,i)=><p key={i}>{e.box?'Бокс '+e.box+' · ':''}{e.message}</p>)}</details></div>}
+    <div className={r.panel}><h2>Последние раздачи</h2>{history.slice(0, 10).map(row => <div className={r.historyRow} key={row.id}><span>{new Date(row.date).toLocaleString('ru-RU', {dateStyle:'short',timeStyle:'short'})}<small>{row.mode==='simulation'?'Симулятор':modes.find(m => m.id === row.mode)?.label} · {row.boxes.length} бокса · {timeLabel(row.durationMs)}</small></span><strong className={perfect(row) ? r.good : s.wrong}>{perfect(row) ? 'Без ошибок' : 'Ошибка'}</strong></div>)}
       {!history.length && <p className={s.muted}>Начни практику, чтобы увидеть результаты.</p>}
     </div>
     <p className={s.muted}>{status === 'synced' ? 'Синхронизировано с аккаунтом' : status === 'offline' ? 'Нет связи с сервером' : 'Синхронизация…'}{pending ? ' · в очереди ' + pending : ''}</p>
@@ -229,6 +233,7 @@ function Trainer({ userId }: { userId: string }) {
       <button type="button" aria-pressed={tab==='practice'} onClick={()=>setTab('practice')}><Spade size={15}/> Практика</button>
       <button type="button" aria-pressed={tab==='player'} onClick={()=>setTab('player')}><UserRound size={15}/> Игра за игрока</button>
       <button type="button" aria-pressed={tab==='bonus'} onClick={()=>setTab('bonus')}>Bonus</button>
+      <button type="button" aria-pressed={tab==='simulation'} onClick={()=>setTab('simulation')}>Симулятор</button>
       <button type="button" aria-pressed={tab==='stats'} onClick={()=>setTab('stats')}><ChartNoAxesColumnIncreasing size={15}/> Статистика</button>
     </nav>
     <section className={r.section} hidden={tab!=='learn'}><Learn onPractice={()=>setTab('practice')}/></section>
@@ -241,6 +246,7 @@ function Trainer({ userId }: { userId: string }) {
     </section>
     <section className={r.section} hidden={tab!=='player'}><PlayerPractice/></section>
     {tab==='bonus' && <BonusPractice/>}
+    <section className={r.section} hidden={tab!=='simulation'}><DealerSimulator onSave={history.add}/></section>
     {tab==='stats' && <Stats history={history.history} pending={history.pending} status={history.status} retry={history.retry} onWeak={()=>{setMode('weak'); if (!session) begin('weak'); else setTab('practice');}}/>}
     {history.storageWarning && <p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;

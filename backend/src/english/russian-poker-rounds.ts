@@ -4,7 +4,7 @@ type Row = Record<string, unknown>;
 const object = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
 const num = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= max;
 const invalid = (): never => { throw new BadRequestException('Invalid Russian poker statistics'); };
-const modes = ['basic', 'advanced', 'weak'];
+const modes = ['basic', 'advanced', 'weak', 'simulation'];
 const focus = ['dealer', 'hand', 'outcome', 'payout', 'double'];
 export function validateRussianPokerBatch(value: unknown) {
   if (!Array.isArray(value) || !value.length || value.length > POKER_BATCH_LIMIT) return invalid();
@@ -18,6 +18,16 @@ export function validateRussianPokerBatch(value: unknown) {
         || (b.double !== undefined && typeof b.double !== 'boolean')) return invalid();
       return { ...(b.hand === undefined ? {} : { hand: b.hand }), outcome: b.outcome, payout: b.payout, ...(b.double === undefined ? {} : { double: b.double }) };
     });
-    return { id: r.id, date: r.date, durationMs: r.durationMs, mode: r.mode, dealerCorrect: r.dealerCorrect, boxes, ...(r.focus === undefined ? {} : { focus: r.focus }) };
+    let simulation: unknown;
+    if (r.mode === 'simulation') {
+      const s = r.simulation;
+      if (!object(s) || !num(s.errorCount, Number.MAX_SAFE_INTEGER) || !num(s.actions, Number.MAX_SAFE_INTEGER) || !Array.isArray(s.errors) || s.errors.length > 200 || s.errors.length > s.errorCount) return invalid();
+      const errors = s.errors.map((e: unknown) => {
+        if (!object(e) || typeof e.phase !== 'string' || e.phase.length > 30 || typeof e.kind !== 'string' || e.kind.length > 30 || typeof e.message !== 'string' || e.message.length > 500 || (e.box !== undefined && (!num(e.box, 3) || e.box < 1))) return invalid();
+        return { phase: e.phase, kind: e.kind, message: e.message, ...(e.box === undefined ? {} : { box: e.box }) };
+      });
+      simulation = { errors, errorCount: s.errorCount, actions: s.actions };
+    }
+    return { ...(simulation ? { simulation } : {}), id: r.id, date: r.date, durationMs: r.durationMs, mode: r.mode, dealerCorrect: r.dealerCorrect, boxes, ...(r.focus === undefined ? {} : { focus: r.focus }) };
   });
 }

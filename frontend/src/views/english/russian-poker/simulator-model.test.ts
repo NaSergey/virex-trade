@@ -1,0 +1,29 @@
+import { describe, it, expect } from 'vitest';
+import { act,newSim,expectedBox,splitChips,type Action } from './simulator-model';
+import { rankHand } from './model';
+describe('Otium dealer simulator',()=>{
+ it('preserves cards and detects out-of-order actions',()=>{
+  let s=newSim(()=>.4);s=act(s,{type:'advance'});s=act(s,{type:'deal',target:3});
+  expect(s.issues.some(i=>i.kind==='cards')).toBe(true);
+  expect(new Set([...s.deck,...s.boxes.flatMap(b=>b.cards.map(c=>c.card)),...s.discarded,...s.dealer.map(c=>c.card)]).size).toBe(52);
+ });
+ it('permits a manual correction of an underpaid Ante and verifies the actual collection',()=>{
+  let s=newSim(()=>.4);s.phase='request';const b=s.boxes[0];b.request='exchange';b.badFee=true;b.zones.fee=splitChips(b.ante-5);
+  s=act(s,{type:'say',phrase:'Correct your payment, please.',box:1});
+  expect(s.boxes[0].zones.fee.reduce((a,b)=>a+b,0)).toBe(b.ante);
+  s=act(s,{type:'chips',from:{box:1,zone:'fee'},to:null,chips:[...s.boxes[0].zones.fee]});
+  expect(s.boxes[0].zones.fee).toEqual([]);
+  expect(s.chipEvents[0].amount).toBe(b.ante);
+ });
+ it('requires a repeat burn and replacement for a dealer card of the same rank',()=>{
+  let s=newSim(()=>.4);s.phase='buy';s.loaded=true;s.dealer=['Tc','9d','7s','4h','2c'].map(card=>({card,up:true}));
+  s.purchaseRank=10;s.initialDealer=rankHand(s.dealer.map(c=>c.card));s.deck=['3c','Td','5d','9s'];
+  s.boxes.forEach((b,i)=>{b.willFold=false;b.willBuy=i===0;b.zones.fee=i===0?splitChips(b.ante):[];});
+  const doA=(a:Action)=>{s=act(s,a);};
+  doA({type:'say',phrase:'No game. Ante or buy a card?'});doA({type:'say',phrase:'One Ante, please.',box:1});
+  doA({type:'chips',from:{box:1,zone:'fee'},to:null,chips:[...s.boxes[0].zones.fee]});
+  for(const old of ['Tc','Td']){doA({type:'discard',target:0,card:old});doA({type:'burn'});doA({type:'deal',target:0});doA({type:'flip',target:0,card:s.dealer[4].card});}
+  doA({type:'dealerAnswer',value:'pair'});doA({type:'advance'});expect(s.phase).toBe('settle');expect(s.issues).toEqual([]);
+  expect(expectedBox(s,s.boxes[1]).profit).toBe(s.boxes[1].ante);
+ });
+});

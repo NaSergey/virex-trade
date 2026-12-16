@@ -17,6 +17,11 @@ describe('Russian poker learning history', () => {
     expect(await service.saveRussianPokerRounds('owner', [{...row,userId:'other'}, row])).toEqual({ ids: [row.id] });
     expect(createMany).toHaveBeenCalledWith({ data: [{userId:'owner',id:row.id,finishedAt:new Date(row.date),data:row},{userId:'owner',id:row.id,finishedAt:new Date(row.date),data:row}], skipDuplicates:true });
   });
+  it('preserves simulator audit and rejects malformed audit', () => {
+    const simulation={errors:[{phase:'deal',kind:'cards',message:'Wrong box',box:2}],errorCount:1,actions:24};
+    expect(validateRussianPokerBatch([{...row,mode:'simulation',simulation}])[0]).toMatchObject({mode:'simulation',simulation});
+    expect(()=>validateRussianPokerBatch([{...row,mode:'simulation'}])).toThrow(BadRequestException);
+  });
   it('rejects unsupported modes and invalid records', () => {
     expect(() => validateRussianPokerBatch([{...row,mode:'invalid'}])).toThrow(BadRequestException);
     expect(() => validateRussianPokerBatch([{...row,boxes:[{ outcome: false, payout: 100 }]}])).toThrow(BadRequestException);
