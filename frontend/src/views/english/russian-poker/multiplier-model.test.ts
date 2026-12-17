@@ -67,10 +67,44 @@ describe('Adaptive trap mode',()=>{
    previous=q;
   }}
  });
- it('weights previously confused combinations more heavily',()=>{
-  let normal=0,adapted=0;const error={style:'traps',kind:'bet',trap:'nearFlush',expected:'noGame',answer:'flush',coefficient:0,enteredCoefficient:5,profit:0,enteredProfit:100} as const;
-  for(let n=0;n<200;n++){const rng=()=>((n*73%199)+.5)/200;const a=nextTrapQuestion('bet',[],undefined,rng),b=nextTrapQuestion('bet',Array(20).fill(error),undefined,rng);if(a.trap==='nearFlush'||a.item.id==='noGame')normal++;if(b.trap==='nearFlush'||b.item.id==='noGame')adapted++;}
-  expect(adapted).toBeGreaterThan(normal);
+ function seeded(seed:number){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+ function attempt(expected:string,answer=expected,trap='mixed',kind:'bet'|'bonus'='bet'){
+  return {style:'traps' as const,kind,trap,expected,answer,coefficient:5,enteredCoefficient:5,profit:100,enteredProfit:100};
+ }
+ it('never repeats any of the last three hands and covers the available hands even after many mistakes',()=>{
+  for(const kind of ['bet','bonus'] as const){
+   const rng=seeded(321),history:ReturnType<typeof attempt>[]=[];
+   let previous:ReturnType<typeof nextTrapQuestion>|undefined;
+   const seen=new Set<string>();
+   for(let i=0;i<180;i++){
+    const question=nextTrapQuestion(kind,history,previous,rng);
+    expect(history.slice(0,3).map(a=>a.expected)).not.toContain(question.item.id);
+    expect(history.slice(0,8).filter(a=>a.expected===question.item.id).length).toBeLessThan(2);
+    seen.add(question.item.id);
+    history.unshift(attempt(question.item.id,question.item.id==='flush'?'pair':'flush',question.trap,kind));
+    previous=question;
+   }
+   const expected=TRAP_ITEMS.filter(item=>kind==='bet'||!item.second).map(item=>item.id);
+   expect([...seen].sort()).toEqual(expected.sort());
+  }
+ });
+ it('prioritizes confused hands after cooldown but reduces priority after correct answers',()=>{
+  const mistakes=Array.from({length:20},()=>attempt('noGame','flush','nearFlush'));
+  const cooldown=['pair','trips','straight','flush','quads','fullHouse','twoPair','aceKing'].map(id=>attempt(id));
+  const recovered=Array.from({length:25},()=>attempt('noGame','noGame','nearFlush'));
+  const count=(history:ReturnType<typeof attempt>[])=>{
+   const rng=seeded(481);let hits=0;
+   for(let i=0;i<500;i++)if(nextTrapQuestion('bet',history,undefined,rng).item.id==='noGame')hits++;
+   return hits;
+  };
+  const neutral=count(cooldown),weak=count([...cooldown,...mistakes]),mastered=count([...cooldown,...recovered,...mistakes]);
+  expect(weak).toBeGreaterThan(neutral);
+  expect(mastered).toBeLessThan(weak);
+ });
+ it('prevents the immediate repeat even when one hand has many recent errors',()=>{
+  const history=Array.from({length:30},()=>attempt('noGame','flush','nearFlush'));
+  const rng=seeded(42);
+  for(let i=0;i<40;i++)expect(nextTrapQuestion('bet',history,undefined,rng).item.id).not.toBe('noGame');
  });
 });
 

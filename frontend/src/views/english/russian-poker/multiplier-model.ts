@@ -142,7 +142,7 @@ export const NO_GAME_ITEM:MultiplierItem={id:'noGame',label:'No game',first:'noG
 export const TRAP_ITEMS=[NO_GAME_ITEM,...MULTIPLIER_ITEMS];
 export const TRAP_LABELS:Record<string,string>={
  nearStraight:'Почти стрит / повтор ранга', nearFlush:'Четыре карты одной масти', ace:'Туз: младший, старший или разрыв',
- double:'Двойная комбинация или ложная вторая', six:'Шестая карта и лишние пары', royal:'Почти роял / стрит-флеш', bonus:'Бонус без выплаты',
+ double:'Двойная комбинация или ложная вторая', six:'Шестая карта и лишние пары', royal:'Почти роял / стрит-флеш', bonus:'Бонус без выплаты', mixed:'Контрольная комбинация · разнообразие',
 };
 const TRAPS:Record<string,string[]>={
  nearStraight:['5s 6d 7c 8h Ts','5s 6d 7c 7h 9s','2s 3d 4c 6h 7s','9s Td Jc Kh As','3s 4d 5c 6h 7s','4s 5d 6c 8h 8s'],
@@ -153,8 +153,48 @@ const TRAPS:Record<string,string[]>={
  royal:['As Ks Qs Js 9s','As Ks Qs Js Th','As Ks Qs Js Ts','5s 6s 7s 8s Ts','5s 6s 7s 8s 9s','As Ks Qs Js Ts 9s'],
 };
 export type DrillAttempt={style:'normal'|'traps';kind:'bet'|'bonus';trap?:string;expected:string;answer:string;coefficient:number;enteredCoefficient:number;profit:number;enteredProfit:number};
+/** Error pressure uses a recent, smoothed error rate rather than accumulated
+ * mistakes. Correct answers reduce the rate; old answers fade out. */
+function drillWeakness(attempts:readonly DrillAttempt[],matches:(a:DrillAttempt)=>boolean):number {
+ let errors=0,total=0;
+ for(let i=0;i<attempts.length;i++){
+  const attempt=attempts[i];
+  if(!matches(attempt))continue;
+  const weight=Math.pow(.97,i);
+  const handError=attempt.answer!==attempt.expected;
+  const coefficientError=attempt.enteredCoefficient!==attempt.coefficient;
+  const payoutError=attempt.enteredProfit!==attempt.profit;
+  // Misidentifying a hand matters most; arithmetic alone must not create
+  // an endless run of that hand.
+  const severity=(handError?1:0)+(coefficientError ? .55 : 0)+(payoutError ? .3 : 0);
+  errors+=weight*severity/1.85;
+  total+=weight;
+ }
+ return errors/(total+2);
+}
+function weightedChoice<T>(items:readonly T[],weight:(item:T)=>number,rng:()=>number):T {
+ const weights=items.map(weight);
+ let roll=rng()*weights.reduce((sum,w)=>sum+w,0);
+ for(let i=0;i<items.length;i++){roll-=weights[i];if(roll<0)return items[i];}
+ return items[items.length-1];
+}
+
 export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttempt[]=[],previous?:MultiplierQuestion,rng=Math.random):MultiplierQuestion{
  const candidates:MultiplierQuestion[]=[];
+ const bets=kind==='bet'?OTIUM_ANTES.map(n=>n*2):[...BONUS_STAKES];
+ const pickBet=()=>{const choices=bets.filter(n=>n!==previous?.bet);return choices[Math.floor(rng()*choices.length)];};
+ function addCandidate(cards:string[],trap:string){
+  const ranked=rankHand(cards);
+  const item=TRAP_ITEMS.find(i=>i.first===ranked.hand&&(kind==='bonus'?!i.second:i.second===ranked.second?.hand));
+  if(!item)return; // Existing Otium choices only; never ask an unanswerable question.
+  if(kind==='bet')candidates.push({item,bet:pickBet(),cards,trap,kind});
+  else{
+   const bonusMode=cards.length===6?'reduced':rng()<.25?'exchange':'full';
+   const row=BONUS_ROWS.find(r=>r.hand===ranked.hand);
+   const coefficient=bonusMode==='exchange'||!row?0:bonusMode==='reduced'?row.reduced:row.full;
+   candidates.push({item:{...item,coefficient},bet:pickBet(),cards,trap,kind,bonusMode});
+  }
+ }
  // Suit permutations preserve masks; rank shifts add variants without inventing combinations.
  for(const [trap,templates] of Object.entries(TRAPS))for(const template of templates){
   const base=template.split(' ');
@@ -163,30 +203,52 @@ export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttemp
   const shift=trap==='ace'||trap==='royal'||rng()<.45?0:Math.floor(rng()*(13-hi+lo))-lo;
   const suits=shuffle([...SUITS],rng);
   const cards=shuffle(base.map(c=>RANKS[RANKS.indexOf(c[0])+shift]+suits[SUITS.indexOf(c[1])]),rng);
-  const ranked=rankHand(cards);
-  const item=TRAP_ITEMS.find(i=>i.first===ranked.hand&&(kind==='bonus'?!i.second:i.second===ranked.second?.hand));
-  if(!item)continue; // Existing Otium choices only; never ask an unanswerable question.
-  if(kind==='bet'){
-   const bets=OTIUM_ANTES.map(n=>n*2).filter(n=>n!==previous?.bet);
-   candidates.push({item,bet:bets[Math.floor(rng()*bets.length)],cards,trap,kind});
-  }else{
-   const bonusMode=cards.length===6?'reduced':rng()<.25?'exchange':'full';
-   const row=BONUS_ROWS.find(r=>r.hand===ranked.hand);
-   const coefficient=bonusMode==='exchange'||!row?0:bonusMode==='reduced'?row.reduced:row.full;
-   candidates.push({item:{...item,coefficient},bet:BONUS_STAKES[Math.floor(rng()*BONUS_STAKES.length)],cards,trap,kind,bonusMode});
-  }
+  addCandidate(cards,trap);
+ }
+ // Templates are intentionally deceptive, but do not cover every Otium hand
+ // equally. Add genuine hands for any missing category, not extra copies of
+ // already common categories. This provides complete coverage over time.
+ const covered=new Set(candidates.map(q=>q.item.id));
+ for(const item of TRAP_ITEMS){
+  if(covered.has(item.id)||(kind==='bonus'&&item.second))continue;
+  const cards=cardsForMultiplier(item,rng);
+  addCandidate(cards,'mixed');
  }
  const fingerprint=(q:MultiplierQuestion)=>[...q.cards].sort().join(',');
- const choices=candidates.filter(q=>!previous||fingerprint(q)!==fingerprint(previous));
- const pool=choices.filter(q=>q.item.id!==previous?.item.id||q.trap!==previous?.trap);
- const available=pool.length?pool:choices.length?choices:candidates;
- const recent=history.filter(a=>a.kind===kind).slice(0,150);
- const weights=available.map(q=>1+recent.reduce((sum,a,i)=>{
-  const error=a.answer!==a.expected||a.enteredCoefficient!==a.coefficient||a.enteredProfit!==a.profit;
-  if(!error)return sum;
-  return sum+(1-i/150)*(a.expected===q.item.id?2:0)+(a.trap===q.trap?1:0);
- },0));
- let roll=rng()*weights.reduce((a,b)=>a+b,0);
- for(let i=0;i<available.length;i++){roll-=weights[i];if(roll<0)return available[i];}
- return available[available.length-1];
+ const distinct=candidates.filter(q=>!previous||fingerprint(q)!==fingerprint(previous));
+ const available=distinct.length?distinct:candidates;
+ const recent=history.filter(a=>a.kind===kind).slice(0,80);
+ const lastTraps=recent.filter(a=>a.style==='traps');
+ // Prevent repeating a hand even under a different trap label. Use the last
+ // three completed trap rounds, plus the current hand if it was not recorded.
+ const cooldown=lastTraps.slice(0,3).map(a=>a.expected);
+ if(previous&&cooldown[0]!==previous.item.id)cooldown.unshift(previous.item.id);
+ const recentEight=lastTraps.slice(0,8);
+ const groups=new Map<string,MultiplierQuestion[]>();
+ for(const q of available)groups.set(q.item.id,[...(groups.get(q.item.id)??[]),q]);
+ const ids=[...groups.keys()];
+ const fresh=ids.filter(id=>!cooldown.slice(0,3).includes(id));
+ const balanced=fresh.filter(id=>recentEight.filter(a=>a.expected===id).length<2);
+ const targets=balanced.length?balanced:fresh.length?fresh:ids.filter(id=>id!==previous?.item.id);
+ const eligible=targets.length?targets:ids;
+ // Choose a hand first, independently of the number of templates per hand.
+ // About 30% of selections explore the least recently covered hands.
+ const explore=rng()<.3;
+ const target=weightedChoice(eligible,id=>{
+  const exposure=lastTraps.slice(0,20).filter(a=>a.expected===id).length;
+  if(explore)return 1/(1+exposure);
+  const weak=drillWeakness(recent,a=>a.expected===id);
+  const confusion=drillWeakness(recent,a=>a.answer===id&&a.expected!==id);
+  return 1+5*weak+1.5*confusion;
+ },rng);
+ const handPool=groups.get(target)!;
+ const priorTrap=previous?.trap??lastTraps[0]?.trap;
+ const otherTraps=handPool.filter(q=>q.trap!==priorTrap);
+ const pool=otherTraps.length?otherTraps:handPool;
+ // Choose the trap type before the template to avoid counting a type with
+ // many templates as more important than an equally weak, rarer type.
+ const traps=[...new Set(pool.map(q=>q.trap))];
+ const trap=weightedChoice(traps,id=>1+3*drillWeakness(lastTraps,a=>a.trap===id&&a.expected===target),rng);
+ const variants=pool.filter(q=>q.trap===trap);
+ return variants[Math.floor(rng()*variants.length)];
 }
