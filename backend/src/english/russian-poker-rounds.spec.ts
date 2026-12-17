@@ -1,10 +1,30 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { PokerRoundsDto } from './dto/poker-rounds.dto';
 import { EnglishService } from './english.service';
 import { validateRussianPokerBatch } from './russian-poker-rounds';
 
 const row = { id: 'rp-1', date: 1767225600000, durationMs: 1234, mode: 'advanced', dealerCorrect: true,
   boxes: [{ hand: true, outcome: true, payout: false, double: true }, { outcome: true, payout: true }] };
 describe('Russian poker learning history', () => {
+  it('accepts actual HTTP JSON through the global implicit-conversion ValidationPipe', async () => {
+    const pipe = new ValidationPipe({
+      whitelist: true, forbidNonWhitelisted: true, transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    });
+    const drill = { style:'traps', kind:'bet', trap:'nearStraight', expected:'straight', answer:'unanswered',
+      coefficient:4, enteredCoefficient:0, profit:240, enteredProfit:0, stake:60,
+      combined:true, bonus:{stake:5,mode:'full',coefficient:25,profit:125,enteredCoefficient:0,enteredProfit:0} };
+    const attempt = {...row,id:'rp-multiplier',mode:'multiplier',drill};
+    const payload = JSON.parse(JSON.stringify({ rounds: [attempt,row] }));
+    const dto = await pipe.transform(payload, {type:'body',metatype:PokerRoundsDto});
+    expect(Array.isArray(dto.rounds[0])).toBe(false);
+    expect(validateRussianPokerBatch(dto.rounds)).toEqual([attempt,row]);
+    const createMany=jest.fn().mockResolvedValue({count:2});
+    const findUnique=jest.fn().mockResolvedValue(null);
+    const service=new EnglishService({englishRussianPokerRound:{createMany,findUnique}} as never);
+    expect(await service.saveRussianPokerRounds('owner',dto.rounds)).toEqual({ids:[attempt.id,row.id],resetAt:0});
+    expect(createMany).toHaveBeenCalledWith(expect.objectContaining({data:expect.arrayContaining([expect.objectContaining({data:attempt})])}));
+  });
   it('loads only the authenticated owner and uses a separate table', async () => {
     const findMany = jest.fn().mockResolvedValue([{ data: row }]);
     const service = new EnglishService({ englishRussianPokerRound: { findMany, findUnique: jest.fn().mockResolvedValue(null) } } as never);
