@@ -9,12 +9,12 @@ class HistoryHttpError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 async function request<T>(options?: RequestInit): Promise<T> {
-  const response = await apiFetch(URL, options);
+  const response = await apiFetch(options?.method === 'DELETE' || options?.method === 'POST' ? URL : URL + '/state', { ...options, cache: 'no-store', signal: AbortSignal.timeout(15000) });
   const data = await response.json().catch(() => null);
   if (!response.ok || data?.success === false) {
     throw new HistoryHttpError(response.status, 'HTTP ' + response.status + ': ' + resolveApiError(data ?? {}, 'Ошибка сохранения'));
   }
-  if (options?.method === 'POST' ? !Array.isArray(data?.ids) : !Array.isArray(data)) {
+  if (!Number.isSafeInteger(data?.resetAt) || data.resetAt < 0 || (options?.method === 'POST' ? !Array.isArray(data?.ids) : options?.method === 'DELETE' ? false : !Array.isArray(data?.rounds))) {
     throw new Error('Сервер вернул неожиданный формат статистики');
   }
   return data as T;
@@ -28,8 +28,10 @@ export function useRussianHistory(userId: string) {
     const engine = new PokerHistorySync<RussianRecord>(userId, {
       getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value), removeItem: key => localStorage.removeItem(key),
     }, {
-      load: () => request<RussianRecord[]>(),
-      save: rounds => request<{ ids: string[] }>( { method: 'POST', body: JSON.stringify({ rounds }) }),
+      load: async () => (await request<{ rounds: RussianRecord[]; resetAt: number }>()).rounds,
+      loadState: async () => { const state = await request<{ rounds: RussianRecord[]; resetAt: number }>(); return { ...state, serverCount: state.rounds.filter(row => row.mode === 'multiplier' && row.drill).length }; },
+      save: rounds => request<{ ids: string[]; resetAt: number }>( { method: 'POST', body: JSON.stringify({ rounds }) }),
+      reset: () => request<{ resetAt: number }>({ method: 'DELETE' }),
     }, setSnapshot, CONFIG);
     engineRef.current = engine;
     const refresh = () => { void engine.start(); };
@@ -40,5 +42,5 @@ export function useRussianHistory(userId: string) {
     const interval = window.setInterval(visible, 30000);
     return () => { cancelAnimationFrame(frame); clearInterval(interval); window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); document.removeEventListener('visibilitychange', visible); engine.dispose(); engineRef.current = null; };
   }, [userId]);
-  return { ...snapshot, add: (row: RussianRecord) => { void engineRef.current?.start(); engineRef.current?.add(row); }, retry: () => { void engineRef.current?.start(); } };
+  return { ...snapshot, add: (row: RussianRecord) => { void engineRef.current?.start(); engineRef.current?.add(row); }, retry: () => { void engineRef.current?.start(); }, reset: async () => { await engineRef.current?.reset(); } };
 }

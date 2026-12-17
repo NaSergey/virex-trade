@@ -306,20 +306,56 @@ export class EnglishService {
     return { ids: [...new Set(validated.map(row => row.id))] };
   }
 
-  async russianPokerRounds(userId: string) {
-    const rows = await this.prisma.englishRussianPokerRound.findMany({
-      where: { userId }, orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }], take: 2000, select: { data: true },
+  // A reserved per-account marker prevents offline devices reintroducing pre-reset history.
+  private readonly russianResetId = '__russian_history_reset__';
+
+  private async russianResetAt(userId: string) {
+    const marker = await this.prisma.englishRussianPokerRound.findUnique({
+      where: { userId_id: { userId, id: this.russianResetId } }, select: { finishedAt: true },
     });
-    return rows.map(row => row.data);
+    return marker?.finishedAt.getTime() ?? 0;
+  }
+
+  async russianPokerState(userId: string) {
+    const resetAt = await this.russianResetAt(userId);
+    const rows = await this.prisma.englishRussianPokerRound.findMany({
+      where: { userId, id: { not: this.russianResetId }, ...(resetAt ? { finishedAt: { gt: new Date(resetAt) } } : {}) },
+      orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }], take: 2000, select: { data: true },
+    });
+    return { rounds: rows.map(row => row.data), resetAt };
+  }
+
+  async russianPokerRounds(userId: string) {
+    return (await this.russianPokerState(userId)).rounds;
   }
 
   async saveRussianPokerRounds(userId: string, rounds: unknown[]) {
     const validated = validateRussianPokerBatch(rounds);
-    await this.prisma.englishRussianPokerRound.createMany({
-      data: validated.map(row => ({ userId, id: row.id, finishedAt: new Date(row.date), data: row as Prisma.InputJsonValue })),
+    if (validated.some(row => row.id === this.russianResetId)) throw new BadRequestException('Reserved history ID');
+    const resetAt = await this.russianResetAt(userId);
+    const fresh = validated.filter(row => !resetAt || row.date > resetAt);
+    if (fresh.length) await this.prisma.englishRussianPokerRound.createMany({
+      data: fresh.map(row => ({ userId, id: row.id, finishedAt: new Date(row.date), data: row as Prisma.InputJsonValue })),
       skipDuplicates: true,
     });
-    return { ids: [...new Set(validated.map(row => row.id))] };
+    // Old rows are acknowledged but intentionally not restored after a reset.
+    return { ids: [...new Set(validated.map(row => row.id))], resetAt };
+  }
+
+  async resetRussianPokerRounds(userId: string) {
+    const resetAt = Date.now();
+    const finishedAt = new Date(resetAt);
+    await this.prisma.$transaction([
+      this.prisma.englishRussianPokerRound.upsert({
+        where: { userId_id: { userId, id: this.russianResetId } },
+        create: { userId, id: this.russianResetId, finishedAt, data: { resetAt } },
+        update: { finishedAt, data: { resetAt } },
+      }),
+      this.prisma.englishRussianPokerRound.deleteMany({
+        where: { userId, id: { not: this.russianResetId }, finishedAt: { lte: finishedAt } },
+      }),
+    ]);
+    return { resetAt };
   }
 
   async addTheme(title: string, cards: string[] = []) {

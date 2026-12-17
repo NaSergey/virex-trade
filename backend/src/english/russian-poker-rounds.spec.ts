@@ -7,15 +7,35 @@ const row = { id: 'rp-1', date: 1767225600000, durationMs: 1234, mode: 'advanced
 describe('Russian poker learning history', () => {
   it('loads only the authenticated owner and uses a separate table', async () => {
     const findMany = jest.fn().mockResolvedValue([{ data: row }]);
-    const service = new EnglishService({ englishRussianPokerRound: { findMany } } as never);
+    const service = new EnglishService({ englishRussianPokerRound: { findMany, findUnique: jest.fn().mockResolvedValue(null) } } as never);
     expect(await service.russianPokerRounds('owner')).toEqual([row]);
-    expect(findMany).toHaveBeenCalledWith({ where: { userId: 'owner' }, orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }], take: 2000, select: { data: true } });
+    expect(findMany).toHaveBeenCalledWith({ where: { userId: 'owner', id: { not: '__russian_history_reset__' } }, orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }], take: 2000, select: { data: true } });
   });
   it('stores idempotently and discards unknown client fields', async () => {
     const createMany = jest.fn().mockResolvedValue({ count: 0 });
-    const service = new EnglishService({ englishRussianPokerRound: { createMany } } as never);
-    expect(await service.saveRussianPokerRounds('owner', [{...row,userId:'other'}, row])).toEqual({ ids: [row.id] });
+    const service = new EnglishService({ englishRussianPokerRound: { createMany, findUnique: jest.fn().mockResolvedValue(null) } } as never);
+    expect(await service.saveRussianPokerRounds('owner', [{...row,userId:'other'}, row])).toEqual({ ids: [row.id], resetAt: 0 });
     expect(createMany).toHaveBeenCalledWith({ data: [{userId:'owner',id:row.id,finishedAt:new Date(row.date),data:row},{userId:'owner',id:row.id,finishedAt:new Date(row.date),data:row}], skipDuplicates:true });
+  });
+  it('does not restore pre-reset records uploaded by an offline device', async () => {
+    const createMany = jest.fn().mockResolvedValue({count:1});
+    const findUnique = jest.fn().mockResolvedValue({finishedAt:new Date(row.date)});
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new EnglishService({englishRussianPokerRound:{createMany,findUnique,findMany}} as never);
+    const fresh={...row,id:'fresh',date:row.date+1000};
+    expect(await service.saveRussianPokerRounds('owner',[row,fresh])).toEqual({ids:[row.id,'fresh'],resetAt:row.date});
+    expect(createMany).toHaveBeenCalledWith({data:[{userId:'owner',id:'fresh',finishedAt:new Date(fresh.date),data:fresh}],skipDuplicates:true});
+    expect(await service.russianPokerState('owner')).toEqual({rounds:[],resetAt:row.date});
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({where:{userId:'owner',id:{not:'__russian_history_reset__'},finishedAt:{gt:new Date(row.date)}}}));
+  });
+  it('resets only the current account Russian history with a durable marker', async()=>{
+    const upsert=jest.fn().mockResolvedValue({}),deleteMany=jest.fn().mockResolvedValue({count:2});
+    const transaction=jest.fn().mockResolvedValue([]);
+    const service=new EnglishService({englishRussianPokerRound:{upsert,deleteMany},$transaction:transaction} as never);
+    const {resetAt}=await service.resetRussianPokerRounds('owner');
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({where:{userId_id:{userId:'owner',id:'__russian_history_reset__'}}}));
+    expect(deleteMany).toHaveBeenCalledWith({where:{userId:'owner',id:{not:'__russian_history_reset__'},finishedAt:{lte:new Date(resetAt)}}});
+    expect(transaction).toHaveBeenCalledTimes(1);
   });
   it('preserves simulator audit and rejects malformed audit', () => {
     const simulation={errors:[{phase:'deal',kind:'cards',message:'Wrong box',box:2}],errorCount:1,actions:24};

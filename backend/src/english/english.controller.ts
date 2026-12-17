@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Post,
   Put,
@@ -136,8 +137,20 @@ export class EnglishController {
   }
 
   @Get('russian-poker-rounds')
+  @Header('Cache-Control', 'private, no-store')
   russianPokerRounds(@CurrentUser('userId') userId: string) {
     return this.english.russianPokerRounds(userId);
+  }
+
+  @Get('russian-poker-rounds/state')
+  @Header('Cache-Control', 'private, no-store')
+  russianPokerState(@CurrentUser('userId') userId: string) {
+    return this.english.russianPokerState(userId);
+  }
+
+  @Delete('russian-poker-rounds')
+  resetRussianPokerRounds(@CurrentUser('userId') userId: string) {
+    return this.english.resetRussianPokerRounds(userId);
   }
 
   @Post('russian-poker-rounds')

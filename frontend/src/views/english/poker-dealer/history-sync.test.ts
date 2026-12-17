@@ -166,3 +166,33 @@ it('recovers a local cached answer missing from account history', async()=>{
  expect(remote.rows.size).toBe(2);expect(snapshot.pending).toBe(0);expect(snapshot.status).toBe('synced');
  expect(remote.batches).toEqual([['round-1']]);
 });
+
+it('pulls server history even when uploading local data fails',async()=>{
+ const local=storage(),remote=server(); remote.rows.set('round-2',round(2));
+ local.setItem(HISTORY_KEY+':pending:owner',JSON.stringify([round(1)]));
+ let snapshot!:HistorySnapshot;
+ const engine=new PokerHistorySync('owner',local,{load:remote.api.load,loadState:async()=>({rounds:await remote.api.load(),resetAt:0}),save:async()=>{throw Error('HTTP 500');}},s=>snapshot=s);
+ await engine.start();
+ expect(snapshot.history.map(r=>r.id)).toEqual(['round-2','round-1']);
+ expect(snapshot.serverCount).toBe(1);expect(snapshot.pending).toBe(1);expect(snapshot.status).toBe('offline');
+});
+it('merges histories across devices and respects account reset',async()=>{
+ const remote=server(),local=storage(),other=storage();
+ let resetAt=0;let snap!:HistorySnapshot,otherSnap!:HistorySnapshot;
+ const api={...remote.api,loadState:async()=>({rounds:[...remote.rows.values()].filter(r=>r.date>resetAt),resetAt}),reset:async()=>{resetAt=3000;remote.rows.clear();return {resetAt};},save:async(rows:RoundRecord[])=>{await remote.api.save(rows.filter(r=>r.date>resetAt));return{ids:rows.map(r=>r.id),resetAt};}};
+ const config:HistoryConfig<RoundRecord>={key:HISTORY_KEY,validate:isRoundRecord,parse:parseHistory,merge:mergeHistory,recoverCache:true};
+ const a=new PokerHistorySync('owner',local,api,s=>snap=s,config),b=new PokerHistorySync('owner',other,api,s=>otherSnap=s,config);
+ await a.start();await b.start();a.add(round(1));await a.sync();b.add(round(2));await b.sync();await a.sync();
+ expect(snap.history).toHaveLength(2);expect(otherSnap.history).toHaveLength(2);
+ await a.reset();await b.sync();expect(snap.history).toHaveLength(0);expect(otherSnap.history).toHaveLength(0);
+ expect(otherSnap.resetAt).toBe(3000);b.add(round(4));await b.sync();await a.sync();
+ expect(snap.history).toEqual([round(4)]);expect(remote.rows.size).toBe(1);
+});
+
+it('still uploads local results when server read is temporarily unavailable',async()=>{
+ const local=storage(),remote=server();local.setItem(HISTORY_KEY+':pending:owner',JSON.stringify([round(1)]));
+ let snapshot!:HistorySnapshot;
+ const engine=new PokerHistorySync('owner',local,{load:remote.api.load,loadState:async()=>{throw Error('HTTP 500');},save:remote.api.save},s=>snapshot=s);
+ await engine.start();
+ expect(remote.rows.size).toBe(1);expect(snapshot.pending).toBe(0);expect(snapshot.error).toBe('HTTP 500');
+});

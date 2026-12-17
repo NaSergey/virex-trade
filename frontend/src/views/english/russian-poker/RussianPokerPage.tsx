@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { ChartNoAxesColumnIncreasing, Spade } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { MultiplierPractice } from './MultiplierPractice';
@@ -9,7 +10,7 @@ import { useRussianHistory } from './use-history';
 import s from '../poker-dealer/poker-dealer.module.css';
 import r from './russian-poker.module.css';
 
-function Stats({ history, pending, status, error, retry }: { history: RussianRecord[]; pending: number; status: string; error?: string; retry: () => void }) {
+function Stats({ history }: { history: RussianRecord[] }) {
   const drills=history.filter(row=>row.mode==='multiplier'&&row.drill);
   const attempts=drills.map(row=>row.drill!);
   const label=(id:string)=>{if(id===UNANSWERED_HAND)return 'Не выбрано';const item=TRAP_ITEMS.find(i=>i.id===id);return item?item.label+(item.detail?' · '+item.detail:''):id;};
@@ -49,9 +50,7 @@ function Stats({ history, pending, status, error, retry }: { history: RussianRec
       <details><summary>Последние ответы</summary>{drills.slice(0,15).map(row=>{const d=row.drill!;return <p key={row.id}>{d.combined?'BET + BONUS':d.kind.toUpperCase()} · {label(d.expected)} · ответ: {label(d.answer)} · коэффициент {d.enteredCoefficient}/{d.coefficient} · выплата {d.enteredProfit}/{d.profit}{d.bonus&&d.bonus.stake>0?' · BONUS '+(d.bonus.enteredCoefficient!==undefined?d.bonus.enteredCoefficient+'/'+d.bonus.coefficient+' × · ':'')+d.bonus.enteredProfit+'/'+d.bonus.profit+' ('+d.bonus.mode+')':''} · {timeLabel(row.durationMs)}</p>})}</details>
     </div>
 
-      <p className={s.muted}>{status==='synced'?'Синхронизировано с аккаунтом':status==='offline'?'Не удалось синхронизировать':'Синхронизация…'}{pending?' · в очереди '+pending:''}</p>
-      {status==='offline'&&error&&<p className={s.wrong} role="status">{error}</p>}
-      {status==='offline'&&<button type="button" className={r.secondary} onClick={retry}>Повторить синхронизацию</button>}
+
     </div>
   </details>;
 }
@@ -64,11 +63,20 @@ export function RussianPokerPage() {
 
 function Trainer({ userId }: { userId: string }) {
   const history=useRussianHistory(userId);
+  const [resetting,setResetting]=useState(false);
+  const [resetError,setResetError]=useState('');
+  async function resetStats(){
+    if(!window.confirm('Сбросить статистику русского покера на всех устройствах? Все предыдущие ответы и слабые места будут удалены.')) return;
+    setResetting(true);setResetError('');
+    try{await history.reset();}catch(error){setResetError(error instanceof Error?error.message:'Не удалось сбросить статистику');}
+    finally{setResetting(false);}
+  }
   const drills=history.history.filter(row=>row.mode==='multiplier'&&row.drill);
   return <section className={s.page+' '+r.page}>
     <header className={s.header}><div className={s.eyebrow}><Spade size={15}/> DEALER PRACTICE / RUSSIAN POKER</div><h1>Русский покер · дилер</h1><p>Комбинации, коэффициенты, выплаты BET и BONUS. Только учебные фишки.</p></header>
-    <Stats history={drills} pending={history.pending} status={history.status} error={history.error} retry={history.retry}/>
-    <MultiplierPractice history={drills} onSave={history.add}/>
+    <div className={r.panel}><p aria-live="polite">Ответов на устройстве: {drills.length} · На сервере: {history.serverCount??'—'} · В очереди: {history.pending}</p><p role="status" className={history.status==='offline'?s.wrong:s.muted}>{history.status==='synced'?'Синхронизировано с аккаунтом':history.status==='offline'?'Не удалось синхронизировать':'Синхронизация…'}</p>{history.error&&<p className={s.wrong}>{history.error}</p>}{resetError&&<p className={s.wrong}>{resetError}</p>}<button type="button" className={r.secondary} onClick={history.retry} disabled={resetting}>Синхронизировать</button><button type="button" className={r.secondary} onClick={()=>void resetStats()} disabled={resetting||history.status==='loading'}>{resetting?'Сброс…':'Сбросить статистику'}</button></div>
+    <Stats history={drills}/>
+    <MultiplierPractice key={history.resetAt??0} history={drills} onSave={history.add}/>
     {history.storageWarning&&<p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;
 }
