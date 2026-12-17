@@ -11,7 +11,10 @@ import s from '../poker-dealer/poker-dealer.module.css';
 import r from './russian-poker.module.css';
 
 function Stats({ history, footer }: { history: RussianRecord[]; footer: ReactNode }) {
+  const [hidden,setHidden]=useState<string[]>([]);
   const drills=history.filter(row=>row.mode==='multiplier'&&row.drill);
+  const recent=drills.slice(0,5);
+  const visibleRecent=recent.filter(row=>!hidden.includes(row.id));
   const attempts=drills.map(row=>row.drill!);
   const label=(id:string)=>{if(id===UNANSWERED_HAND)return 'Не выбрано';const item=TRAP_ITEMS.find(i=>i.id===id);return item?item.label+(item.detail?' · '+item.detail:''):id;};
   const confusions:Record<string,{expected:string;answer:string;count:number}>={};
@@ -47,7 +50,32 @@ function Stats({ history, footer }: { history: RussianRecord[]; footer: ReactNod
       <h3>Чаще всего путаешь</h3>{Object.values(confusions).sort((a,b)=>b.count-a.count).slice(0,10).map(d=><p key={d.expected+'→'+d.answer}>{label(d.expected)} → {label(d.answer)} · {d.count}</p>)}
       {!Object.keys(confusions).length&&<p className={s.muted}>Пока нет ошибок определения комбинаций.</p>}
       <h3>Ошибки по ловушкам</h3>{Object.entries(TRAP_LABELS).map(([id,name])=>{const a=attempts.filter(d=>d.trap===id);return a.length?<p key={id}>{name}: {a.filter(d=>!drillPerfect(d)).length} из {a.length}</p>:null})}
-      <details><summary>Последние ответы</summary>{drills.slice(0,15).map(row=>{const d=row.drill!;return <p key={row.id}>{d.combined?'BET + BONUS':d.kind.toUpperCase()} · {label(d.expected)} · ответ: {label(d.answer)} · коэффициент {d.enteredCoefficient}/{d.coefficient} · выплата {d.enteredProfit}/{d.profit}{d.bonus&&d.bonus.stake>0?' · BONUS '+(d.bonus.enteredCoefficient!==undefined?d.bonus.enteredCoefficient+'/'+d.bonus.coefficient+' × · ':'')+d.bonus.enteredProfit+'/'+d.bonus.profit+' ('+d.bonus.mode+')':''} · {timeLabel(row.durationMs)}</p>})}</details>
+      <details>
+        <summary>Последние игры ({recent.length})</summary>
+        <div style={{display:'grid',gap:5,marginTop:7,minWidth:0}}>
+          {visibleRecent.map(row=>{
+            const d=row.drill!;
+            const correct=drillPerfect(d);
+            return <article className={r.weakGroup} key={row.id}>
+              <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',alignItems:'start',gap:6}}>
+                <details style={{minWidth:0,overflowWrap:'anywhere'}}>
+                  <summary style={{cursor:'pointer',fontSize:'.8rem'}}>
+                    <b className={correct?r.good:r.error}>{correct?'Без ошибок':'Ошибка'}</b> · {timeLabel(row.durationMs)}
+                    <br/><small>{new Date(row.date).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · {d.style==='traps'?'Ловушки':'Обычный'}</small>
+                  </summary>
+                  <p>{d.combined?'BET + BONUS':d.kind.toUpperCase()} · {label(d.expected)}</p>
+                  <p>Ответ: {label(d.answer)}</p>
+                  <p>Коэффициент: {d.enteredCoefficient}/{d.coefficient} · Выплата: {d.enteredProfit}/{d.profit}</p>
+                  {d.bonus&&d.bonus.stake>0&&<p>BONUS: {d.bonus.enteredCoefficient!==undefined?d.bonus.enteredCoefficient+'/'+d.bonus.coefficient+' × · ':''}{d.bonus.enteredProfit}/{d.bonus.profit} ({d.bonus.mode})</p>}
+                </details>
+                <button type="button" className={r.statsReset} aria-label="Скрыть игру из списка" title="Скрыть из списка, не удаляя статистику" onClick={()=>setHidden(ids=>[...ids.slice(-4),row.id])}>Скрыть</button>
+              </div>
+            </article>;
+          })}
+          {!recent.length&&<p>Пока нет игр.</p>}
+          {visibleRecent.length<recent.length&&<button type="button" className={r.statsReset} onClick={()=>setHidden([])}>Показать скрытые</button>}
+        </div>
+      </details>
     </div>
     {footer}
     </div>
