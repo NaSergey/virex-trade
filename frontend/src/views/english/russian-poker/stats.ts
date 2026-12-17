@@ -14,13 +14,13 @@ export function isRecord(value: unknown): value is RussianRecord {
     && (r.mode !== 'simulation' || validSimulation(r.simulation)) && (r.mode !== 'multiplier' || validDrill(r.drill)) && r.boxes.every(b => !!b && (b.hand === undefined || typeof b.hand === 'boolean') && typeof b.outcome === 'boolean' && typeof b.payout === 'boolean' && (b.double === undefined || typeof b.double === 'boolean'));
 }
 function validSimulation(v: unknown): boolean {if(!v||typeof v!=='object')return false;const x=v as NonNullable<RussianRecord['simulation']>;return Number.isSafeInteger(x.errorCount)&&x.errorCount>=0&&Number.isSafeInteger(x.actions)&&x.actions>=0&&Array.isArray(x.errors)&&x.errors.length<=200&&x.errors.every(e=>!!e&&typeof e.phase==='string'&&typeof e.kind==='string'&&typeof e.message==='string'&&e.message.length<=500&& (e.box===undefined||Number.isInteger(e.box)&&e.box>=1&&e.box<=3));}
-function validDrill(v:unknown):boolean {if(!v||typeof v!=='object')return false;const d=v as DrillAttempt;return ['normal','traps'].includes(d.style)&&['bet','bonus'].includes(d.kind)&&[d.expected,d.answer,...(d.trap?[d.trap]:[])].every(x=>typeof x==='string'&&/^[a-zA-Z0-9-]{1,40}$/.test(x))&&[d.coefficient,d.enteredCoefficient,d.profit,d.enteredProfit,...(d.stake===undefined?[]:[d.stake])].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999)&&(d.bonusMode===undefined||['full','reduced','exchange'].includes(d.bonusMode))&&(d.bonus===undefined||(d.kind==='bet'&&validBonus(d.bonus)));}
+function validDrill(v:unknown):boolean {if(!v||typeof v!=='object')return false;const d=v as DrillAttempt;return ['normal','traps'].includes(d.style)&&['bet','bonus'].includes(d.kind)&&[d.expected,d.answer,...(d.trap?[d.trap]:[])].every(x=>typeof x==='string'&&/^[a-zA-Z0-9-]{1,40}$/.test(x))&&[d.coefficient,d.enteredCoefficient,d.profit,d.enteredProfit,...(d.stake===undefined?[]:[d.stake])].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999)&&(d.bonusMode===undefined||['full','reduced','exchange'].includes(d.bonusMode))&&(d.bonus===undefined||(d.kind==='bet'&&validBonus(d.bonus)))&&(d.combined===undefined||(d.combined===true&&d.kind==='bet'&&!!d.bonus&&d.bonus.stake>0));}
 function validBonus(v:unknown):boolean{
  if(!v||typeof v!=='object')return false;
  const b=v as NonNullable<DrillAttempt['bonus']>;
  return [0,5,10].includes(b.stake)&&['none','full','reduced','exchange'].includes(b.mode)&&
- [b.coefficient,b.profit,b.enteredProfit].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999)&&b.profit===b.stake*b.coefficient&&
- (b.stake===0?b.mode==='none'&&b.coefficient===0&&b.enteredProfit===0:b.mode!=='none'&&(b.mode!=='exchange'||b.coefficient===0));
+ [b.coefficient,b.profit,b.enteredProfit,...(b.enteredCoefficient===undefined?[]:[b.enteredCoefficient])].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999)&&b.profit===b.stake*b.coefficient&&
+ (b.stake===0?b.mode==='none'&&b.coefficient===0&&b.enteredProfit===0&&(b.enteredCoefficient===undefined||b.enteredCoefficient===0):b.mode!=='none'&&(b.mode!=='exchange'||b.coefficient===0));
 }
 export function parse(raw: string | null): RussianRecord[] {
   try { const data: unknown = JSON.parse(raw ?? '[]'); return Array.isArray(data) ? data.filter(isRecord) : []; } catch { return []; }

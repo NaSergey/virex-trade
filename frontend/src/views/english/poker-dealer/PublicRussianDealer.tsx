@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { MultiplierPractice } from '../russian-poker/MultiplierPractice';
-import { TRAP_ITEMS, TRAP_LABELS, drillBonusCorrect, drillPerfect } from '../russian-poker/multiplier-model';
+import { TRAP_ITEMS, TRAP_LABELS, drillBonusCorrect, drillBonusCoefficientCorrect, drillPerfect } from '../russian-poker/multiplier-model';
 import { merge, perfect, timeLabel, type RussianRecord } from '../russian-poker/stats';
 import type { PublicLocale } from './public-copy';
 import { PUBLIC_RUSSIAN_HISTORY_KEY, readPublicRussianHistory, savePublicRussianRound } from './public-russian-history';
@@ -11,9 +11,9 @@ import s from './poker-dealer.module.css';
 import p from './public-dealer.module.css';
 
 const translations={
- en:{stats:'Statistics',local:'Saved on this device only.',storageError:'Could not save to local storage. New results are kept in this session.',rounds:'Rounds',perfect:'No mistakes',errors:'Errors',duration:'Median time',history:'Recent rounds',empty:'No completed rounds yet.',accuracy:'Accuracy',hand:'Combinations',coefficient:'Multipliers',payout:'BET payouts',bonus:'BONUS payouts',review:'Review',weak:'Weak combinations',normal:'Normal',traps:'Adaptive traps'},
- ru:{stats:'Статистика',local:'Сохраняется только на этом устройстве.',storageError:'Не удалось сохранить данные в браузере. Новые результаты доступны в текущей сессии.',rounds:'Раздачи',perfect:'Без ошибок',errors:'Ошибки',duration:'Медианное время',history:'Последние раздачи',empty:'Завершённых раздач пока нет.',accuracy:'Точность',hand:'Комбинации',coefficient:'Коэффициенты',payout:'Выплаты BET',bonus:'Выплаты BONUS',review:'Разбор',weak:'Слабые комбинации',normal:'Обычный',traps:'Ловушки'},
- ka:{stats:'სტატისტიკა',local:'ინახება მხოლოდ ამ მოწყობილობაზე.',storageError:'ბრაუზერში შენახვა ვერ მოხერხდა. ახალი შედეგები ამ სესიაშია ხელმისაწვდომი.',rounds:'დარიგებები',perfect:'უშეცდომოდ',errors:'შეცდომები',duration:'მედიანური დრო',history:'ბოლო დარიგებები',empty:'დასრულებული დარიგებები ჯერ არ არის.',accuracy:'სიზუსტე',hand:'კომბინაციები',coefficient:'კოეფიციენტები',payout:'BET გადახდები',bonus:'BONUS გადახდები',review:'განხილვა',weak:'სუსტი კომბინაციები',normal:'ჩვეულებრივი',traps:'ადაპტიური ხაფანგები'},
+ en:{stats:'Statistics',local:'Saved on this device only.',storageError:'Could not save to local storage. New results are kept in this session.',rounds:'Rounds',perfect:'No mistakes',errors:'Errors',duration:'Median time',history:'Recent rounds',empty:'No completed rounds yet.',accuracy:'Accuracy',hand:'Combinations',coefficient:'BET multipliers',bonusCoefficient:'BONUS multipliers',payout:'BET payouts',bonus:'BONUS payouts',review:'Review',weak:'Weak combinations',normal:'Normal',traps:'Adaptive traps'},
+ ru:{stats:'Статистика',local:'Сохраняется только на этом устройстве.',storageError:'Не удалось сохранить данные в браузере. Новые результаты доступны в текущей сессии.',rounds:'Раздачи',perfect:'Без ошибок',errors:'Ошибки',duration:'Медианное время',history:'Последние раздачи',empty:'Завершённых раздач пока нет.',accuracy:'Точность',hand:'Комбинации',coefficient:'Коэффициенты BET',bonusCoefficient:'Коэффициенты BONUS',payout:'Выплаты BET',bonus:'Выплаты BONUS',review:'Разбор',weak:'Слабые комбинации',normal:'Обычный',traps:'Ловушки'},
+ ka:{stats:'სტატისტიკა',local:'ინახება მხოლოდ ამ მოწყობილობაზე.',storageError:'ბრაუზერში შენახვა ვერ მოხერხდა. ახალი შედეგები ამ სესიაშია ხელმისაწვდომი.',rounds:'დარიგებები',perfect:'უშეცდომოდ',errors:'შეცდომები',duration:'მედიანური დრო',history:'ბოლო დარიგებები',empty:'დასრულებული დარიგებები ჯერ არ არის.',accuracy:'სიზუსტე',hand:'კომბინაციები',coefficient:'BET კოეფიციენტები',bonusCoefficient:'BONUS კოეფიციენტები',payout:'BET გადახდები',bonus:'BONUS გადახდები',review:'განხილვა',weak:'სუსტი კომბინაციები',normal:'ჩვეულებრივი',traps:'ადაპტიური ხაფანგები'},
 } as const;
 
 export function PublicRussianDealer({locale}:{locale:PublicLocale}){
@@ -40,12 +40,13 @@ export function PublicRussianDealer({locale}:{locale:PublicLocale}){
  const drills=history.flatMap(row=>row.drill?[row.drill]:[]);
  const count=drills.length;
  const allCorrect=history.filter(perfect).length;
- const errors=drills.reduce((sum,d)=>sum+Number(d.expected!==d.answer)+Number(d.coefficient!==d.enteredCoefficient)+Number(d.kind==='bet'&&d.profit!==d.enteredProfit)+Number(drillBonusCorrect(d)===false),0);
+ const errors=drills.reduce((sum,d)=>sum+Number(d.expected!==d.answer)+Number(d.kind==='bet'&&d.coefficient!==d.enteredCoefficient)+Number(drillBonusCoefficientCorrect(d)===false)+Number(d.kind==='bet'&&d.profit!==d.enteredProfit)+Number(drillBonusCorrect(d)===false),0);
  const times=history.map(row=>row.durationMs).sort((a,b)=>a-b);
  const typical=times.length?times[Math.floor(times.length/2)]:null;
  const accuracy=[
   {kind:'hand' as const,correct:drills.filter(d=>d.expected===d.answer).length,total:count},
-  {kind:'coefficient' as const,correct:drills.filter(d=>d.coefficient===d.enteredCoefficient).length,total:count},
+  {kind:'coefficient' as const,correct:drills.filter(d=>d.kind==='bet'&&d.coefficient===d.enteredCoefficient).length,total:drills.filter(d=>d.kind==='bet').length},
+  {kind:'bonusCoefficient' as const,correct:drills.filter(d=>drillBonusCoefficientCorrect(d)===true).length,total:drills.filter(d=>drillBonusCoefficientCorrect(d)!==undefined).length},
   {kind:'payout' as const,correct:drills.filter(d=>d.kind==='bet'&&d.profit===d.enteredProfit).length,total:drills.filter(d=>d.kind==='bet').length},
   {kind:'bonus' as const,correct:drills.filter(d=>drillBonusCorrect(d)===true).length,total:drills.filter(d=>drillBonusCorrect(d)!==undefined).length},
  ];
@@ -64,7 +65,7 @@ export function PublicRussianDealer({locale}:{locale:PublicLocale}){
     {history.length===0?<p className={s.muted}>{c.empty}</p>:<>
      <section className={s.statSection}><h3>{c.accuracy}</h3>{accuracy.map(row=><div className={s.statAccuracyRow} key={row.kind}><span>{c[row.kind]}</span><strong>{row.total?Math.round(row.correct/row.total*100):0}%</strong><span className={s.statMeter}><i style={{width:(row.total?row.correct/row.total*100:0)+'%'}}/></span><small>{row.correct}/{row.total}</small></div>)}</section>
      {weak.length>0&&<section className={s.statSection}><h3>{c.weak}</h3>{weak.map(row=><div className={s.weakPoint} key={row.item.id}><strong>{row.item.label}{row.item.detail?' · '+row.item.detail:''}</strong><span>{row.errors}/{row.total}</span></div>)}</section>}
-     <section className={s.statSection}><h3>{c.history}</h3>{history.slice(0,10).map(row=>{const d=row.drill;if(!d)return null;return <details key={row.id}><summary className={s.statHistoryRow}><span>{name(d.expected)} · {d.kind.toUpperCase()} · {timeLabel(row.durationMs)}</span><strong className={perfect(row)?s.wonText:s.wrong}>{perfect(row)?c.perfect:c.review}</strong></summary><p className={s.muted}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(row.date)} · {c[d.style]}</p>{d.trap&&<p lang="ru" className={s.muted}>{TRAP_LABELS[d.trap]??d.trap}</p>}<p className={d.expected===d.answer?s.muted:s.wrong}>{c.hand}: {name(d.answer)} → {name(d.expected)}</p><p className={d.coefficient===d.enteredCoefficient?s.muted:s.wrong}>{c.coefficient}: {d.enteredCoefficient} → {d.coefficient}</p><p className={d.profit===d.enteredProfit?s.muted:s.wrong}>{d.kind==='bonus'?c.bonus:c.payout}: {d.enteredProfit} → {d.profit}</p>{d.bonus&&d.bonus.stake>0&&<p className={d.bonus.profit===d.bonus.enteredProfit?s.muted:s.wrong}>{c.bonus}: {d.bonus.enteredProfit} → {d.bonus.profit} ({d.bonus.mode})</p>}</details>})}</section>
+     <section className={s.statSection}><h3>{c.history}</h3>{history.slice(0,10).map(row=>{const d=row.drill;if(!d)return null;return <details key={row.id}><summary className={s.statHistoryRow}><span>{name(d.expected)} · {d.combined?'BET + BONUS':d.kind.toUpperCase()} · {timeLabel(row.durationMs)}</span><strong className={perfect(row)?s.wonText:s.wrong}>{perfect(row)?c.perfect:c.review}</strong></summary><p className={s.muted}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(row.date)} · {c[d.style]}</p>{d.trap&&<p lang="ru" className={s.muted}>{TRAP_LABELS[d.trap]??d.trap}</p>}<p className={d.expected===d.answer?s.muted:s.wrong}>{c.hand}: {name(d.answer)} → {name(d.expected)}</p><p className={d.coefficient===d.enteredCoefficient?s.muted:s.wrong}>{d.kind==='bonus'?c.bonusCoefficient:c.coefficient}: {d.enteredCoefficient} → {d.coefficient}</p><p className={d.profit===d.enteredProfit?s.muted:s.wrong}>{d.kind==='bonus'?c.bonus:c.payout}: {d.enteredProfit} → {d.profit}</p>{d.bonus&&d.bonus.stake>0&&d.bonus.enteredCoefficient!==undefined&&<p className={d.bonus.coefficient===d.bonus.enteredCoefficient?s.muted:s.wrong}>{c.bonusCoefficient}: {d.bonus.enteredCoefficient} → {d.bonus.coefficient}</p>}{d.bonus&&d.bonus.stake>0&&<p className={d.bonus.profit===d.bonus.enteredProfit?s.muted:s.wrong}>{c.bonus}: {d.bonus.enteredProfit} → {d.bonus.profit} ({d.bonus.mode})</p>}</details>})}</section>
     </>}
    </div>
   </details>

@@ -29,7 +29,7 @@ describe('public Russian multiplier history',()=>{
  });
  it('keeps separate bonus attempts in local storage and restores them for adaptation',()=>{
   const local=storage(),record=round('bonus',1);
-  const drill={...record.drill!,stake:50,bonus:{stake:5,mode:'reduced' as const,coefficient:15,profit:75,enteredProfit:250}};
+  const drill={...record.drill!,stake:50,combined:true,bonus:{stake:5,mode:'reduced' as const,coefficient:15,enteredCoefficient:50,profit:75,enteredProfit:250}};
   const extended={...record,drill};
   savePublicRussianRound(local,[],extended);
   expect(readPublicRussianHistory(local)).toEqual([extended]);

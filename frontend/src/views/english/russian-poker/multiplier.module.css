@@ -225,18 +225,20 @@
 .bonusBadge { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font:600 .75rem/1.2 var(--font-mono); }
 .bonusBadge > b { font-size:1rem; font-variant-numeric:tabular-nums; }
 .bonusChip { display:block; flex:none; width:26px; height:26px; overflow:visible; }
-.bonusField { grid-column:1/-1; }
+.bonusField { grid-column:auto; }
 .entryBet { flex-wrap:wrap; }
 .entryBet .bonusBadge { margin-inline-start:auto; }
-.entryFields[data-bonus=true] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.entryFields[data-bonus=true] { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .entryFields[data-bonus=true] button { padding-inline:5px; }
 .entryFields button:disabled { opacity:.55; cursor:default; }
 .feedback .bonusFeedback[data-correct=true] { color:#65be8e; }
 .feedback .bonusFeedback[data-correct=false] { color:#dc6870; }
-@container (min-width:560px) {
- .inputs:has(.bonusField) { grid-template-columns:repeat(3,minmax(0,1fr)); }
- .bonusField { grid-column:auto; }
+@container (min-width:760px) {
+ .inputs:has(.bonusField) { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 @media(max-width:350px) {
  .entryFields[data-bonus=true] button strong span { display:block; }
 }
+
+.payoutModes { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.payoutModes button { padding-inline:4px; }

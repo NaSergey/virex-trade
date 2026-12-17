@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { HANDS,rankHand,multiplier } from './model';
 import { BONUS_ROWS } from './otium';
-import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,explainMultiplication,gradeBetBonus,withBetBonus,drillBonusCorrect,drillPerfect,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
+import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,explainMultiplication,gradeBetBonus,gradeBonusMultiplier,withBetBonus,drillBonusCorrect,drillBonusCoefficientCorrect,drillPerfect,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
 describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
@@ -189,5 +189,28 @@ describe('Independent BET and side BONUS variations',()=>{
   const run=(h:typeof history)=>Array.from({length:100},(_,i)=>withBetBonus(question,h,()=>i/100).bonus!.stake>0).filter(Boolean).length;
   expect(run(history)).toBeGreaterThan(run([]));
   expect(run(history.map(d=>({...d,bonus:{...d.bonus,enteredProfit:d.bonus.profit}})))).toBe(run([]));
+ });
+});
+
+describe('Combined BET + BONUS with independent bonus multiplier',()=>{
+ it('always attaches a positive bonus in combined normal and adaptive rounds',()=>{
+  for(let i=0;i<100;i++){
+   const a=nextMultiplierQuestion(undefined,undefined,Math.random,true);
+   const b=nextTrapQuestion('bet',[],undefined,Math.random,true);
+   expect([5,10]).toContain(a.bonus!.stake);expect([5,10]).toContain(b.bonus!.stake);
+  }
+ });
+ it('checks the bonus coefficient separately from the payout and legacy records',()=>{
+  const item=MULTIPLIER_ITEMS.find(i=>i.id==='royal-straight-flush')!;
+  const q=withBetBonus({item,bet:50,cards:item.example.split(' ')},[],()=>0,true);
+  expect(gradeBonusMultiplier(q,'')).toEqual({expected:300,required:true,correct:false});
+  expect(gradeBonusMultiplier(q,'300').correct).toBe(true);
+  expect(gradeBonusMultiplier(q,'1000').correct).toBe(false);
+  const base={style:'traps' as const,kind:'bet' as const,combined:true,expected:item.id,answer:item.id,coefficient:150,enteredCoefficient:150,profit:7500,enteredProfit:7500,bonus:{...q.bonus!,enteredProfit:1500}};
+  expect(drillBonusCoefficientCorrect(base)).toBeUndefined();
+  expect(drillPerfect(base)).toBe(true);
+  const wrong={...base,bonus:{...base.bonus,enteredCoefficient:1000}};
+  expect(drillBonusCorrect(wrong)).toBe(true);expect(drillBonusCoefficientCorrect(wrong)).toBe(false);expect(drillPerfect(wrong)).toBe(false);
+  expect(drillPerfect({...wrong,bonus:{...wrong.bonus,enteredCoefficient:300}})).toBe(true);
  });
 });

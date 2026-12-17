@@ -39,12 +39,13 @@ export function validateRussianPokerBatch(value: unknown) {
       if(d.bonus!==undefined){
         const b=d.bonus;
         if(!object(b)||!num(b.stake,10)||![0,5,10].includes(b.stake)||!['none','full','reduced','exchange'].includes(String(b.mode))||
-           !num(b.coefficient,9999999)||!num(b.profit,9999999)||!num(b.enteredProfit,9999999)||b.profit!==b.stake*b.coefficient||
-           (b.stake===0?(b.mode!=='none'||b.coefficient!==0||b.enteredProfit!==0):(b.mode==='none'||(b.mode==='exchange'&&b.coefficient!==0))))return invalid();
+           !num(b.coefficient,9999999)||!num(b.profit,9999999)||!num(b.enteredProfit,9999999)||(b.enteredCoefficient!==undefined&&!num(b.enteredCoefficient,9999999))||b.profit!==b.stake*b.coefficient||
+           (b.stake===0?(b.mode!=='none'||b.coefficient!==0||b.enteredProfit!==0||(b.enteredCoefficient!==undefined&&b.enteredCoefficient!==0)):(b.mode==='none'||(b.mode==='exchange'&&b.coefficient!==0))))return invalid();
         if(d.kind!=='bet')return invalid();
-        bonus={stake:b.stake,mode:b.mode,coefficient:b.coefficient,profit:b.profit,enteredProfit:b.enteredProfit};
+        bonus={stake:b.stake,mode:b.mode,coefficient:b.coefficient,profit:b.profit,enteredProfit:b.enteredProfit,...(b.enteredCoefficient===undefined?{}:{enteredCoefficient:b.enteredCoefficient})};
       }
-      drill={style:d.style,kind:d.kind,expected:d.expected,answer:d.answer,coefficient:d.coefficient,enteredCoefficient:d.enteredCoefficient,profit:d.profit,enteredProfit:d.enteredProfit,...(d.trap===undefined?{}:{trap:d.trap}),...(d.stake===undefined?{}:{stake:d.stake}),...(d.bonusMode===undefined?{}:{bonusMode:d.bonusMode}),...(bonus?{bonus}:{})};
+      if(d.combined!==undefined&&(d.combined!==true||d.kind!=='bet'||!object(d.bonus)||!num(d.bonus.stake,10)||d.bonus.stake===0))return invalid();
+      drill={style:d.style,kind:d.kind,expected:d.expected,answer:d.answer,coefficient:d.coefficient,enteredCoefficient:d.enteredCoefficient,profit:d.profit,enteredProfit:d.enteredProfit,...(d.trap===undefined?{}:{trap:d.trap}),...(d.stake===undefined?{}:{stake:d.stake}),...(d.bonusMode===undefined?{}:{bonusMode:d.bonusMode}),...(bonus?{bonus}:{}),...(d.combined===true?{combined:true}:{})};
     }
     return { ...(drill ? { drill } : {}), ...(simulation ? { simulation } : {}), id: r.id, date: r.date, durationMs: r.durationMs, mode: r.mode, dealerCorrect: r.dealerCorrect, boxes, ...(r.focus === undefined ? {} : { focus: r.focus }) };
   });
