@@ -11,3 +11,9 @@
 .handTrigger { flex: 1; min-width: 0; }
 .board { top: env(safe-area-inset-top); }
 @media (max-width: 550px) { .shell { padding-top: max(10px, env(safe-area-inset-top)); } }
+
+.gameTabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin:12px 0; max-width:640px; }
+.gameTabs button { min-height:44px; min-width:0; padding:6px 10px; border:1px solid var(--hair-2); background:var(--band); color:var(--ink); font:inherit; font-size:.85rem; cursor:pointer; }
+.gameTabs button[aria-pressed=true] { background:var(--ink); color:var(--ground); border-color:var(--ink); }
+.russianPage { min-width:0; }
+.russianPage .russianStats { margin:0 0 12px; }

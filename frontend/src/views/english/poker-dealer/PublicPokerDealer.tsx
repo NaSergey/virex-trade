@@ -8,11 +8,18 @@ import { createPracticeDeal, type PracticeMode } from './adaptive';
 import { HANDS, rankPlayers, sameWinners, settle, spokenHand, spokenWinners, type Deal, type HandId } from './model';
 import { COMPARISONS, comparisonKind, isPerfect, mergeHistory, percent, recordRound, summarizeHistory, weakPoints, type Accuracy, type RoundRecord, type TrainingFocus } from './stats';
 import { publicCopy, type PublicLocale } from './public-copy';
+import { PublicRussianDealer } from './PublicRussianDealer';
 import { PUBLIC_HISTORY_KEY, PUBLIC_LANGUAGE_KEY, PUBLIC_TIMER_KEY, readPublicHistory, savePublicRound } from './public-history';
 import s from './poker-dealer.module.css';
 import p from './public-dealer.module.css';
 
 type Copy = ReturnType<typeof publicCopy>;
+type PublicGame = 'holdem' | 'russian';
+const gameCopy = {
+ en: { russian:'Russian poker', title:'Russian poker · Dealer', intro:'Three players against the dealer. Practise dealing, exchanges and payouts using training chips only.', label:'Game' },
+ ru: { russian:'Русский покер', title:'Русский покер · дилер', intro:'Три игрока против дилера. Тренируй раздачу, обмен карт и выплаты на учебных фишках.', label:'Игра' },
+ ka: { russian:'რუსული პოკერი', title:'რუსული პოკერი · დილერი', intro:'სამი მოთამაშე დილერის წინააღმდეგ. ივარჯიშე დარიგებაში, კარტების გაცვლასა და გადახდებში მხოლოდ სავარჯიშო ფიშკებით.', label:'თამაში' },
+} as const;
 const suits: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const clock = (ms: number | null) => ms === null ? '—' : Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
 
@@ -85,6 +92,7 @@ function Stats({ c, locale, history, warning, onTrain }: { c: Copy; locale: Publ
 
 export function PublicPokerDealer() {
   const [loaded, setLoaded] = useState(false);
+  const [game, setGame] = useState<PublicGame>('holdem');
   const [locale, setLocale] = useState<PublicLocale>('en');
   const [history, setHistory] = useState<RoundRecord[]>([]);
   const historyRef = useRef<RoundRecord[]>([]);
@@ -124,15 +132,26 @@ export function PublicPokerDealer() {
     const next = createPracticeDeal(mode, side, historyRef.current);
     setRound(old => ({ ...next, startedAt: Date.now(), id: (old?.id ?? 0) + 1 }));
   }
+  const gameText=gameCopy[locale];
+  function chooseGame(next:PublicGame) {
+    if(next===game)return;
+    setGame(next);
+    setRound(null);
+  }
   return <main className={p.shell} lang={locale}>
-    <section className={s.page}>
+    <header className={s.header}>
+      <div className={p.headerLine}><div className={s.eyebrow}><Spade size={15}/> DEALER PRACTICE / {game==='holdem'?'TEXAS HOLD’EM':'RUSSIAN POKER'}</div>
+        <div className={p.languages} aria-label={c.t('language')}>{(['en','ru','ka'] as const).map(lang => <button key={lang} lang={lang} type="button" aria-pressed={locale === lang} onClick={() => chooseLanguage(lang)}>{({en:'EN',ru:'RU',ka:'ქართული'})[lang]}</button>)}</div>
+      </div>
+      <nav className={p.gameTabs} aria-label={gameText.label}>
+        <button type="button" aria-pressed={game==='holdem'} onClick={()=>chooseGame('holdem')}>Texas Hold’em</button>
+        <button type="button" aria-pressed={game==='russian'} onClick={()=>chooseGame('russian')}>{gameText.russian}</button>
+      </nav>
+      <h1>{game==='holdem'?c.t('title'):gameText.title}</h1><p>{game==='holdem'?c.t('intro'):gameText.intro}</p>
+    </header>
+    {game==='russian'?<PublicRussianDealer locale={locale}/>:<section className={s.page}>
       <div className={s.gameLayout} data-guide-open={guide}>
         <div className={s.game}>
-          <header className={s.header}>
-            <div className={p.headerLine}><div className={s.eyebrow}><Spade size={15}/> DEALER PRACTICE / TEXAS HOLD’EM</div>
-              <div className={p.languages} aria-label={c.t('language')}>{(['en','ru','ka'] as const).map(lang => <button key={lang} lang={lang} type="button" aria-pressed={locale === lang} onClick={() => chooseLanguage(lang)}>{({en:'EN',ru:'RU',ka:'ქართული'})[lang]}</button>)}</div>
-            </div><h1>{c.t('title')}</h1><p>{c.t('intro')}</p>
-          </header>
           <div className={s.top}>
             <span>{c.t('round')} <strong>{round?.id ?? '—'}</strong></span><span>{c.t('perfect')} <strong>{history.filter(isPerfect).length}</strong></span>
             <label className={s.toggle}><input type="checkbox" checked={side} disabled={mode === 'adaptive'} onChange={e => setSide(e.target.checked)}/>{c.t('allin')}</label>
@@ -148,7 +167,7 @@ export function PublicPokerDealer() {
         </div>
         <aside className={s.guideAside}><h2><BookOpen size={17}/>{c.t('guide')}</h2><Guide c={c}/></aside>
       </div>
-    </section>
+    </section>}
   </main>;
 }
 
