@@ -61,6 +61,9 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
    </>:[...MULTIPLIER_ITEMS].sort((a,b)=>b.coefficient-a.coefficient).map(item=><div key={item.id} className={s.refRow}><span>{item.label}{item.detail&&<small>{item.detail}</small>}</span><b>{show?item.coefficient+':1':'—'}</b></div>)}</div>
   </div>
  </details>;
+ // Use the same cards in the table and in the chooser, so the active hand
+ // stays visible even when the sheet covers the table on a small screen.
+ const cards=<div className={s.cards} aria-label="Player cards">{q.cards.map(c=><span key={c} className={s.card} data-red={['h','d'].includes(c[1])} aria-label={c}><b>{c[0]==='T'?'10':c[0]}</b><span>{SUITS[c[1]]}</span></span>)}</div>;
  const exercise=<form className={s.training} onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
   <div className={s.layout}>
    <section className={s.game}>
@@ -70,7 +73,7 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
     </div>
     <div className={s.board}>
      <div className={s.boardHead}><span>{mode==='bonus'?'BEST HAND · BONUS':'PLAYER HAND'}</span><span className={s.bet}><span aria-hidden="true">◉</span> {mode==='bet'?'BET':'BONUS'} <b>{q.bet}</b></span></div>
-     <div className={s.cards} aria-label="Player cards">{q.cards.map(c=><span key={c} className={s.card} data-red={['h','d'].includes(c[1])} aria-label={c}><b>{c[0]==='T'?'10':c[0]}</b><span>{SUITS[c[1]]}</span></span>)}</div>
+     {cards}
      {checked&&<div className={s.boardResult}><strong>{q.item.label}</strong>{q.item.detail&&<small>{q.item.detail}</small>}</div>}
      {mode==='bonus'&&<small className={s.boardNote}>{q.bonusMode==='exchange'?'Cards exchanged':q.bonusMode==='reduced'?'Sixth card purchased':'No exchange'}</small>}
     </div>
@@ -83,6 +86,10 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
         <Dialog.Content className={s.pickerDialog}>
          <div className={s.pickerHeader}><Dialog.Title>Combination</Dialog.Title><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label="Закрыть список"><X size={20}/></button></Dialog.Close></div>
          <Dialog.Description className={s.pickerHint}>Select the player’s hand</Dialog.Description>
+         <div className={s.pickerBoard}>
+          <div className={s.boardHead}><span>{mode==='bonus'?'BEST HAND · BONUS':'PLAYER HAND'}</span><span className={s.bet}>{mode==='bet'?'BET':'BONUS'} <b>{q.bet}</b></span></div>
+          {cards}
+         </div>
          <div className={s.choiceList}>{handItems.map(item=><Dialog.Close asChild key={item.id}><button type="button" className={s.choice} aria-pressed={hand===item.id} onClick={()=>setHand(item.id)}><span><strong>{item.label}</strong>{item.detail&&<small>{item.detail}</small>}</span>{hand===item.id&&<Check size={18} aria-hidden="true"/>}</button></Dialog.Close>)}</div>
         </Dialog.Content>
        </Dialog.Portal>

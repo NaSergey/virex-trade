@@ -111,7 +111,7 @@
 .pickerHeader { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .pickerHeader h2 { margin:0; font-size:1rem; font-weight:600; }
 .pickerHint { flex:none; margin:0 0 8px; font-size:.75rem; color:var(--ink-2); }
-.choiceList { display:flex; flex-direction:column; gap:4px; min-height:0; max-height:min(55dvh,420px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+.choiceList { display:flex; flex:1 1 auto; flex-direction:column; gap:4px; min-height:0; max-height:min(55dvh,420px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
 .choice { flex:none; min-width:0; width:100%; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 9px; border:1px solid var(--hair-2); border-radius:5px; background:var(--band); color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
 .choice > span { min-width:0; overflow-wrap:anywhere; }
 .choice strong { display:block; font-size:.84rem; font-weight:600; line-height:1.25; }
@@ -120,4 +120,18 @@
 .choice svg { flex:none; color:#65be8e; }
 @media(max-width:767px) {
  .pickerDialog { inset-inline:0; top:auto; bottom:0; transform:none; width:100%; max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px); border-radius:12px 12px 0 0; padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)); }
+}
+
+/* Keep the actual hand above the independently scrolling combination list. */
+.pickerBoard {
+  flex:none; display:grid; gap:5px; padding:7px 8px; margin:0 0 8px;
+  min-width:0; background:#16362b; color:#e5f2e9;
+  border:1px solid #365b47; border-radius:8px;
+}
+.pickerBoard .card { flex-basis:38px; font-size:21px; }
+.pickerDialog { overflow:hidden; }
+@media (max-height:480px) {
+  .pickerBoard { padding:4px 6px; gap:3px; margin-bottom:5px; }
+  .pickerBoard .card { flex-basis:31px; font-size:18px; }
+  .pickerHint { margin-bottom:4px; }
 }
