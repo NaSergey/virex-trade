@@ -88,3 +88,13 @@
 .playerHistory ol {display:grid;gap:6px;margin:7px 0 0;padding-left:20px;color:var(--ink-2);font-size:.82rem;line-height:1.4;}
 .player summary {cursor:pointer;font-weight:600;}
 @container poker (max-width:550px) { .tabs {grid-template-columns:repeat(2,minmax(0,1fr));} }
+
+/* English admin Wrap has 16px horizontal padding on phones. Only this
+   trainer uses a tighter 6px column; keep safe areas on notched displays. */
+@media(max-width:720px) {
+  .page.page {
+    width:auto; max-width:none;
+    margin-left:calc(max(6px,env(safe-area-inset-left,0px)) - var(--s3,16px));
+    margin-right:calc(max(6px,env(safe-area-inset-right,0px)) - var(--s3,16px));
+  }
+}

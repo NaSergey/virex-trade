@@ -1,9 +1,10 @@
 /* Match the regular Poker Dealer: theme surfaces, green table, white cards and
    the same primary action. Mobile layout never fixes the normal page height. */
 .inline,.training,.game,.layout,.guide { min-width:0; }
-.inline { width:100%; }
+.inline { width:100%; max-width:100%; box-sizing:border-box; }
 .heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; min-width:0; }
-.heading > div { flex:1; min-width:0; }
+.heading > div { flex:1 1 0; min-width:0; }
+.heading > button { flex-shrink:0; }
 .heading h2 { font-size:1.05rem; line-height:1.2; margin:3px 0 0; color:var(--ink); }
 .eyebrow { display:flex; align-items:center; flex-wrap:wrap; gap:3px 8px; color:var(--ink-2); font:500 .7rem/1.4 var(--font-mono); letter-spacing:.06em; }
 .eyebrow span { font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -15,9 +16,9 @@
 .secondary { font-size:.8rem; }
 .expand { flex:none; }
 .iconButton { width:44px; flex:0 0 44px; padding:0; }
-.training { width:100%; container-type:inline-size; }
-.layout { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; }
-.game { display:grid; gap:10px; align-content:start; }
+.training { width:100%; max-width:100%; box-sizing:border-box; container:multiplier-layout / inline-size; }
+.layout { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:start; width:100%; max-width:100%; box-sizing:border-box; }
+.game { display:grid; gap:10px; align-content:start; container:multiplier-game / inline-size; }
 .modes { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; }
 .modeTabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; min-width:0; }
 .modeTabs button { font-size:.82rem; line-height:1.2; text-align:center; overflow-wrap:anywhere; }
@@ -35,6 +36,8 @@
 .boardResult small,.boardNote { font-size:.75rem; text-align:center; line-height:1.3; }
 .inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-width:0; }
 .numericField,.handField { display:grid; min-width:0; align-content:start; gap:4px; }
+.numericField { grid-template-rows:1fr auto; align-content:stretch; }
+.numericField .fieldLabel { align-self:end; }
 .handField { grid-column:1/-1; }
 .fieldLabel { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:2px 5px; color:var(--ink); font-size:.82rem; font-weight:600; line-height:1.3; }
 .fieldLabel small { color:var(--ink-2); font-weight:400; font-size:.7rem; }
@@ -82,12 +85,12 @@
 .refList > small { font-size:.75rem; color:var(--ink-2); }
 .actions { margin-top:10px; }
 .actionButton:disabled { opacity:.5; cursor:default; }
-@container (min-width:760px) {
-  .layout { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); }
-  .actions { width:calc((100% - 10px) * .6); }
+@container multiplier-layout (min-width:900px) {
+  .layout { grid-template-columns:minmax(0,1fr) minmax(260px,30%); }
+  .actions { width:calc(70% - 12px); }
 }
-@container (min-width:560px) {
-  .modes { grid-template-columns: minmax(0,1fr) minmax(0,1.5fr); }
+@container multiplier-game (min-width:720px) {
+  .modes { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); }
 }
 @container (max-width:420px) {
   .game,.layout { gap:7px; }
@@ -107,15 +110,14 @@
 /* App fullscreen (works on iOS Safari, no native Fullscreen API). */
 .fullOverlay { position:fixed; inset:0; background:var(--ground); z-index:900; }
 .fullscreen {
-  box-sizing:border-box; position:fixed; inset-inline:0; top:0;
-  width:100%; height:100vh; height:100dvh; z-index:901;
+  box-sizing:border-box; position:fixed; inset:0; width:auto; max-width:100%; height:100vh; height:100dvh; z-index:901;
   background:var(--ground); color:var(--ink); overflow:hidden;
   padding: max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
 }
-.fullInner { height:100%; min-height:0; width:100%; max-width:900px; margin-inline:auto; display:flex; flex-direction:column; }
+.fullInner { height:100%; min-height:0; min-width:0; width:100%; max-width:1200px; box-sizing:border-box; margin-inline:auto; display:flex; flex-direction:column; }
 .fullInner > .heading { flex:none; margin-bottom:8px; }
 .fullscreen .training { display:flex; flex-direction:column; min-height:0; flex:1 1 0; }
-.fullscreen .layout { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; align-content:start; padding:2px; }
+.fullscreen .layout { flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; align-content:start; padding:2px; }
 .fullscreen .actions { width:100%; flex:none; margin-top:5px; padding-top:6px; border-top:1px solid var(--hair-2); background:var(--ground); }
 .visuallyHidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 
@@ -217,7 +219,7 @@
   .mobileDock {
     display:flex; position:fixed; inset-inline:0; bottom:0; z-index:30;
     background:var(--ground); border-top:1px solid var(--hair-2);
-    padding:6px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+    padding:6px max(6px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));
   }
 }
 
@@ -233,7 +235,7 @@
 .entryFields button:disabled { opacity:.55; cursor:default; }
 .feedback .bonusFeedback[data-correct=true] { color:#65be8e; }
 .feedback .bonusFeedback[data-correct=false] { color:#dc6870; }
-@container (min-width:760px) {
+@container multiplier-game (min-width:800px) {
  .inputs:has(.bonusField) { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 @media(max-width:350px) {
@@ -242,3 +244,10 @@
 
 .payoutModes { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .payoutModes button { padding-inline:4px; }
+
+/* More room on phones without extending past the safe areas. */
+@media(max-width:767px) {
+  .fullscreen { padding-inline:max(6px,env(safe-area-inset-left,0px)) max(6px,env(safe-area-inset-right,0px)); }
+  .fullscreen .layout { padding-inline:0; }
+  .pickerDialog { padding-inline:max(6px,env(safe-area-inset-left,0px)) max(6px,env(safe-area-inset-right,0px)); }
+}

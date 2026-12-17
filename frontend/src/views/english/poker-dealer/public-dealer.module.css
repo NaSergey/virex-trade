@@ -17,3 +17,7 @@
 .gameTabs button[aria-pressed=true] { background:var(--ink); color:var(--ground); border-color:var(--ink); }
 .russianPage { min-width:0; }
 .russianPage .russianStats { margin:0 0 12px; }
+
+@media(max-width:767px) {
+ .shell:has(.russianPage) { padding-inline:max(6px,env(safe-area-inset-left,0px)) max(6px,env(safe-area-inset-right,0px)); }
+}
