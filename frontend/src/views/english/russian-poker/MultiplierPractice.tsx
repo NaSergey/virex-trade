@@ -12,6 +12,16 @@ import { handName } from './model';
 
 const subscribeToBody=()=>()=>{};
 const SUITS:Record<string,string>={s:'♠',h:'♥',d:'♦',c:'♣'};
+function BonusMarker({ red }: { red:boolean }) {
+ const label=red?'Sixth card · reduced bonus':'Exchange · bonus cancelled';
+ return <svg className={s.bonusChip} viewBox="0 0 32 32" width="26" height="26" role="img" aria-label={label}>
+  <title>{label}</title>
+  <circle cx="16" cy="16" r="15" fill={red?'#b72235':'#f7f6ed'} stroke={red?'#6e1824':'#77766d'} strokeWidth="1"/>
+  <circle cx="16" cy="16" r="13.5" fill="none" stroke={red?'#f6e6da':'#9e9c8e'} strokeWidth="3" strokeDasharray="6 4"/>
+  <circle cx="16" cy="16" r="9.5" fill="none" stroke={red?'#f6e6da':'#9e9c8e'} strokeWidth=".6" opacity=".65"/>
+  <text x="16" y="16.5" textAnchor="middle" dominantBaseline="central" fill={red?'#fff':'#303030'} fontSize={red?9:14} fontWeight="700" fontFamily="system-ui,sans-serif">{red?'30%':'×'}</text>
+ </svg>;
+}
 export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onSave:(row:RussianRecord)=>void}){
  const [fullscreen,setFullscreen]=useState(false);
  const formId=useId();
@@ -58,7 +68,7 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
   const limit=entry==='coefficient'?4:7;
   update(old=>key==='clear'?'':key==='delete'?old.slice(0,-1):(old+key).slice(0,limit));
  }
- const bonusBadge=mode==='bet'?<span className={s.bonusBadge}><span>BONUS</span><b>{q.bonus?.stake||'—'}</b>{q.bonus?.mode==='reduced'?<i className={s.bonusChip} data-marker="red" title="Sixth card · reduced bonus" aria-label="Sixth card, reduced bonus">30%</i>:q.bonus?.mode==='exchange'?<i className={s.bonusChip} data-marker="white" title="Exchange · bonus cancelled" aria-label="Cards exchanged, bonus cancelled">×</i>:null}</span>:null;
+ const bonusBadge=mode==='bet'?<span className={s.bonusBadge}><span>BONUS</span><b>{q.bonus?.stake||'—'}</b>{q.bonus?.mode==='reduced'?<BonusMarker red/>:q.bonus?.mode==='exchange'?<BonusMarker red={false}/>:null}</span>:null;
  const numberPad=<Dialog.Root open={entry!==null} onOpenChange={open=>{if(!open)setEntry(null);}}>
   <Dialog.Portal>
    <Dialog.Overlay className={s.pickerOverlay}/>
