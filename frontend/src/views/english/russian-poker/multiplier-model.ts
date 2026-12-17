@@ -16,7 +16,10 @@ export const MULTIPLIER_ITEMS: readonly MultiplierItem[] = [
  combined('flush-straight','Flush + Straight','Two combinations','flush','straight','Jh 9h 7h 6h 5h 8s'),
  combined('royal-straight-flush','Royal flush + Straight flush','Two combinations','royal','straightFlush','As Ks Qs Js Ts 9s'),
 ];
-export type MultiplierQuestion={item:MultiplierItem;bet:number;cards:string[];kind?:'bet'|'bonus';bonusMode?:'full'|'reduced'|'exchange';trap?:string};
+export type BonusMode='full'|'reduced'|'exchange';
+export type BetBonus={stake:number;mode:BonusMode|'none';coefficient:number;profit:number};
+export type BonusAttempt=BetBonus&{enteredProfit:number};
+export type MultiplierQuestion={item:MultiplierItem;bet:number;cards:string[];kind?:'bet'|'bonus';bonusMode?:BonusMode;bonus?:BetBonus;trap?:string};
 const RANKS='23456789TJQKA', SUITS='shdc';
 function shuffle<T>(values:readonly T[],rng:()=>number):T[]{
  const a=[...values];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;
@@ -43,13 +46,22 @@ export function cardsForMultiplier(item:MultiplierItem,rng=Math.random):string[]
  return shuffle(template.map(c=>c[0]+suits[SUITS.indexOf(c[1])]),rng);
 }
 
+/** A purchased sixth card may leave the original hand unchanged. Only add a
+ * card if the full evaluator still recognizes exactly the advertised hand. */
+function maybeSixth(cards:string[],item:MultiplierItem,rng:()=>number):string[]{
+ if(cards.length!==5||rng()>=.35)return cards;
+ const deck=shuffle([...RANKS].flatMap(rank=>[...SUITS].map(suit=>rank+suit)).filter(c=>!cards.includes(c)),rng);
+ const extra=deck.find(c=>{const ranked=rankHand([...cards,c]);return ranked.hand===item.first&&ranked.second?.hand===item.second;});
+ return extra?shuffle([...cards,extra],rng):cards;
+}
+
 export function nextMultiplierQuestion(previous?:MultiplierQuestion, remainingIds?:readonly string[], rng=Math.random):MultiplierQuestion {
  const all=MULTIPLIER_ITEMS.filter(item=>item.id!==previous?.item.id);
  const unused=remainingIds?.length?all.filter(item=>remainingIds.includes(item.id)):all;
  const choices=unused.length?unused:all;
  const item=choices[Math.floor(rng()*choices.length)];
  const bets=OTIUM_ANTES.map(n=>n*2).filter(n=>n!==previous?.bet);
- return {item,bet:bets[Math.floor(rng()*bets.length)],cards:cardsForMultiplier(item,rng)};
+ return withBetBonus({item,bet:bets[Math.floor(rng()*bets.length)],cards:maybeSixth(cardsForMultiplier(item,rng),item,rng),kind:'bet'},[],rng);
 }
 export function nextBonusQuestion(previous?:MultiplierQuestion,rng=Math.random):MultiplierQuestion{
  const items=BONUS_ROWS.filter(row=>row.hand!==previous?.item.id);
@@ -152,25 +164,58 @@ const TRAPS:Record<string,string[]>={
  six:['Qh Qd 8c 8h 3c 3d','5s 6d 7c 8h 9s 9d','As Ad Ac 6h 6s 2c','As Ad 9c 9h 2s 7d','As 2d 3h 4c 5s 6d','4c 4d 4s 8c 8d 8h','As Ks Qh Jd Tc 2s'],
  royal:['As Ks Qs Js 9s','As Ks Qs Js Th','As Ks Qs Js Ts','5s 6s 7s 8s Ts','5s 6s 7s 8s 9s','As Ks Qs Js Ts 9s'],
 };
-export type DrillAttempt={style:'normal'|'traps';kind:'bet'|'bonus';trap?:string;expected:string;answer:string;coefficient:number;enteredCoefficient:number;profit:number;enteredProfit:number};
+export type DrillAttempt={style:'normal'|'traps';kind:'bet'|'bonus';trap?:string;expected:string;answer:string;coefficient:number;enteredCoefficient:number;profit:number;enteredProfit:number;stake?:number;bonusMode?:BonusMode;bonus?:BonusAttempt};
+
+export function drillBonusCorrect(d:DrillAttempt):boolean|undefined{
+ if(d.kind==='bonus')return d.profit===d.enteredProfit;
+ if(d.bonus&&d.bonus.stake>0)return d.bonus.profit===d.bonus.enteredProfit;
+ return undefined;
+}
+export function drillPerfect(d:DrillAttempt):boolean{
+ return d.expected===d.answer&&d.coefficient===d.enteredCoefficient&&d.profit===d.enteredProfit&&drillBonusCorrect(d)!==false;
+}
+export function gradeBetBonus(q:MultiplierQuestion,value:string){
+ const expected=q.bonus?.profit??0,required=(q.bonus?.stake??0)>0;
+ return {expected,required,correct:!required||(value.trim()!==''&&Number(value)===expected)};
+}
+const attemptStake=(a:DrillAttempt)=>a.stake??(a.coefficient>0?a.profit/a.coefficient:undefined);
+function arithmeticWrong(a:DrillAttempt):boolean{
+ const stake=attemptStake(a);
+ return stake===undefined?a.coefficient===a.enteredCoefficient&&a.profit!==a.enteredProfit:a.enteredProfit!==stake*a.enteredCoefficient;
+}
+function errorRate(attempts:readonly DrillAttempt[],matches:(a:DrillAttempt)=>boolean,wrong:(a:DrillAttempt)=>boolean):number{
+ let errors=0,total=0;
+ for(let i=0;i<attempts.length;i++){
+  const a=attempts[i];if(!matches(a))continue;
+  const weight=Math.pow(.97,i);total+=weight;if(wrong(a))errors+=weight;
+ }
+ return errors/(total+2);
+}
+const bonusModeOf=(a:DrillAttempt)=>a.kind==='bonus'?a.bonusMode:a.bonus?.mode;
+const bonusWrong=(a:DrillAttempt)=>drillBonusCorrect(a)===false;
+const bonusApplicable=(a:DrillAttempt)=>drillBonusCorrect(a)!==undefined;
+
+/** Optional side BONUS, using the best main combination only. The six-card
+ * marker uses the exact Otium reduced table; an exchange cancels the bonus. */
+export function withBetBonus(q:MultiplierQuestion,history:readonly DrillAttempt[]=[],rng=Math.random):MultiplierQuestion{
+ const recent=history.slice(0,80);
+ const pressure=errorRate(recent,bonusApplicable,bonusWrong);
+ const presence=.65+.22*pressure;
+ if(rng()>=presence)return {...q,bonus:{stake:0,mode:'none',coefficient:0,profit:0}};
+ const modes:BonusMode[]=q.cards.length===6?['reduced']:['full','exchange'];
+ const mode=weightedChoice(modes,m=>(m==='full'?3:1)*(1+5*errorRate(recent,a=>bonusApplicable(a)&&bonusModeOf(a)===m,bonusWrong)),rng);
+ const stake=BONUS_STAKES[Math.floor(rng()*BONUS_STAKES.length)];
+ const row=BONUS_ROWS.find(r=>r.hand===q.item.first);
+ const coefficient=mode==='exchange'||!row?0:mode==='reduced'?row.reduced:row.full;
+ return {...q,bonus:{stake,mode,coefficient,profit:stake*coefficient}};
+}
 /** Error pressure uses a recent, smoothed error rate rather than accumulated
  * mistakes. Correct answers reduce the rate; old answers fade out. */
 function drillWeakness(attempts:readonly DrillAttempt[],matches:(a:DrillAttempt)=>boolean):number {
- let errors=0,total=0;
- for(let i=0;i<attempts.length;i++){
-  const attempt=attempts[i];
-  if(!matches(attempt))continue;
-  const weight=Math.pow(.97,i);
-  const handError=attempt.answer!==attempt.expected;
-  const coefficientError=attempt.enteredCoefficient!==attempt.coefficient;
-  const payoutError=attempt.enteredProfit!==attempt.profit;
-  // Misidentifying a hand matters most; arithmetic alone must not create
-  // an endless run of that hand.
-  const severity=(handError?1:0)+(coefficientError ? .55 : 0)+(payoutError ? .3 : 0);
-  errors+=weight*severity/1.85;
-  total+=weight;
- }
- return errors/(total+2);
+ const hand=errorRate(attempts,matches,a=>a.answer!==a.expected);
+ const coefficient=errorRate(attempts,matches,a=>a.enteredCoefficient!==a.coefficient);
+ const payout=errorRate(attempts,matches,arithmeticWrong);
+ return .55*hand+.25*coefficient+.2*payout;
 }
 function weightedChoice<T>(items:readonly T[],weight:(item:T)=>number,rng:()=>number):T {
  const weights=items.map(weight);
@@ -212,7 +257,7 @@ export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttemp
  for(const item of TRAP_ITEMS){
   if(covered.has(item.id)||(kind==='bonus'&&item.second))continue;
   const cards=cardsForMultiplier(item,rng);
-  addCandidate(cards,'mixed');
+  addCandidate(kind==='bet'?maybeSixth(cards,item,rng):cards,'mixed');
  }
  const fingerprint=(q:MultiplierQuestion)=>[...q.cards].sort().join(',');
  const distinct=candidates.filter(q=>!previous||fingerprint(q)!==fingerprint(previous));
@@ -237,9 +282,14 @@ export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttemp
  const target=weightedChoice(eligible,id=>{
   const exposure=lastTraps.slice(0,20).filter(a=>a.expected===id).length;
   if(explore)return 1/(1+exposure);
-  const weak=drillWeakness(recent,a=>a.expected===id);
-  const confusion=drillWeakness(recent,a=>a.answer===id&&a.expected!==id);
-  return 1+5*weak+1.5*confusion;
+  const candidatesForHand=groups.get(id)!;
+  const factors=new Set(candidatesForHand.map(q=>q.item.coefficient));
+  const hand=errorRate(recent,a=>a.expected===id,a=>a.answer!==a.expected);
+  const coefficient=errorRate(recent,a=>factors.has(a.coefficient),a=>a.coefficient!==a.enteredCoefficient);
+  const payout=errorRate(recent,a=>factors.has(a.coefficient),arithmeticWrong);
+  const confusion=errorRate(recent,a=>a.answer===id&&a.expected!==id,a=>a.answer!==a.expected);
+  const bonus=kind==='bet'?errorRate(history.slice(0,80),a=>a.expected===id&&bonusApplicable(a),bonusWrong):0;
+  return 1+3*hand+1.8*coefficient+1.5*payout+1.1*confusion+2*bonus;
  },rng);
  const handPool=groups.get(target)!;
  const priorTrap=previous?.trap??lastTraps[0]?.trap;
@@ -250,5 +300,14 @@ export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttemp
  const traps=[...new Set(pool.map(q=>q.trap))];
  const trap=weightedChoice(traps,id=>1+3*drillWeakness(lastTraps,a=>a.trap===id&&a.expected===target),rng);
  const variants=pool.filter(q=>q.trap===trap);
- return variants[Math.floor(rng()*variants.length)];
+ const selected=weightedChoice(variants,q=>{
+  if(explore)return 1;
+  if(kind==='bonus')return 1+3*errorRate(recent,a=>a.bonusMode===q.bonusMode&&a.coefficient===q.item.coefficient,bonusWrong);
+  const mode=q.cards.length===6?'reduced':'full';
+  return 1+3*errorRate(history.slice(0,80),a=>bonusApplicable(a)&&bonusModeOf(a)===mode,bonusWrong);
+ },rng);
+ if(kind!=='bet')return selected;
+ const stakeChoices=bets.filter(n=>n!==previous?.bet);
+ const bet=weightedChoice(stakeChoices,n=>explore?1:1+4*errorRate(recent,a=>attemptStake(a)===n,arithmeticWrong),rng);
+ return withBetBonus({...selected,bet},explore?[]:history,rng);
 }

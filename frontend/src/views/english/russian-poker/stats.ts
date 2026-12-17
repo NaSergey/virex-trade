@@ -1,4 +1,4 @@
-import type { DrillAttempt } from './multiplier-model';
+import { drillPerfect, type DrillAttempt } from './multiplier-model';
 import type { Mode, Weakness } from './model';
 export type RussianRecord = { id: string; date: number; durationMs: number; mode: Mode | 'simulation' | 'multiplier'; drill?: DrillAttempt; focus?: Weakness; dealerCorrect: boolean; boxes: { hand?: boolean; outcome: boolean; payout: boolean; double?: boolean }[]; simulation?: {errors:{phase:string;kind:string;message:string;box?:number}[];errorCount:number;actions:number} };
 const MODES = ['basic', 'advanced', 'weak','simulation','multiplier'];
@@ -14,7 +14,14 @@ export function isRecord(value: unknown): value is RussianRecord {
     && (r.mode !== 'simulation' || validSimulation(r.simulation)) && (r.mode !== 'multiplier' || validDrill(r.drill)) && r.boxes.every(b => !!b && (b.hand === undefined || typeof b.hand === 'boolean') && typeof b.outcome === 'boolean' && typeof b.payout === 'boolean' && (b.double === undefined || typeof b.double === 'boolean'));
 }
 function validSimulation(v: unknown): boolean {if(!v||typeof v!=='object')return false;const x=v as NonNullable<RussianRecord['simulation']>;return Number.isSafeInteger(x.errorCount)&&x.errorCount>=0&&Number.isSafeInteger(x.actions)&&x.actions>=0&&Array.isArray(x.errors)&&x.errors.length<=200&&x.errors.every(e=>!!e&&typeof e.phase==='string'&&typeof e.kind==='string'&&typeof e.message==='string'&&e.message.length<=500&& (e.box===undefined||Number.isInteger(e.box)&&e.box>=1&&e.box<=3));}
-function validDrill(v:unknown):boolean {if(!v||typeof v!=='object')return false;const d=v as DrillAttempt;return ['normal','traps'].includes(d.style)&&['bet','bonus'].includes(d.kind)&&[d.expected,d.answer,...(d.trap?[d.trap]:[])].every(x=>typeof x==='string'&&/^[a-zA-Z0-9-]{1,40}$/.test(x))&&[d.coefficient,d.enteredCoefficient,d.profit,d.enteredProfit].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999);}
+function validDrill(v:unknown):boolean {if(!v||typeof v!=='object')return false;const d=v as DrillAttempt;return ['normal','traps'].includes(d.style)&&['bet','bonus'].includes(d.kind)&&[d.expected,d.answer,...(d.trap?[d.trap]:[])].every(x=>typeof x==='string'&&/^[a-zA-Z0-9-]{1,40}$/.test(x))&&[d.coefficient,d.enteredCoefficient,d.profit,d.enteredProfit,...(d.stake===undefined?[]:[d.stake])].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999)&&(d.bonusMode===undefined||['full','reduced','exchange'].includes(d.bonusMode))&&(d.bonus===undefined||(d.kind==='bet'&&validBonus(d.bonus)));}
+function validBonus(v:unknown):boolean{
+ if(!v||typeof v!=='object')return false;
+ const b=v as NonNullable<DrillAttempt['bonus']>;
+ return [0,5,10].includes(b.stake)&&['none','full','reduced','exchange'].includes(b.mode)&&
+ [b.coefficient,b.profit,b.enteredProfit].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999)&&b.profit===b.stake*b.coefficient&&
+ (b.stake===0?b.mode==='none'&&b.coefficient===0&&b.enteredProfit===0:b.mode!=='none'&&(b.mode!=='exchange'||b.coefficient===0));
+}
 export function parse(raw: string | null): RussianRecord[] {
   try { const data: unknown = JSON.parse(raw ?? '[]'); return Array.isArray(data) ? data.filter(isRecord) : []; } catch { return []; }
 }
@@ -23,7 +30,7 @@ export function merge(...lists: RussianRecord[][]): RussianRecord[] {
   for (const list of lists) for (const row of list) map.set(row.id, row);
   return [...map.values()].sort((a, b) => b.date - a.date);
 }
-export function perfect(row: RussianRecord) { return (row.drill?row.drill.expected===row.drill.answer&&row.drill.coefficient===row.drill.enteredCoefficient&&row.drill.profit===row.drill.enteredProfit:true) && (!row.simulation || row.simulation.errorCount===0) && row.dealerCorrect && row.boxes.every(b => b.hand !== false && b.outcome && b.payout && b.double !== false); }
+export function perfect(row: RussianRecord) { return (row.drill?drillPerfect(row.drill):true) && (!row.simulation || row.simulation.errorCount===0) && row.dealerCorrect && row.boxes.every(b => b.hand !== false && b.outcome && b.payout && b.double !== false); }
 export const skillLabels: Record<Weakness, string> = { dealer: 'Квалификация дилера', hand: 'Комбинации', outcome: 'Исход бокса', payout: 'Расчёт выплат', double: 'Вторая комбинация' };
 export function summarize(history: RussianRecord[]) {
   history=history.filter(r=>r.mode!=='multiplier');

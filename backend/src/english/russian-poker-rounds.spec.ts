@@ -22,6 +22,15 @@ describe('Russian poker learning history', () => {
     expect(validateRussianPokerBatch([{...row,mode:'simulation',simulation}])[0]).toMatchObject({mode:'simulation',simulation});
     expect(()=>validateRussianPokerBatch([{...row,mode:'simulation'}])).toThrow(BadRequestException);
   });
+  it('preserves optional bonus payout and stake independently of BET', () => {
+    const drill={style:'traps',kind:'bet',expected:'royal',answer:'royal',coefficient:100,enteredCoefficient:100,profit:5000,enteredProfit:5000,stake:50,bonus:{stake:5,mode:'reduced',coefficient:300,profit:1500,enteredProfit:500}};
+    const record={...row,mode:'multiplier',drill};
+    expect(validateRussianPokerBatch([record])[0]).toMatchObject({mode:'multiplier',drill});
+    expect(()=>validateRussianPokerBatch([{...record,drill:{...drill,bonus:{...drill.bonus,profit:1}}}])).toThrow(BadRequestException);
+    expect(()=>validateRussianPokerBatch([{...record,drill:{...drill,bonus:{...drill.bonus,stake:7}}}])).toThrow(BadRequestException);
+    const {bonus,stake,...legacy}=drill;
+    expect(validateRussianPokerBatch([{...record,drill:legacy}])[0]).toMatchObject({drill:legacy});
+  });
   it('rejects unsupported modes and invalid records', () => {
     expect(() => validateRussianPokerBatch([{...row,mode:'invalid'}])).toThrow(BadRequestException);
     expect(() => validateRussianPokerBatch([{...row,boxes:[{ outcome: false, payout: 100 }]}])).toThrow(BadRequestException);

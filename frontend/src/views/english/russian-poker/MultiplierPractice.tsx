@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, ChevronDown, Delete, Maximize, Minimize, X } from 'lucide-react';
 import picker from '../poker-dealer/poker-dealer.module.css';
-import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
+import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, gradeBetBonus, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
 import s from './multiplier.module.css';
 import { BONUS_ROWS } from './otium';
 import type { RussianRecord } from './stats';
@@ -16,7 +16,7 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  const [fullscreen,setFullscreen]=useState(false);
  const formId=useId();
  const body=useSyncExternalStore(subscribeToBody,()=>document.body,()=>null);
- const [entry,setEntry]=useState<'coefficient'|'payout'|null>(null);
+ const [entry,setEntry]=useState<'coefficient'|'payout'|'bonus'|null>(null);
  const entryTrigger=useRef<HTMLButtonElement|null>(null);
  const [style,setStyle]=useState<'normal'|'traps'>('normal');
  const started=useRef(Date.now()),saved=useRef(false);
@@ -26,48 +26,53 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  const [q,setQ]=useState<MultiplierQuestion>(()=>nextMultiplierQuestion());
  const [seen,setSeen]=useState<string[]>(()=>[q.item.id]);
  const [hand,setHand]=useState('');
- const [coefficient,setCoefficient]=useState(''),[payout,setPayout]=useState('');
+ const [coefficient,setCoefficient]=useState(''),[payout,setPayout]=useState(''),[bonusInput,setBonusInput]=useState('');
  const [checked,setChecked]=useState(false),[show,setShow]=useState(true);
  const [attempts,setAttempts]=useState(0),[correct,setCorrect]=useState(0);
  const grade=gradeMultiplier(q,coefficient,payout);
+ const sideBonus=gradeBetBonus(q,bonusInput);
+ const ready=!!(hand.trim()&&coefficient&&payout&&(!sideBonus.required||bonusInput));
  const explanation=checked&&(!grade.payoutCorrect||!grade.coefficientCorrect)?explainMultiplication(q.bet,q.item.coefficient):null;
  const handItems=(style==='traps'?TRAP_ITEMS:MULTIPLIER_ITEMS).filter(item=>mode==='bet'||!item.second);
  const handLabel=(item:(typeof handItems)[number])=>item.label+(item.detail?' — '+item.detail:'');
  const chosenHand=handItems.find(item=>item.id===hand);
  const handCorrect=q.item.id===hand;
- const allCorrect=handCorrect&&grade.coefficientCorrect&&grade.payoutCorrect;
- function submit(){if(checked||saved.current||!hand.trim()||!coefficient||!payout)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const now=Date.now();const drill:DrillAttempt={style,kind:mode,...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer:hand,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout)};const id=globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2);recent.current=[{id,drill},...recent.current].slice(0,150);onSave({id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill});}
- function reset(fresh:MultiplierQuestion){setEntry(null);setQ(fresh);setHand('');setCoefficient('');setPayout('');setChecked(false);started.current=Date.now();saved.current=false;}
+ const allCorrect=handCorrect&&grade.coefficientCorrect&&grade.payoutCorrect&&sideBonus.correct;
+ const bonusExplanation=checked&&!sideBonus.correct&&q.bonus?explainMultiplication(q.bonus.stake,q.bonus.coefficient):null;
+ function submit(){if(checked||saved.current||!ready)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const now=Date.now();const drill:DrillAttempt={style,kind:mode,...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer:hand,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout),stake:q.bet,...(q.bonusMode?{bonusMode:q.bonusMode}:{}),...(q.bonus?{bonus:{...q.bonus,enteredProfit:Number(bonusInput||0)}}:{})};const id=globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2);recent.current=[{id,drill},...recent.current].slice(0,150);onSave({id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill});}
+ function reset(fresh:MultiplierQuestion){setEntry(null);setQ(fresh);setHand('');setCoefficient('');setPayout('');setBonusInput('');setChecked(false);started.current=Date.now();saved.current=false;}
  function fresh(kind:'bet'|'bonus',difficulty:'normal'|'traps'){return difficulty==='traps'?nextTrapQuestion(kind,past()):kind==='bet'?nextMultiplierQuestion():nextBonusQuestion();}
  function switchMode(value:'bet'|'bonus'){if(mode===value)return;setMode(value);const question=fresh(value,style);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);}
  function switchStyle(value:'normal'|'traps'){if(style===value)return;setStyle(value);const question=fresh(mode,value);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);if(value==='traps')setShow(false);}
  function next(){if(style==='traps'){reset(nextTrapQuestion(mode,past(),q));return;}if(mode==='bonus'){reset(nextBonusQuestion(q));return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const question=nextMultiplierQuestion(q,remaining);setSeen(remaining.length?[...seen,question.item.id]:[question.item.id]);reset(question);}
  // Touch devices use a numeric pad in the game instead of opening the iOS
  // keyboard, which otherwise resizes and pans the fullscreen dialog.
- function openEntry(field:'coefficient'|'payout',trigger:HTMLButtonElement){
-  if(checked)return;
+ function openEntry(field:'coefficient'|'payout'|'bonus',trigger:HTMLButtonElement){
+  if(checked||(field==='bonus'&&!sideBonus.required))return;
   entryTrigger.current=trigger;
   setEntry(field);
  }
  function enterDigit(key:string){
   if(!entry||checked)return;
-  const update=entry==='coefficient'?setCoefficient:setPayout;
+  const update=entry==='coefficient'?setCoefficient:entry==='bonus'?setBonusInput:setPayout;
   const limit=entry==='coefficient'?4:7;
   update(old=>key==='clear'?'':key==='delete'?old.slice(0,-1):(old+key).slice(0,limit));
  }
+ const bonusBadge=mode==='bet'?<span className={s.bonusBadge}><span>BONUS</span><b>{q.bonus?.stake||'—'}</b>{q.bonus?.mode==='reduced'?<i className={s.bonusChip} data-marker="red" title="Sixth card · reduced bonus" aria-label="Sixth card, reduced bonus">30%</i>:q.bonus?.mode==='exchange'?<i className={s.bonusChip} data-marker="white" title="Exchange · bonus cancelled" aria-label="Cards exchanged, bonus cancelled">×</i>:null}</span>:null;
  const numberPad=<Dialog.Root open={entry!==null} onOpenChange={open=>{if(!open)setEntry(null);}}>
   <Dialog.Portal>
    <Dialog.Overlay className={s.pickerOverlay}/>
    <Dialog.Content className={s.pickerDialog+' '+s.numberDialog} onCloseAutoFocus={event=>{event.preventDefault();entryTrigger.current?.focus({preventScroll:true});}}>
     <div className={s.pickerHeader}><Dialog.Title>Multiplier &amp; profit</Dialog.Title><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label="Закрыть клавиатуру"><X size={20}/></button></Dialog.Close></div>
     <Dialog.Description className={s.visuallyHidden}>Введите множитель и выплату цифрами.</Dialog.Description>
-    <div className={s.entryBet}><span>{mode==='bet'?'BET':'BONUS'}</span><strong>{q.bet}</strong></div>
-    <div className={s.entryFields}>
+    <div className={s.entryBet}><span>{mode==='bet'?'BET':'BONUS'}</span><strong>{q.bet}</strong>{bonusBadge}</div>
+    <div className={s.entryFields} data-bonus={mode==='bet'}>
      <button type="button" aria-pressed={entry==='coefficient'} onClick={()=>setEntry('coefficient')}><small>Multiplier</small><strong>{coefficient||'0'} <span>: 1</span></strong></button>
      <button type="button" aria-pressed={entry==='payout'} onClick={()=>setEntry('payout')}><small>Profit</small><strong>{payout||'0'} <span>chips</span></strong></button>
+     {mode==='bet'&&<button type="button" disabled={!sideBonus.required} aria-pressed={entry==='bonus'} onClick={()=>setEntry('bonus')}><small>Bonus profit</small><strong>{bonusInput||'0'} <span>chips</span></strong></button>}
     </div>
     <div className={s.numberKeys}>{['1','2','3','4','5','6','7','8','9','clear','0','delete'].map(key=><button key={key} type="button" aria-label={key==='delete'?'Удалить цифру':key==='clear'?'Очистить поле':key} onClick={()=>enterDigit(key)}>{key==='delete'?<Delete size={22}/>:key==='clear'?'C':key}</button>)}</div>
-    <div className={s.entryActions}>{entry==='coefficient'&&<button type="button" className={s.secondary} onClick={()=>setEntry('payout')}>Profit →</button>}<Dialog.Close asChild><button type="button" className={picker.primary} onClick={()=>{if(entry==='payout'&&hand.trim()&&coefficient&&payout)submit();}}>Готово</button></Dialog.Close></div>
+    <div className={s.entryActions}>{entry==='coefficient'&&<button type="button" className={s.secondary} onClick={()=>setEntry('payout')}>Profit →</button>}{entry==='payout'&&sideBonus.required&&!bonusInput&&<button type="button" className={s.secondary} onClick={()=>setEntry('bonus')}>Bonus →</button>}<Dialog.Close asChild><button type="button" className={picker.primary} onClick={()=>{if(ready)submit();}}>Готово</button></Dialog.Close></div>
    </Dialog.Content>
   </Dialog.Portal>
  </Dialog.Root>;
@@ -79,13 +84,14 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
     <div className={s.bonusTableHead}><span>Hand</span><span>5 cards</span><span>6 cards</span></div>
     {[...BONUS_ROWS].reverse().map(row=><div key={row.hand} className={s.bonusTableHead}><span>{handName(row.hand).en}</span><b>{show?row.full+':1':'—'}</b><b>{show?row.reduced+':1':'—'}</b></div>)}<small>Exchange: bonus cancelled.</small>
    </>:[...MULTIPLIER_ITEMS].sort((a,b)=>b.coefficient-a.coefficient).map(item=><div key={item.id} className={s.refRow}><span>{item.label}{item.detail&&<small>{item.detail}</small>}</span><b>{show?item.coefficient+':1':'—'}</b></div>)}</div>
+   {mode==='bet'&&<div className={s.refList}><strong>BONUS coefficients</strong><div className={s.bonusTableHead}><span>Hand</span><span>5 cards</span><span>6 cards</span></div>{[...BONUS_ROWS].reverse().map(row=><div key={row.hand} className={s.bonusTableHead}><span>{handName(row.hand).en}</span><b>{show?row.full+':1':'—'}</b><b>{show?row.reduced+':1':'—'}</b></div>)}<small>Exchange: bonus cancelled.</small></div>}
   </div>
  </details>;
  // Use the same cards in the table and in the chooser, so the active hand
  // stays visible even when the sheet covers the table on a small screen.
  const cards=<div className={s.cards} aria-label="Player cards">{q.cards.map(c=><span key={c} className={s.card} data-red={['h','d'].includes(c[1])} aria-label={c}><b>{c[0]==='T'?'10':c[0]}</b><span>{SUITS[c[1]]}</span></span>)}</div>;
- const actionButton=<button className={picker.primary+' '+s.actionButton} type="submit" form={formId} disabled={!checked&&(!hand.trim()||!coefficient||!payout)}>
-  {checked&&<strong className={s.actionResult} data-correct={allCorrect}>{allCorrect?'Correct':!grade.payoutCorrect?'Profit: '+grade.expected+' · Review':'Review your answers'}</strong>}
+ const actionButton=<button className={picker.primary+' '+s.actionButton} type="submit" form={formId} disabled={!checked&&!ready}>
+  {checked&&<strong className={s.actionResult} data-correct={allCorrect}>{allCorrect?'Correct':!grade.payoutCorrect?'Profit: '+grade.expected+' · Review':!sideBonus.correct?'Bonus: '+sideBonus.expected+' · Review':'Review your answers'}</strong>}
   <span>{checked?'Next question':'Check'}</span>
  </button>;
  const exercise=<form id={formId} className={s.training+(fullscreen?'':' '+s.inlineTraining)} onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
@@ -96,8 +102,9 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
      <div className={s.modeTabs} aria-label="Сложность"><button type="button" aria-pressed={style==='normal'} onClick={()=>switchStyle('normal')}>Обычный</button><button type="button" aria-pressed={style==='traps'} onClick={()=>switchStyle('traps')}>Ловушки · адаптивный</button></div>
     </div>
     <div className={s.board}>
-     <div className={s.boardHead}><span>{mode==='bonus'?'BEST HAND · BONUS':'PLAYER HAND'}</span><span className={s.bet}><span aria-hidden="true">◉</span> {mode==='bet'?'BET':'BONUS'} <b>{q.bet}</b></span></div>
+     <div className={s.boardHead}><span>{mode==='bonus'?'BEST HAND · BONUS':'PLAYER HAND'}</span><span className={s.bet}><span aria-hidden="true">◉</span> {mode==='bet'?'BET':'BONUS'} <b>{q.bet}</b></span>{bonusBadge}</div>
      {cards}
+     {mode==='bet'&&q.cards.length===6&&!sideBonus.required&&<small className={s.boardNote}>Sixth card purchased</small>}
      {checked&&<div className={s.boardResult}><strong>{q.item.label}</strong>{q.item.detail&&<small>{q.item.detail}</small>}</div>}
      {mode==='bonus'&&<small className={s.boardNote}>{q.bonusMode==='exchange'?'Cards exchanged':q.bonusMode==='reduced'?'Sixth card purchased':'No exchange'}</small>}
     </div>
@@ -111,7 +118,7 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
          <div className={s.pickerHeader}><Dialog.Title>Combination</Dialog.Title><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label="Закрыть список"><X size={20}/></button></Dialog.Close></div>
          <Dialog.Description className={s.pickerHint}>Select the player’s hand</Dialog.Description>
          <div className={s.pickerBoard}>
-          <div className={s.boardHead}><span>{mode==='bonus'?'BEST HAND · BONUS':'PLAYER HAND'}</span><span className={s.bet}>{mode==='bet'?'BET':'BONUS'} <b>{q.bet}</b></span></div>
+          <div className={s.boardHead}><span>{mode==='bonus'?'BEST HAND · BONUS':'PLAYER HAND'}</span><span className={s.bet}>{mode==='bet'?'BET':'BONUS'} <b>{q.bet}</b></span>{bonusBadge}</div>
           {cards}
          </div>
          <div className={s.choiceList}>{handItems.map(item=><Dialog.Close asChild key={item.id}><button type="button" className={s.choice} aria-pressed={hand===item.id} onClick={()=>setHand(item.id)}><span><strong>{item.label}</strong>{item.detail&&<small>{item.detail}</small>}</span>{hand===item.id&&<Check size={18} aria-hidden="true"/>}</button></Dialog.Close>)}</div>
@@ -122,11 +129,13 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
      </div>
      <div className={s.numericField}><span className={s.fieldLabel}>Multiplier <small>Ratio</small></span><div className={s.field} data-correct={checked?grade.coefficientCorrect:undefined}><input aria-label="Multiplier" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={coefficient} disabled={checked} onChange={e=>setCoefficient(e.target.value.replace(/\D/g,'').slice(0,4))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked} data-empty={!coefficient} aria-label={'Multiplier: '+(coefficient||'0')} onClick={e=>openEntry('coefficient',e.currentTarget)}>{coefficient||'0'}</button><span>: 1</span></div></div>
      <div className={s.numericField}><span className={s.fieldLabel}>Profit <small>{mode==='bet'?'BET only':'BONUS only'}</small></span><div className={s.field} data-correct={checked?grade.payoutCorrect:undefined}><input aria-label="Profit" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={payout} disabled={checked} onChange={e=>setPayout(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked} data-empty={!payout} aria-label={'Profit: '+(payout||'0')} onClick={e=>openEntry('payout',e.currentTarget)}>{payout||'0'}</button><span>chips</span></div></div>
+     {mode==='bet'&&<div className={s.bonusField+' '+s.numericField}><span className={s.fieldLabel}>Bonus profit <small>{sideBonus.required?'BONUS only':'No bonus'}</small></span><div className={s.field} data-correct={checked&&sideBonus.required?sideBonus.correct:undefined}><input aria-label="Bonus profit" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={sideBonus.required?bonusInput:'0'} disabled={checked||!sideBonus.required} onChange={e=>setBonusInput(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked||!sideBonus.required} data-empty={!bonusInput} aria-label={'Bonus profit: '+(bonusInput||'0')} onClick={e=>openEntry('bonus',e.currentTarget)}>{bonusInput||'0'}</button><span>chips</span></div></div>}
     </div>
     {numberPad}
-    {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?'Correct':'Review your answers'}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span>{q.trap&&<small>Тип ловушки: {TRAP_LABELS[q.trap]}{!handCorrect?' · твой ответ: '+TRAP_ITEMS.find(i=>i.id===hand)?.label:''}</small>}</div>}
+    {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?'Correct':'Review your answers'}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span>{mode==='bet'&&q.bonus&&q.bonus.stake>0&&<small className={s.bonusFeedback} data-correct={sideBonus.correct}>BONUS: {q.bonus.stake} × {q.bonus.coefficient} = {sideBonus.expected}{q.bonus.mode==='exchange'?' · Exchange · cancelled':''}</small>}{q.trap&&<small>Тип ловушки: {TRAP_LABELS[q.trap]}{!handCorrect?' · твой ответ: '+TRAP_ITEMS.find(i=>i.id===hand)?.label:''}</small>}</div>}
     {explanation&&<div className={s.mathHelp}><strong>Как посчитать в уме</strong><p>{explanation.method}</p><ol>{explanation.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}
-    <details className={s.instructions}><summary>Instructions <ChevronDown size={14} aria-hidden="true"/></summary><p>{mode==='bet'?'Assume the player wins. Calculate profit before any table limit, not the returned stake.':'Calculate the bonus payout using the best hand and purchase history. Do not include the original bonus stake.'} Select the hand and say the payout aloud in English.</p></details>
+    {bonusExplanation&&<div className={s.mathHelp}><strong>Как посчитать BONUS</strong><p>{bonusExplanation.method}</p><ol>{bonusExplanation.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}
+    <details className={s.instructions}><summary>Instructions <ChevronDown size={14} aria-hidden="true"/></summary><p>{mode==='bet'?'Assume the player wins. Calculate BET profit and, if present, BONUS profit separately. Do not include returned stakes. Red marker: sixth card, reduced bonus. White marker: exchange, bonus cancelled.':'Calculate the bonus payout using the best hand and purchase history. Do not include the original bonus stake.'} Select the hand and say the payout aloud in English.</p></details>
    </section>
    <aside className={s.guide}>{reference}</aside>
   </div>

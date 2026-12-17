@@ -33,7 +33,18 @@ export function validateRussianPokerBatch(value: unknown) {
       const d=r.drill;
       const key=(v:unknown):v is string=>typeof v==='string'&&/^[a-zA-Z0-9-]{1,40}$/.test(v);
       if(!object(d)||!['normal','traps'].includes(String(d.style))||!['bet','bonus'].includes(String(d.kind))||!key(d.expected)||!key(d.answer)||(d.trap!==undefined&&!key(d.trap))||![d.coefficient,d.enteredCoefficient,d.profit,d.enteredProfit].every(v=>num(v,9999999)))return invalid();
-      drill={style:d.style,kind:d.kind,expected:d.expected,answer:d.answer,coefficient:d.coefficient,enteredCoefficient:d.enteredCoefficient,profit:d.profit,enteredProfit:d.enteredProfit,...(d.trap===undefined?{}:{trap:d.trap})};
+      if(d.stake!==undefined&&!num(d.stake,9999999))return invalid();
+      if(d.bonusMode!==undefined&&!['full','reduced','exchange'].includes(String(d.bonusMode)))return invalid();
+      let bonus:unknown;
+      if(d.bonus!==undefined){
+        const b=d.bonus;
+        if(!object(b)||!num(b.stake,10)||![0,5,10].includes(b.stake)||!['none','full','reduced','exchange'].includes(String(b.mode))||
+           !num(b.coefficient,9999999)||!num(b.profit,9999999)||!num(b.enteredProfit,9999999)||b.profit!==b.stake*b.coefficient||
+           (b.stake===0?(b.mode!=='none'||b.coefficient!==0||b.enteredProfit!==0):(b.mode==='none'||(b.mode==='exchange'&&b.coefficient!==0))))return invalid();
+        if(d.kind!=='bet')return invalid();
+        bonus={stake:b.stake,mode:b.mode,coefficient:b.coefficient,profit:b.profit,enteredProfit:b.enteredProfit};
+      }
+      drill={style:d.style,kind:d.kind,expected:d.expected,answer:d.answer,coefficient:d.coefficient,enteredCoefficient:d.enteredCoefficient,profit:d.profit,enteredProfit:d.enteredProfit,...(d.trap===undefined?{}:{trap:d.trap}),...(d.stake===undefined?{}:{stake:d.stake}),...(d.bonusMode===undefined?{}:{bonusMode:d.bonusMode}),...(bonus?{bonus}:{})};
     }
     return { ...(drill ? { drill } : {}), ...(simulation ? { simulation } : {}), id: r.id, date: r.date, durationMs: r.durationMs, mode: r.mode, dealerCorrect: r.dealerCorrect, boxes, ...(r.focus === undefined ? {} : { focus: r.focus }) };
   });

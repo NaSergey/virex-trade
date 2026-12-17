@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { HANDS,rankHand,multiplier } from './model';
 import { BONUS_ROWS } from './otium';
-import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,explainMultiplication,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
+import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,explainMultiplication,gradeBetBonus,withBetBonus,drillBonusCorrect,drillPerfect,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
 describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
@@ -138,5 +138,56 @@ describe('Mental multiplication explanations',()=>{
    }
    expect(explanation.steps.at(-1)?.endsWith('= '+explanation.result)).toBe(true);
   }
+ });
+});
+
+describe('Independent BET and side BONUS variations',()=>{
+ const item=MULTIPLIER_ITEMS.find(i=>i.id==='royal-straight-flush')!;
+ const question={item,bet:50,cards:item.example.split(' '),kind:'bet' as const};
+ it('also generates sixth cards for ordinary single combinations without changing the answer',()=>{
+  let six=0,five=0;
+  for(let i=0;i<150;i++){
+   const q=nextMultiplierQuestion(undefined,['straight']);
+   const rank=rankHand(q.cards);
+   expect(rank.hand).toBe('straight');expect(rank.second).toBeNull();
+   if(q.cards.length===6)six++;else five++;
+  }
+  expect(six).toBeGreaterThan(0);expect(five).toBeGreaterThan(0);
+ });
+ it('uses the best hand only and the 30% six-card table',()=>{
+  const q=withBetBonus(question,[],()=>0);
+  expect(q.bonus).toEqual({stake:5,mode:'reduced',coefficient:300,profit:1500});
+  expect(gradeMultiplier(q,'150','7500').payoutCorrect).toBe(true);
+  expect(gradeBetBonus(q,'').correct).toBe(false);
+  expect(gradeBetBonus(q,'5000').correct).toBe(false);
+  expect(gradeBetBonus(q,'1500')).toEqual({expected:1500,required:true,correct:true});
+ });
+ it('generates no bonus, full bonus and exchanged/cancelled bonus',()=>{
+  const straight=MULTIPLIER_ITEMS.find(i=>i.id==='straight')!;
+  const q={item:straight,bet:50,cards:straight.example.split(' ')};
+  expect(withBetBonus(q,[],()=>.99).bonus).toEqual({stake:0,mode:'none',coefficient:0,profit:0});
+  expect(withBetBonus(q,[],()=>0).bonus).toEqual({stake:5,mode:'full',coefficient:25,profit:125});
+  const values=[0,.99,0];const exchanged=withBetBonus(q,[],()=>values.shift()??0);
+  expect(exchanged.bonus).toEqual({stake:5,mode:'exchange',coefficient:0,profit:0});
+  expect(gradeBetBonus(exchanged,'').correct).toBe(false);
+  expect(gradeBetBonus(exchanged,'0').correct).toBe(true);
+  expect(gradeBetBonus(withBetBonus(q,[],()=>.99),'').correct).toBe(true);
+ });
+ it('records bonus correctness independently of BET and ignores legacy records without bonus',()=>{
+  const base={style:'traps' as const,kind:'bet' as const,expected:item.id,answer:item.id,stake:50,coefficient:150,enteredCoefficient:150,profit:7500,enteredProfit:7500};
+  expect(drillBonusCorrect(base)).toBeUndefined();
+  expect(drillPerfect(base)).toBe(true);
+  const d={...base,bonus:{...withBetBonus(question,[],()=>0).bonus!,enteredProfit:5000}};
+  expect(drillBonusCorrect(d)).toBe(false);
+  expect(drillPerfect(d)).toBe(false);
+  expect(drillPerfect({...d,bonus:{...d.bonus,enteredProfit:1500}})).toBe(true);
+ });
+ it('increases side bonus exposure after bonus-only mistakes without changing BET correctness',()=>{
+  const bonus=withBetBonus(question,[],()=>0).bonus!;
+  const attempt={style:'traps' as const,kind:'bet' as const,expected:item.id,answer:item.id,coefficient:150,enteredCoefficient:150,stake:50,profit:7500,enteredProfit:7500,bonus:{...bonus,enteredProfit:0}};
+  const history=Array(30).fill(attempt);
+  const run=(h:typeof history)=>Array.from({length:100},(_,i)=>withBetBonus(question,h,()=>i/100).bonus!.stake>0).filter(Boolean).length;
+  expect(run(history)).toBeGreaterThan(run([]));
+  expect(run(history.map(d=>({...d,bonus:{...d.bonus,enteredProfit:d.bonus.profit}})))).toBe(run([]));
  });
 });

@@ -220,3 +220,25 @@
     padding:6px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
   }
 }
+
+/* Independent BET/BONUS amounts and the real Otium purchase markers. */
+.bonusBadge { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font:600 .75rem/1.2 var(--font-mono); }
+.bonusBadge > b { font-size:1rem; font-variant-numeric:tabular-nums; }
+.bonusChip { display:inline-grid; place-items:center; width:26px; height:26px; box-sizing:border-box; border:2px dashed #f6e6da; border-radius:50%!important; font:700 .62rem/1 var(--font-mono); font-style:normal; }
+.bonusChip[data-marker=red] { background:#b72235; color:#fff; }
+.bonusChip[data-marker=white] { background:#f7f6ed; color:#303030; border-color:#9e9c8e; }
+.bonusField { grid-column:1/-1; }
+.entryBet { flex-wrap:wrap; }
+.entryBet .bonusBadge { margin-inline-start:auto; }
+.entryFields[data-bonus=true] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.entryFields[data-bonus=true] button { padding-inline:5px; }
+.entryFields button:disabled { opacity:.55; cursor:default; }
+.feedback .bonusFeedback[data-correct=true] { color:#65be8e; }
+.feedback .bonusFeedback[data-correct=false] { color:#dc6870; }
+@container (min-width:560px) {
+ .inputs:has(.bonusField) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .bonusField { grid-column:auto; }
+}
+@media(max-width:350px) {
+ .entryFields[data-bonus=true] button strong span { display:block; }
+}
