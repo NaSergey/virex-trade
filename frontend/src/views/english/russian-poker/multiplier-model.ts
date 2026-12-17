@@ -79,8 +79,8 @@ export function nextBonusQuestion(previous?:MultiplierQuestion,rng=Math.random):
 }
 export function gradeMultiplier(q:MultiplierQuestion,coefficient:string,payout:string) {
  const expected=q.bet*q.item.coefficient;
- return {coefficientCorrect:coefficient.trim()!==''&&Number(coefficient)===q.item.coefficient,
- payoutCorrect:payout.trim()!==''&&Number(payout)===expected,expected};
+ return {coefficientCorrect:Number(coefficient)===q.item.coefficient,
+ payoutCorrect:Number(payout)===expected,expected};
 }
 
 export type MentalMultiplication = { method:string; steps:string[]; result:number };
@@ -168,24 +168,24 @@ export type DrillAttempt={style:'normal'|'traps';kind:'bet'|'bonus';trap?:string
 
 export function drillBonusCorrect(d:DrillAttempt):boolean|undefined{
  if(d.kind==='bonus')return d.profit===d.enteredProfit;
- if(d.bonus&&d.bonus.stake>0)return d.bonus.profit===d.bonus.enteredProfit;
+ if(d.bonus&&d.bonus.stake>0&&d.bonus.mode!=='exchange')return d.bonus.profit===d.bonus.enteredProfit;
  return undefined;
 }
 export function drillBonusCoefficientCorrect(d:DrillAttempt):boolean|undefined{
  if(d.kind==='bonus')return d.coefficient===d.enteredCoefficient;
- if(d.bonus&&d.bonus.stake>0&&d.bonus.enteredCoefficient!==undefined)return d.bonus.coefficient===d.bonus.enteredCoefficient;
+ if(d.bonus&&d.bonus.stake>0&&d.bonus.mode!=='exchange'&&d.bonus.enteredCoefficient!==undefined)return d.bonus.coefficient===d.bonus.enteredCoefficient;
  return undefined;
 }
 export function drillPerfect(d:DrillAttempt):boolean{
  return d.expected===d.answer&&d.coefficient===d.enteredCoefficient&&d.profit===d.enteredProfit&&drillBonusCorrect(d)!==false&&drillBonusCoefficientCorrect(d)!==false;
 }
 export function gradeBetBonus(q:MultiplierQuestion,value:string){
- const expected=q.bonus?.profit??0,required=(q.bonus?.stake??0)>0;
- return {expected,required,correct:!required||(value.trim()!==''&&Number(value)===expected)};
+ const expected=q.bonus?.profit??0,required=(q.bonus?.stake??0)>0&&q.bonus?.mode!=='exchange';
+ return {expected,required,correct:!required||Number(value)===expected};
 }
 export function gradeBonusMultiplier(q:MultiplierQuestion,value:string){
- const expected=q.bonus?.coefficient??0,required=(q.bonus?.stake??0)>0;
- return {expected,required,correct:!required||(value.trim()!==''&&Number(value)===expected)};
+ const expected=q.bonus?.coefficient??0,required=(q.bonus?.stake??0)>0&&q.bonus?.mode!=='exchange';
+ return {expected,required,correct:!required||Number(value)===expected};
 }
 const attemptStake=(a:DrillAttempt)=>a.stake??(a.coefficient>0?a.profit/a.coefficient:undefined);
 function arithmeticWrong(a:DrillAttempt):boolean{

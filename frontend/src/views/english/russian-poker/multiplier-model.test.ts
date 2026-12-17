@@ -169,7 +169,8 @@ describe('Independent BET and side BONUS variations',()=>{
   expect(withBetBonus(q,[],()=>0).bonus).toEqual({stake:5,mode:'full',coefficient:25,profit:125});
   const values=[0,.99,0];const exchanged=withBetBonus(q,[],()=>values.shift()??0);
   expect(exchanged.bonus).toEqual({stake:5,mode:'exchange',coefficient:0,profit:0});
-  expect(gradeBetBonus(exchanged,'').correct).toBe(false);
+  expect(gradeBetBonus(exchanged,'')).toEqual({expected:0,required:false,correct:true});
+  expect(gradeBonusMultiplier(exchanged,'')).toEqual({expected:0,required:false,correct:true});
   expect(gradeBetBonus(exchanged,'0').correct).toBe(true);
   expect(gradeBetBonus(withBetBonus(q,[],()=>.99),'').correct).toBe(true);
  });
@@ -212,5 +213,29 @@ describe('Combined BET + BONUS with independent bonus multiplier',()=>{
   const wrong={...base,bonus:{...base.bonus,enteredCoefficient:1000}};
   expect(drillBonusCorrect(wrong)).toBe(true);expect(drillBonusCoefficientCorrect(wrong)).toBe(false);expect(drillPerfect(wrong)).toBe(false);
   expect(drillPerfect({...wrong,bonus:{...wrong.bonus,enteredCoefficient:300}})).toBe(true);
+ });
+});
+
+describe('Blank numeric inputs are zero',()=>{
+ it('accepts blank coefficient and profit for a zero payout, but not a positive payout',()=>{
+  const item=TRAP_ITEMS.find(i=>i.id==='noGame')!;
+  expect(gradeMultiplier({item,bet:160,cards:[]},'','')).toEqual({coefficientCorrect:true,payoutCorrect:true,expected:0});
+  const flush=MULTIPLIER_ITEMS.find(i=>i.id==='flush')!;
+  expect(gradeMultiplier({item:flush,bet:160,cards:[]},'','')).toEqual({coefficientCorrect:false,payoutCorrect:false,expected:800});
+ });
+ it('treats blank active bonus fields as zero, while preserving wrong answers on payable bonuses',()=>{
+  const pair=MULTIPLIER_ITEMS.find(i=>i.id==='pair')!;
+  const q={item:pair,bet:50,cards:pair.example.split(' '),bonus:{stake:5,mode:'full' as const,coefficient:0,profit:0}};
+  expect(gradeBetBonus(q,'')).toEqual({expected:0,required:true,correct:true});
+  expect(gradeBonusMultiplier(q,'')).toEqual({expected:0,required:true,correct:true});
+  const payable={...q,bonus:{stake:5,mode:'full' as const,coefficient:50,profit:250}};
+  expect(gradeBetBonus(payable,'').correct).toBe(false);
+  expect(gradeBonusMultiplier(payable,'').correct).toBe(false);
+ });
+ it('does not include a cancelled side bonus in bonus accuracy',()=>{
+  const d={style:'normal' as const,kind:'bet' as const,expected:'flush',answer:'flush',coefficient:5,enteredCoefficient:5,profit:800,enteredProfit:800,bonus:{stake:10,mode:'exchange' as const,coefficient:0,profit:0,enteredProfit:0}};
+  expect(drillBonusCorrect(d)).toBeUndefined();
+  expect(drillBonusCoefficientCorrect(d)).toBeUndefined();
+  expect(drillPerfect(d)).toBe(true);
  });
 });
