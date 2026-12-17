@@ -31,6 +31,11 @@ describe('Russian poker learning history', () => {
     const {bonus,stake,combined,...legacy}=drill;
     expect(validateRussianPokerBatch([{...record,drill:legacy}])[0]).toMatchObject({drill:legacy});
   });
+  it('preserves skipped combinations as errors without rejecting the record', () => {
+    const drill={style:'traps',kind:'bet',expected:'noGame',answer:'unanswered',coefficient:0,enteredCoefficient:0,profit:0,enteredProfit:0};
+    const record={...row,mode:'multiplier',boxes:[{hand:false,outcome:true,payout:true}],drill};
+    expect(validateRussianPokerBatch([record])[0]).toMatchObject({drill,boxes:record.boxes});
+  });
   it('rejects unsupported modes and invalid records', () => {
     expect(() => validateRussianPokerBatch([{...row,mode:'invalid'}])).toThrow(BadRequestException);
     expect(() => validateRussianPokerBatch([{...row,boxes:[{ outcome: false, payout: 100 }]}])).toThrow(BadRequestException);

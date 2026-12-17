@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { HANDS,rankHand,multiplier } from './model';
 import { BONUS_ROWS } from './otium';
-import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,explainMultiplication,gradeBetBonus,gradeBonusMultiplier,withBetBonus,drillBonusCorrect,drillBonusCoefficientCorrect,drillPerfect,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
+import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,recordedHandAnswer,UNANSWERED_HAND,explainMultiplication,gradeBetBonus,gradeBonusMultiplier,withBetBonus,drillBonusCorrect,drillBonusCoefficientCorrect,drillPerfect,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
 describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
@@ -237,5 +237,15 @@ describe('Blank numeric inputs are zero',()=>{
   expect(drillBonusCorrect(d)).toBeUndefined();
   expect(drillBonusCoefficientCorrect(d)).toBeUndefined();
   expect(drillPerfect(d)).toBe(true);
+ });
+});
+
+describe('Manual check without a combination',()=>{
+ it('records an omitted hand as a distinct incorrect answer even for No game',()=>{
+  expect(recordedHandAnswer('')).toBe(UNANSWERED_HAND);
+  expect(recordedHandAnswer('noGame')).toBe('noGame');
+  const d={style:'traps' as const,kind:'bet' as const,expected:'noGame',answer:recordedHandAnswer(''),coefficient:0,enteredCoefficient:0,profit:0,enteredProfit:0};
+  expect(drillPerfect(d)).toBe(false);
+  expect(drillPerfect({...d,answer:'noGame'})).toBe(true);
  });
 });

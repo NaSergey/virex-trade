@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RussianRecord } from '../russian-poker/stats';
+import { perfect, type RussianRecord } from '../russian-poker/stats';
+import { UNANSWERED_HAND } from '../russian-poker/multiplier-model';
 import { PUBLIC_RUSSIAN_HISTORY_KEY, readPublicRussianHistory, savePublicRussianRound } from './public-russian-history';
 import { PUBLIC_HISTORY_KEY } from './public-history';
 
@@ -33,6 +34,13 @@ describe('public Russian multiplier history',()=>{
   const extended={...record,drill};
   savePublicRussianRound(local,[],extended);
   expect(readPublicRussianHistory(local)).toEqual([extended]);
+ });
+ it('persists an entirely unanswered round as a mistake instead of discarding it',()=>{
+  const local=storage(),record=round('empty',1);
+  const undone={...record,boxes:[{hand:false,outcome:true,payout:false}],drill:{...record.drill!,answer:UNANSWERED_HAND,enteredCoefficient:0,enteredProfit:0}};
+  expect(savePublicRussianRound(local,[],undone)).toEqual([undone]);
+  expect(readPublicRussianHistory(local)).toEqual([undone]);
+  expect(perfect(undone)).toBe(false);
  });
  it('ignores malformed and non-multiplier records',()=>{
   const local=storage(),valid=round('valid',1);

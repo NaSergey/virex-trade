@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { MultiplierPractice } from '../russian-poker/MultiplierPractice';
-import { TRAP_ITEMS, TRAP_LABELS, drillBonusCorrect, drillBonusCoefficientCorrect, drillPerfect } from '../russian-poker/multiplier-model';
+import { TRAP_ITEMS, TRAP_LABELS, UNANSWERED_HAND, drillBonusCorrect, drillBonusCoefficientCorrect, drillPerfect } from '../russian-poker/multiplier-model';
 import { merge, perfect, timeLabel, type RussianRecord } from '../russian-poker/stats';
 import type { PublicLocale } from './public-copy';
 import { PUBLIC_RUSSIAN_HISTORY_KEY, readPublicRussianHistory, savePublicRussianRound } from './public-russian-history';
@@ -54,7 +54,7 @@ export function PublicRussianDealer({locale}:{locale:PublicLocale}){
   const attempts=drills.filter(d=>d.expected===item.id);
   return {item,total:attempts.length,errors:attempts.filter(d=>!drillPerfect(d)).length};
  }).filter(row=>row.errors>0).sort((a,b)=>b.errors-a.errors||b.errors/b.total-a.errors/a.total).slice(0,5);
- const name=(id:string)=>TRAP_ITEMS.find(item=>item.id===id)?.label??id;
+ const name=(id:string)=>id===UNANSWERED_HAND?({en:'No answer',ru:'Не выбрано',ka:'პასუხი არ არის'}[locale]):TRAP_ITEMS.find(item=>item.id===id)?.label??id;
  const metric=(label:string,value:string|number)=><div className={s.statMetric} key={label}><small>{label}</small><strong>{value}</strong></div>;
  return <section className={p.russianPage}>
   <details className={s.statistics+' '+p.russianStats}>

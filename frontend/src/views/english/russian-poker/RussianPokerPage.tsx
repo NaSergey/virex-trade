@@ -3,7 +3,7 @@
 import { ChartNoAxesColumnIncreasing, Spade } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { MultiplierPractice } from './MultiplierPractice';
-import { TRAP_ITEMS, TRAP_LABELS, drillBonusCorrect, drillBonusCoefficientCorrect, drillPerfect } from './multiplier-model';
+import { TRAP_ITEMS, TRAP_LABELS, UNANSWERED_HAND, drillBonusCorrect, drillBonusCoefficientCorrect, drillPerfect } from './multiplier-model';
 import { timeLabel, type RussianRecord } from './stats';
 import { useRussianHistory } from './use-history';
 import s from '../poker-dealer/poker-dealer.module.css';
@@ -12,7 +12,7 @@ import r from './russian-poker.module.css';
 function Stats({ history, pending, status, retry }: { history: RussianRecord[]; pending: number; status: string; retry: () => void }) {
   const drills=history.filter(row=>row.mode==='multiplier'&&row.drill);
   const attempts=drills.map(row=>row.drill!);
-  const label=(id:string)=>{const item=TRAP_ITEMS.find(i=>i.id===id);return item?item.label+(item.detail?' · '+item.detail:''):id;};
+  const label=(id:string)=>{if(id===UNANSWERED_HAND)return 'Не выбрано';const item=TRAP_ITEMS.find(i=>i.id===id);return item?item.label+(item.detail?' · '+item.detail:''):id;};
   const confusions:Record<string,{expected:string;answer:string;count:number}>={};
   for(const d of attempts)if(d.expected!==d.answer){const key=d.expected+'→'+d.answer;confusions[key]??={expected:d.expected,answer:d.answer,count:0};confusions[key].count++;}
   const times=drills.map(row=>row.durationMs).sort((a,b)=>a-b);

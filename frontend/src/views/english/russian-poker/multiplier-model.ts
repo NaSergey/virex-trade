@@ -164,6 +164,10 @@ const TRAPS:Record<string,string[]>={
  six:['Qh Qd 8c 8h 3c 3d','5s 6d 7c 8h 9s 9d','As Ad Ac 6h 6s 2c','As Ad 9c 9h 2s 7d','As 2d 3h 4c 5s 6d','4c 4d 4s 8c 8d 8h','As Ks Qh Jd Tc 2s'],
  royal:['As Ks Qs Js 9s','As Ks Qs Js Th','As Ks Qs Js Ts','5s 6s 7s 8s Ts','5s 6s 7s 8s 9s','As Ks Qs Js Ts 9s'],
 };
+// A skipped selection is not the valid No game combination. Use a stable
+// identifier accepted by existing local and server statistics validators.
+export const UNANSWERED_HAND='unanswered';
+export function recordedHandAnswer(value:string):string{return value.trim()||UNANSWERED_HAND;}
 export type DrillAttempt={style:'normal'|'traps';kind:'bet'|'bonus';trap?:string;expected:string;answer:string;coefficient:number;enteredCoefficient:number;profit:number;enteredProfit:number;stake?:number;bonusMode?:BonusMode;bonus?:BonusAttempt;combined?:boolean};
 
 export function drillBonusCorrect(d:DrillAttempt):boolean|undefined{

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, ChevronDown, Delete, Maximize, Minimize, X } from 'lucide-react';
 import picker from '../poker-dealer/poker-dealer.module.css';
-import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, gradeBetBonus, gradeBonusMultiplier, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
+import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, gradeBetBonus, gradeBonusMultiplier, recordedHandAnswer, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
 import s from './multiplier.module.css';
 import { BONUS_ROWS } from './otium';
 import type { RussianRecord } from './stats';
@@ -46,17 +46,17 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  const bonusMultiplier=gradeBonusMultiplier(q,bonusCoefficient);
  // Empty numeric fields are intentional zeroes on manual Check. Automatic
  // submission waits until all editable fields are explicitly completed.
- const ready=!!hand.trim();
- const autoReady=ready&&!!(coefficient&&payout&&(!sideBonus.required||(bonusInput&&bonusCoefficient)));
+ const autoReady=!!(hand.trim()&&coefficient&&payout&&(!sideBonus.required||(bonusInput&&bonusCoefficient)));
  const inactiveBonusLabel=q.bonus?.mode==='exchange'?'Cancelled':'No bonus';
  const explanation=checked&&(!grade.payoutCorrect||!grade.coefficientCorrect)?explainMultiplication(q.bet,q.item.coefficient):null;
  const handItems=(style==='traps'?TRAP_ITEMS:MULTIPLIER_ITEMS).filter(item=>betMode||!item.second);
  const handLabel=(item:(typeof handItems)[number])=>item.label+(item.detail?' — '+item.detail:'');
  const chosenHand=handItems.find(item=>item.id===hand);
- const handCorrect=q.item.id===hand;
+ const answer=recordedHandAnswer(hand);
+ const handCorrect=q.item.id===answer;
  const allCorrect=handCorrect&&grade.coefficientCorrect&&grade.payoutCorrect&&sideBonus.correct&&bonusMultiplier.correct;
  const bonusExplanation=checked&&(!sideBonus.correct||!bonusMultiplier.correct)&&q.bonus?explainMultiplication(q.bonus.stake,q.bonus.coefficient):null;
- function submit(){if(checked||saved.current||!ready)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const now=Date.now();const drill:DrillAttempt={style,kind:betMode?'bet':'bonus',...(mode==='combined'?{combined:true}:{}),...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer:hand,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout),stake:q.bet,...(q.bonusMode?{bonusMode:q.bonusMode}:{}),...(q.bonus?{bonus:{...q.bonus,enteredProfit:sideBonus.required?Number(bonusInput):0,...(sideBonus.required?{enteredCoefficient:Number(bonusCoefficient)}:{})}}:{})};const id=globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2);recent.current=[{id,drill},...recent.current].slice(0,150);onSave({id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill});}
+ function submit(){if(checked||saved.current)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const now=Date.now();const drill:DrillAttempt={style,kind:betMode?'bet':'bonus',...(mode==='combined'?{combined:true}:{}),...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout),stake:q.bet,...(q.bonusMode?{bonusMode:q.bonusMode}:{}),...(q.bonus?{bonus:{...q.bonus,enteredProfit:sideBonus.required?Number(bonusInput):0,...(sideBonus.required?{enteredCoefficient:Number(bonusCoefficient)}:{})}}:{})};const id=globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2);recent.current=[{id,drill},...recent.current].slice(0,150);onSave({id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill});}
  function reset(fresh:MultiplierQuestion){setEntry(null);setQ(fresh);setHand('');setCoefficient('');setPayout('');setBonusInput('');setBonusCoefficient('');setChecked(false);started.current=Date.now();saved.current=false;}
  function fresh(kind:'bet'|'bonus'|'combined',difficulty:'normal'|'traps'){return difficulty==='traps'?nextTrapQuestion(kind==='bonus'?'bonus':'bet',past(),undefined,Math.random,kind==='combined'):kind==='bonus'?nextBonusQuestion():nextMultiplierQuestion(undefined,undefined,Math.random,kind==='combined');}
  function switchMode(value:'bet'|'bonus'|'combined'){if(mode===value)return;setMode(value);const question=fresh(value,style);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);}
@@ -108,7 +108,7 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  // Use the same cards in the table and in the chooser, so the active hand
  // stays visible even when the sheet covers the table on a small screen.
  const cards=<div className={s.cards} aria-label="Player cards">{q.cards.map(c=><span key={c} className={s.card} data-red={['h','d'].includes(c[1])} aria-label={c}><b>{c[0]==='T'?'10':c[0]}</b><span>{SUITS[c[1]]}</span></span>)}</div>;
- const actionButton=<button className={picker.primary+' '+s.actionButton} type="submit" form={formId} disabled={!checked&&!ready}>
+ const actionButton=<button className={picker.primary+' '+s.actionButton} type="submit" form={formId}>
   {checked&&<strong className={s.actionResult} data-correct={allCorrect}>{allCorrect?'Correct':!grade.payoutCorrect?'Profit: '+grade.expected+' · Review':!bonusMultiplier.correct?'Bonus × '+bonusMultiplier.expected+' · Review':!sideBonus.correct?'Bonus: '+sideBonus.expected+' · Review':'Review your answers'}</strong>}
   <span>{checked?'Next question':'Check'}</span>
  </button>;
@@ -129,7 +129,7 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
     <div className={s.inputs}>
      <div className={s.handField}><span className={s.fieldLabel}>Combination <small>English</small></span>
       <Dialog.Root>
-       <Dialog.Trigger asChild><button type="button" className={s.comboTrigger} data-correct={checked?handCorrect:undefined} disabled={checked} aria-label={'Combination: '+(chosenHand?handLabel(chosenHand):'Select combination')}><span data-placeholder={!chosenHand}>{chosenHand?handLabel(chosenHand):'Select combination'}</span><ChevronDown size={16} aria-hidden="true"/></button></Dialog.Trigger>
+       <Dialog.Trigger asChild><button type="button" className={s.comboTrigger} data-correct={checked?handCorrect:undefined} disabled={checked} aria-label={'Combination: '+(chosenHand?handLabel(chosenHand):checked?'No answer':'Select combination')}><span data-placeholder={!chosenHand}>{chosenHand?handLabel(chosenHand):checked?'No answer':'Select combination'}</span><ChevronDown size={16} aria-hidden="true"/></button></Dialog.Trigger>
        <Dialog.Portal>
         <Dialog.Overlay className={s.pickerOverlay}/>
         <Dialog.Content className={s.pickerDialog}>
@@ -151,10 +151,10 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
      {betMode&&<div className={s.bonusField+' '+s.numericField}><span className={s.fieldLabel}>Bonus profit <small>{sideBonus.required?'BONUS only':inactiveBonusLabel}</small></span><div className={s.field} data-correct={checked&&sideBonus.required?sideBonus.correct:undefined}><input aria-label="Bonus profit" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={sideBonus.required?bonusInput:'0'} disabled={checked||!sideBonus.required} onChange={e=>setBonusInput(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked||!sideBonus.required} data-empty={!bonusInput} aria-label={'Bonus profit: '+(bonusInput||'0')} onClick={e=>openEntry('bonus',e.currentTarget)}>{bonusInput||'0'}</button><span>chips</span></div></div>}
     </div>
     {numberPad}
-    {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?'Correct':'Review your answers'}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span>{betMode&&q.bonus&&q.bonus.stake>0&&!bonusMultiplier.correct&&<small className={s.bonusFeedback} data-correct={false}>Bonus multiplier: {bonusCoefficient} → {bonusMultiplier.expected}</small>}{betMode&&q.bonus&&q.bonus.stake>0&&<small className={s.bonusFeedback} data-correct={sideBonus.correct}>BONUS: {q.bonus.stake} × {q.bonus.coefficient} = {sideBonus.expected}{q.bonus.mode==='exchange'?' · Exchange · cancelled':''}</small>}{q.trap&&<small>Тип ловушки: {TRAP_LABELS[q.trap]}{!handCorrect?' · твой ответ: '+TRAP_ITEMS.find(i=>i.id===hand)?.label:''}</small>}</div>}
+    {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?'Correct':'Review your answers'}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span>{betMode&&q.bonus&&q.bonus.stake>0&&!bonusMultiplier.correct&&<small className={s.bonusFeedback} data-correct={false}>Bonus multiplier: {bonusCoefficient} → {bonusMultiplier.expected}</small>}{betMode&&q.bonus&&q.bonus.stake>0&&<small className={s.bonusFeedback} data-correct={sideBonus.correct}>BONUS: {q.bonus.stake} × {q.bonus.coefficient} = {sideBonus.expected}{q.bonus.mode==='exchange'?' · Exchange · cancelled':''}</small>}{q.trap&&<small>Тип ловушки: {TRAP_LABELS[q.trap]}{!handCorrect?' · твой ответ: '+(TRAP_ITEMS.find(i=>i.id===hand)?.label??'Не выбрано'):''}</small>}</div>}
     {explanation&&<div className={s.mathHelp}><strong>Как посчитать в уме</strong><p>{explanation.method}</p><ol>{explanation.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}
     {bonusExplanation&&<div className={s.mathHelp}><strong>Как посчитать BONUS</strong><p>{bonusExplanation.method}</p><ol>{bonusExplanation.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}
-    <details className={s.instructions}><summary>Instructions <ChevronDown size={14} aria-hidden="true"/></summary><p>{betMode?'Assume the player wins. Calculate BET profit and, if present, BONUS profit separately. Do not include returned stakes. Red marker: sixth card, reduced bonus. White marker: exchange, bonus cancelled.':'Calculate the bonus payout using the best hand and purchase history. Do not include the original bonus stake.'} Empty numeric fields are treated as zero. Select the hand and say the payout aloud in English.</p></details>
+    <details className={s.instructions}><summary>Instructions <ChevronDown size={14} aria-hidden="true"/></summary><p>{betMode?'Assume the player wins. Calculate BET profit and, if present, BONUS profit separately. Do not include returned stakes. Red marker: sixth card, reduced bonus. White marker: exchange, bonus cancelled.':'Calculate the bonus payout using the best hand and purchase history. Do not include the original bonus stake.'} Empty numeric fields are treated as zero. An unselected combination counts as an error. Select the hand and say the payout aloud in English.</p></details>
    </section>
    <aside className={s.guide}>{reference}</aside>
   </div>
