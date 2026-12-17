@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Check, ChevronDown, Maximize, Minimize, X } from 'lucide-react';
+import { Check, ChevronDown, Delete, Maximize, Minimize, X } from 'lucide-react';
 import picker from '../poker-dealer/poker-dealer.module.css';
 import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
 import s from './multiplier.module.css';
@@ -12,7 +12,8 @@ import { handName } from './model';
 const SUITS:Record<string,string>={s:'♠',h:'♥',d:'♦',c:'♣'};
 export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onSave:(row:RussianRecord)=>void}){
  const [fullscreen,setFullscreen]=useState(false);
- const fullscreenRef=useRef<HTMLDivElement>(null);
+ const [entry,setEntry]=useState<'coefficient'|'payout'|null>(null);
+ const entryTrigger=useRef<HTMLButtonElement|null>(null);
  const [style,setStyle]=useState<'normal'|'traps'>('normal');
  const started=useRef(Date.now()),saved=useRef(false);
  const recent=useRef<{id:string;drill:DrillAttempt}[]>([]);
@@ -23,21 +24,6 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  const [hand,setHand]=useState('');
  const [coefficient,setCoefficient]=useState(''),[payout,setPayout]=useState('');
  const [checked,setChecked]=useState(false),[show,setShow]=useState(true);
- // Safari shrinks the visual viewport when the numeric keyboard opens.
- useEffect(()=>{
-  if(!fullscreen)return;
-  const viewport=window.visualViewport;
-  const panel=fullscreenRef.current;
-  if(!viewport||!panel)return;
-  const resize=()=>{
-   panel.style.setProperty('--visible-height',viewport.height+'px');
-   panel.style.setProperty('--visible-top',viewport.offsetTop+'px');
-  };
-  resize();
-  viewport.addEventListener('resize',resize);
-  viewport.addEventListener('scroll',resize);
-  return()=>{viewport.removeEventListener('resize',resize);viewport.removeEventListener('scroll',resize);};
- },[fullscreen]);
  const [attempts,setAttempts]=useState(0),[correct,setCorrect]=useState(0);
  const grade=gradeMultiplier(q,coefficient,payout);
  const handItems=(style==='traps'?TRAP_ITEMS:MULTIPLIER_ITEMS).filter(item=>mode==='bet'||!item.second);
@@ -46,11 +32,40 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  const handCorrect=q.item.id===hand;
  const allCorrect=handCorrect&&grade.coefficientCorrect&&grade.payoutCorrect;
  function submit(){if(checked||saved.current||!hand.trim()||!coefficient||!payout)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const now=Date.now();const drill:DrillAttempt={style,kind:mode,...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer:hand,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout)};const id=globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2);recent.current=[{id,drill},...recent.current].slice(0,150);onSave({id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill});}
- function reset(fresh:MultiplierQuestion){setQ(fresh);setHand('');setCoefficient('');setPayout('');setChecked(false);started.current=Date.now();saved.current=false;}
+ function reset(fresh:MultiplierQuestion){setEntry(null);setQ(fresh);setHand('');setCoefficient('');setPayout('');setChecked(false);started.current=Date.now();saved.current=false;}
  function fresh(kind:'bet'|'bonus',difficulty:'normal'|'traps'){return difficulty==='traps'?nextTrapQuestion(kind,past()):kind==='bet'?nextMultiplierQuestion():nextBonusQuestion();}
  function switchMode(value:'bet'|'bonus'){if(mode===value)return;setMode(value);const question=fresh(value,style);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);}
  function switchStyle(value:'normal'|'traps'){if(style===value)return;setStyle(value);const question=fresh(mode,value);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);if(value==='traps')setShow(false);}
  function next(){if(style==='traps'){reset(nextTrapQuestion(mode,past(),q));return;}if(mode==='bonus'){reset(nextBonusQuestion(q));return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const question=nextMultiplierQuestion(q,remaining);setSeen(remaining.length?[...seen,question.item.id]:[question.item.id]);reset(question);}
+ // Touch devices use a numeric pad in the game instead of opening the iOS
+ // keyboard, which otherwise resizes and pans the fullscreen dialog.
+ function openEntry(field:'coefficient'|'payout',trigger:HTMLButtonElement){
+  if(checked)return;
+  entryTrigger.current=trigger;
+  setEntry(field);
+ }
+ function enterDigit(key:string){
+  if(!entry||checked)return;
+  const update=entry==='coefficient'?setCoefficient:setPayout;
+  const limit=entry==='coefficient'?4:7;
+  update(old=>key==='clear'?'':key==='delete'?old.slice(0,-1):(old+key).slice(0,limit));
+ }
+ const numberPad=<Dialog.Root open={entry!==null} onOpenChange={open=>{if(!open)setEntry(null);}}>
+  <Dialog.Portal>
+   <Dialog.Overlay className={s.pickerOverlay}/>
+   <Dialog.Content className={s.pickerDialog+' '+s.numberDialog} onCloseAutoFocus={event=>{event.preventDefault();entryTrigger.current?.focus({preventScroll:true});}}>
+    <div className={s.pickerHeader}><Dialog.Title>Multiplier &amp; profit</Dialog.Title><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label="Закрыть клавиатуру"><X size={20}/></button></Dialog.Close></div>
+    <Dialog.Description className={s.visuallyHidden}>Введите множитель и выплату цифрами.</Dialog.Description>
+    <div className={s.entryBet}><span>{mode==='bet'?'BET':'BONUS'}</span><strong>{q.bet}</strong></div>
+    <div className={s.entryFields}>
+     <button type="button" aria-pressed={entry==='coefficient'} onClick={()=>setEntry('coefficient')}><small>Multiplier</small><strong>{coefficient||'0'} <span>: 1</span></strong></button>
+     <button type="button" aria-pressed={entry==='payout'} onClick={()=>setEntry('payout')}><small>Profit</small><strong>{payout||'0'} <span>chips</span></strong></button>
+    </div>
+    <div className={s.numberKeys}>{['1','2','3','4','5','6','7','8','9','clear','0','delete'].map(key=><button key={key} type="button" aria-label={key==='delete'?'Удалить цифру':key==='clear'?'Очистить поле':key} onClick={()=>enterDigit(key)}>{key==='delete'?<Delete size={22}/>:key==='clear'?'C':key}</button>)}</div>
+    <div className={s.entryActions}>{entry==='coefficient'&&<button type="button" className={s.secondary} onClick={()=>setEntry('payout')}>Profit →</button>}<Dialog.Close asChild><button type="button" className={picker.primary}>Готово</button></Dialog.Close></div>
+   </Dialog.Content>
+  </Dialog.Portal>
+ </Dialog.Root>;
  const reference=<details className={s.reference}>
   <summary><span>{mode==='bet'?'Otium combinations':'Otium bonus coefficients'}</span><ChevronDown size={16} aria-hidden="true"/></summary>
   <div className={s.refContent}>
@@ -96,9 +111,10 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
       </Dialog.Root>
       {checked&&!handCorrect&&<small className={s.correction}>{q.item.label}{q.item.detail?' · '+q.item.detail:''}</small>}
      </div>
-     <label><span className={s.fieldLabel}>Multiplier <small>Ratio</small></span><div className={s.field} data-correct={checked?grade.coefficientCorrect:undefined}><input inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={coefficient} disabled={checked} onChange={e=>setCoefficient(e.target.value.replace(/\D/g,'').slice(0,4))} placeholder="0"/><span>: 1</span></div></label>
-     <label><span className={s.fieldLabel}>Profit <small>{mode==='bet'?'BET only':'BONUS only'}</small></span><div className={s.field} data-correct={checked?grade.payoutCorrect:undefined}><input inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={payout} disabled={checked} onChange={e=>setPayout(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><span>chips</span></div></label>
+     <div className={s.numericField}><span className={s.fieldLabel}>Multiplier <small>Ratio</small></span><div className={s.field} data-correct={checked?grade.coefficientCorrect:undefined}><input aria-label="Multiplier" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={coefficient} disabled={checked} onChange={e=>setCoefficient(e.target.value.replace(/\D/g,'').slice(0,4))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked} data-empty={!coefficient} aria-label={'Multiplier: '+(coefficient||'0')} onClick={e=>openEntry('coefficient',e.currentTarget)}>{coefficient||'0'}</button><span>: 1</span></div></div>
+     <div className={s.numericField}><span className={s.fieldLabel}>Profit <small>{mode==='bet'?'BET only':'BONUS only'}</small></span><div className={s.field} data-correct={checked?grade.payoutCorrect:undefined}><input aria-label="Profit" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={payout} disabled={checked} onChange={e=>setPayout(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked} data-empty={!payout} aria-label={'Profit: '+(payout||'0')} onClick={e=>openEntry('payout',e.currentTarget)}>{payout||'0'}</button><span>chips</span></div></div>
     </div>
+    {numberPad}
     {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?'Correct':'Review your answers'}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span>{q.trap&&<small>Тип ловушки: {TRAP_LABELS[q.trap]}{!handCorrect?' · твой ответ: '+TRAP_ITEMS.find(i=>i.id===hand)?.label:''}</small>}</div>}
     <details className={s.instructions}><summary>Instructions <ChevronDown size={14} aria-hidden="true"/></summary><p>{mode==='bet'?'Assume the player wins. Calculate profit before any table limit, not the returned stake.':'Calculate the bonus payout using the best hand and purchase history. Do not include the original bonus stake.'} Select the hand and say the payout aloud in English.</p></details>
    </section>
@@ -114,7 +130,7 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
   </div>
   <Dialog.Portal>
    <Dialog.Overlay className={s.fullOverlay}/>
-   <Dialog.Content ref={fullscreenRef} className={s.fullscreen}>
+   <Dialog.Content className={s.fullscreen}>
     <div className={s.fullInner}>
      <header className={s.heading}><div><div className={s.eyebrow}>OTIUM · {mode==='bet'?'BET':'BONUS'} PRACTICE <span>{correct}/{attempts}</span></div><Dialog.Title>Multiplier &amp; payout</Dialog.Title><Dialog.Description className={s.visuallyHidden}>Полноэкранная тренировка комбинаций и выплат</Dialog.Description></div><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label="Выйти из полноэкранного режима"><Minimize size={20}/></button></Dialog.Close></header>
      {fullscreen&&exercise}
