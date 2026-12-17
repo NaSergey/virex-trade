@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { HANDS,rankHand,multiplier } from './model';
 import { BONUS_ROWS } from './otium';
-import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
+import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,explainMultiplication,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
 describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
@@ -71,5 +71,38 @@ describe('Adaptive trap mode',()=>{
   let normal=0,adapted=0;const error={style:'traps',kind:'bet',trap:'nearFlush',expected:'noGame',answer:'flush',coefficient:0,enteredCoefficient:5,profit:0,enteredProfit:100} as const;
   for(let n=0;n<200;n++){const rng=()=>((n*73%199)+.5)/200;const a=nextTrapQuestion('bet',[],undefined,rng),b=nextTrapQuestion('bet',Array(20).fill(error),undefined,rng);if(a.trap==='nearFlush'||a.item.id==='noGame')normal++;if(b.trap==='nearFlush'||b.item.id==='noGame')adapted++;}
   expect(adapted).toBeGreaterThan(normal);
+ });
+});
+
+describe('Mental multiplication explanations',()=>{
+ it('explains 110 × 150 using a round hundred and half',()=>{
+  expect(explainMultiplication(110,150)).toEqual({
+   method:'Умножь на 100 и прибавь половину результата.',
+   steps:['110 × 100 = 11000','11000 ÷ 2 = 5500','11000 + 5500 = 16500'],result:16500,
+  });
+ });
+ it('uses easy halves, quarters and small factors',()=>{
+  expect(explainMultiplication(180,50).steps).toEqual(['180 × 100 = 18000','18000 ÷ 2 = 9000']);
+  expect(explainMultiplication(80,25).steps).toEqual(['80 × 100 = 8000','8000 ÷ 4 = 2000']);
+  expect(explainMultiplication(130,7).steps).toEqual(['130 × 5 = 650','130 × 2 = 260','650 + 260 = 910']);
+  expect(explainMultiplication(80,20).steps.at(-1)).toBe('160 × 10 = 1600');
+  expect(explainMultiplication(5,1000).result).toBe(5000);
+  expect(explainMultiplication(110,0).steps).toEqual(['110 × 0 = 0']);
+ });
+ it('produces valid arithmetic at every step for all Otium stakes and rates',()=>{
+  const bets=[5,10,...Array.from({length:18},(_,i)=>30+i*10)];
+  const factors=[0,...MULTIPLIER_ITEMS.map(item=>item.coefficient),...BONUS_ROWS.flatMap(row=>[row.full,row.reduced])];
+  for(const bet of bets)for(const factor of factors){
+   const explanation=explainMultiplication(bet,factor);
+   expect(explanation.result).toBe(bet*factor);
+   expect(explanation.steps.length).toBeGreaterThan(0);
+   for(const step of explanation.steps){
+    const match=step.match(/^(\d+) ([×÷+−]) (\d+) = (\d+)$/);
+    expect(match).not.toBeNull();
+    const [,a,op,b,c]=match!,x=Number(a),y=Number(b);
+    expect(op==='×'?x*y:op==='÷'?x/y:op==='+'?x+y:x-y).toBe(Number(c));
+   }
+   expect(explanation.steps.at(-1)?.endsWith('= '+explanation.result)).toBe(true);
+  }
  });
 });

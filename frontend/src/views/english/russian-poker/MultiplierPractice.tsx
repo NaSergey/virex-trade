@@ -1,17 +1,21 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, ChevronDown, Delete, Maximize, Minimize, X } from 'lucide-react';
 import picker from '../poker-dealer/poker-dealer.module.css';
-import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
+import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
 import s from './multiplier.module.css';
 import { BONUS_ROWS } from './otium';
 import type { RussianRecord } from './stats';
 import { handName } from './model';
 
+const subscribeToBody=()=>()=>{};
 const SUITS:Record<string,string>={s:'♠',h:'♥',d:'♦',c:'♣'};
 export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onSave:(row:RussianRecord)=>void}){
  const [fullscreen,setFullscreen]=useState(false);
+ const formId=useId();
+ const body=useSyncExternalStore(subscribeToBody,()=>document.body,()=>null);
  const [entry,setEntry]=useState<'coefficient'|'payout'|null>(null);
  const entryTrigger=useRef<HTMLButtonElement|null>(null);
  const [style,setStyle]=useState<'normal'|'traps'>('normal');
@@ -26,6 +30,7 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  const [checked,setChecked]=useState(false),[show,setShow]=useState(true);
  const [attempts,setAttempts]=useState(0),[correct,setCorrect]=useState(0);
  const grade=gradeMultiplier(q,coefficient,payout);
+ const explanation=checked&&(!grade.payoutCorrect||!grade.coefficientCorrect)?explainMultiplication(q.bet,q.item.coefficient):null;
  const handItems=(style==='traps'?TRAP_ITEMS:MULTIPLIER_ITEMS).filter(item=>mode==='bet'||!item.second);
  const handLabel=(item:(typeof handItems)[number])=>item.label+(item.detail?' — '+item.detail:'');
  const chosenHand=handItems.find(item=>item.id===hand);
@@ -62,7 +67,7 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
      <button type="button" aria-pressed={entry==='payout'} onClick={()=>setEntry('payout')}><small>Profit</small><strong>{payout||'0'} <span>chips</span></strong></button>
     </div>
     <div className={s.numberKeys}>{['1','2','3','4','5','6','7','8','9','clear','0','delete'].map(key=><button key={key} type="button" aria-label={key==='delete'?'Удалить цифру':key==='clear'?'Очистить поле':key} onClick={()=>enterDigit(key)}>{key==='delete'?<Delete size={22}/>:key==='clear'?'C':key}</button>)}</div>
-    <div className={s.entryActions}>{entry==='coefficient'&&<button type="button" className={s.secondary} onClick={()=>setEntry('payout')}>Profit →</button>}<Dialog.Close asChild><button type="button" className={picker.primary}>Готово</button></Dialog.Close></div>
+    <div className={s.entryActions}>{entry==='coefficient'&&<button type="button" className={s.secondary} onClick={()=>setEntry('payout')}>Profit →</button>}<Dialog.Close asChild><button type="button" className={picker.primary} onClick={()=>{if(entry==='payout'&&hand.trim()&&coefficient&&payout)submit();}}>Готово</button></Dialog.Close></div>
    </Dialog.Content>
   </Dialog.Portal>
  </Dialog.Root>;
@@ -79,7 +84,11 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  // Use the same cards in the table and in the chooser, so the active hand
  // stays visible even when the sheet covers the table on a small screen.
  const cards=<div className={s.cards} aria-label="Player cards">{q.cards.map(c=><span key={c} className={s.card} data-red={['h','d'].includes(c[1])} aria-label={c}><b>{c[0]==='T'?'10':c[0]}</b><span>{SUITS[c[1]]}</span></span>)}</div>;
- const exercise=<form className={s.training} onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
+ const actionButton=<button className={picker.primary+' '+s.actionButton} type="submit" form={formId} disabled={!checked&&(!hand.trim()||!coefficient||!payout)}>
+  {checked&&<strong className={s.actionResult} data-correct={allCorrect}>{allCorrect?'Correct':!grade.payoutCorrect?'Profit: '+grade.expected+' · Review':'Review your answers'}</strong>}
+  <span>{checked?'Next question':'Check'}</span>
+ </button>;
+ const exercise=<form id={formId} className={s.training+(fullscreen?'':' '+s.inlineTraining)} onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
   <div className={s.layout}>
    <section className={s.game}>
     <div className={s.modes}>
@@ -116,11 +125,15 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
     </div>
     {numberPad}
     {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?'Correct':'Review your answers'}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span>{q.trap&&<small>Тип ловушки: {TRAP_LABELS[q.trap]}{!handCorrect?' · твой ответ: '+TRAP_ITEMS.find(i=>i.id===hand)?.label:''}</small>}</div>}
+    {explanation&&<div className={s.mathHelp}><strong>Как посчитать в уме</strong><p>{explanation.method}</p><ol>{explanation.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}
     <details className={s.instructions}><summary>Instructions <ChevronDown size={14} aria-hidden="true"/></summary><p>{mode==='bet'?'Assume the player wins. Calculate profit before any table limit, not the returned stake.':'Calculate the bonus payout using the best hand and purchase history. Do not include the original bonus stake.'} Select the hand and say the payout aloud in English.</p></details>
    </section>
    <aside className={s.guide}>{reference}</aside>
   </div>
-  <div className={s.actions}><button className={picker.primary+' '+s.actionButton} type="submit" disabled={!checked&&(!hand.trim()||!coefficient||!payout)}>{checked?'Next question':'Check'}</button></div>
+  {fullscreen?<div className={s.actions}>{actionButton}</div>:<>
+   <div className={s.actions+' '+s.inlineActions}>{actionButton}</div>
+   {body&&createPortal(<div className={s.mobileDock}>{actionButton}</div>,body)}
+  </>}
  </form>;
  const title=<><div className={s.eyebrow}>OTIUM · {mode==='bet'?'BET':'BONUS'} PRACTICE <span>{correct}/{attempts}</span></div><h2>Multiplier &amp; payout</h2></>;
  return <Dialog.Root open={fullscreen} onOpenChange={setFullscreen}>
