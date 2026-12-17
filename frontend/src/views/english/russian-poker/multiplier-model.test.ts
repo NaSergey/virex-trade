@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { HANDS,rankHand,multiplier } from './model';
 import { BONUS_ROWS } from './otium';
-import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,recordedHandAnswer,UNANSWERED_HAND,explainMultiplication,gradeBetBonus,gradeBonusMultiplier,withBetBonus,drillBonusCorrect,drillBonusCoefficientCorrect,drillPerfect,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
+import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,recordedHandAnswer,UNANSWERED_HAND,explainMultiplication,gradeBetBonus,gradeBonusMultiplier,multiplierAutoReady,withBetBonus,drillBonusCorrect,drillBonusCoefficientCorrect,drillPerfect,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
 describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
@@ -247,5 +247,35 @@ describe('Manual check without a combination',()=>{
   const d={style:'traps' as const,kind:'bet' as const,expected:'noGame',answer:recordedHandAnswer(''),coefficient:0,enteredCoefficient:0,profit:0,enteredProfit:0};
   expect(drillPerfect(d)).toBe(false);
   expect(drillPerfect({...d,answer:'noGame'})).toBe(true);
+ });
+});
+
+describe('Keypad Done accepts blank zeros',()=>{
+ it('checks Ace-King and two pair without requiring explicit bonus zeros',()=>{
+  for(const id of ['aceKing','twoPair']){
+   const item=MULTIPLIER_ITEMS.find(i=>i.id===id)!;
+   const q={item,bet:170,cards:item.example.split(' '),bonus:{stake:10,mode:'full' as const,coefficient:0,profit:0}};
+   expect(multiplierAutoReady(q,id,String(item.coefficient),String(170*item.coefficient),'','')).toBe(true);
+   expect(gradeBonusMultiplier(q,'').correct).toBe(true);
+   expect(gradeBetBonus(q,'').correct).toBe(true);
+   expect(gradeBonusMultiplier(q,'1').correct).toBe(false);
+  }
+ });
+ it('does not treat absent positive answers as complete and accepts explicit wrong answers for grading',()=>{
+  const item=MULTIPLIER_ITEMS.find(i=>i.id==='flush')!;
+  const q={item,bet:160,cards:item.example.split(' '),bonus:{stake:10,mode:'full' as const,coefficient:50,profit:500}};
+  expect(multiplierAutoReady(q,'flush','5','800','','')).toBe(false);
+  expect(multiplierAutoReady(q,'flush','5','800','0','0')).toBe(true);
+  expect(gradeBonusMultiplier(q,'0').correct).toBe(false);
+  expect(multiplierAutoReady(q,'flush','5','800','50','500')).toBe(true);
+  expect(multiplierAutoReady(q,'','5','800','50','500')).toBe(false);
+ });
+ it('accepts empty zero answers in BONUS-only and cancelled or absent side bonus rounds',()=>{
+  const item=TRAP_ITEMS.find(i=>i.id==='noGame')!;
+  expect(multiplierAutoReady({item,bet:10,cards:[],kind:'bonus'},'noGame','','','','')).toBe(true);
+  const flush=MULTIPLIER_ITEMS.find(i=>i.id==='flush')!;
+  for(const bonus of [{stake:0,mode:'none' as const,coefficient:0,profit:0},{stake:10,mode:'exchange' as const,coefficient:0,profit:0}]){
+   expect(multiplierAutoReady({item:flush,bet:160,cards:[],bonus},'flush','5','800','','')).toBe(true);
+  }
  });
 });

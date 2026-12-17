@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, ChevronDown, Delete, Maximize, Minimize, X } from 'lucide-react';
 import picker from '../poker-dealer/poker-dealer.module.css';
-import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, gradeBetBonus, gradeBonusMultiplier, recordedHandAnswer, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
+import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, gradeBetBonus, gradeBonusMultiplier, multiplierAutoReady, recordedHandAnswer, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
 import s from './multiplier.module.css';
 import { BONUS_ROWS } from './otium';
 import type { RussianRecord } from './stats';
@@ -44,9 +44,8 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  const grade=gradeMultiplier(q,coefficient,payout);
  const sideBonus=gradeBetBonus(q,bonusInput);
  const bonusMultiplier=gradeBonusMultiplier(q,bonusCoefficient);
- // Empty numeric fields are intentional zeroes on manual Check. Automatic
- // submission waits until all editable fields are explicitly completed.
- const autoReady=!!(hand.trim()&&coefficient&&payout&&(!sideBonus.required||(bonusInput&&bonusCoefficient)));
+ // Keypad Done accepts blank zero answers, just like manual Check.
+ const autoReady=multiplierAutoReady(q,hand,coefficient,payout,bonusCoefficient,bonusInput);
  const inactiveBonusLabel=q.bonus?.mode==='exchange'?'Cancelled':'No bonus';
  const explanation=checked&&(!grade.payoutCorrect||!grade.coefficientCorrect)?explainMultiplication(q.bet,q.item.coefficient):null;
  const handItems=(style==='traps'?TRAP_ITEMS:MULTIPLIER_ITEMS).filter(item=>betMode||!item.second);

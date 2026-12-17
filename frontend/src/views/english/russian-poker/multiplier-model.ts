@@ -191,6 +191,16 @@ export function gradeBonusMultiplier(q:MultiplierQuestion,value:string){
  const expected=q.bonus?.coefficient??0,required=(q.bonus?.stake??0)>0&&q.bonus?.mode!=='exchange';
  return {expected,required,correct:!required||Number(value)===expected};
 }
+// An empty numeric input represents zero. Keep nonzero fields pending on
+// keypad Done, but never require an explicit zero before checking a round.
+export function multiplierAutoReady(q:MultiplierQuestion,hand:string,coefficient:string,payout:string,bonusCoefficient:string,bonusProfit:string):boolean{
+ const grade=gradeMultiplier(q,coefficient,payout);
+ const bonus=gradeBetBonus(q,bonusProfit);
+ const bonusFactor=gradeBonusMultiplier(q,bonusCoefficient);
+ const ready=(value:string,expected:number)=>value.trim()!==''||expected===0;
+ return !!hand.trim()&&ready(coefficient,q.item.coefficient)&&ready(payout,grade.expected)&&
+  (!bonus.required||(ready(bonusCoefficient,bonusFactor.expected)&&ready(bonusProfit,bonus.expected)));
+}
 const attemptStake=(a:DrillAttempt)=>a.stake??(a.coefficient>0?a.profit/a.coefficient:undefined);
 function arithmeticWrong(a:DrillAttempt):boolean{
  const stake=attemptStake(a);
