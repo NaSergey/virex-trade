@@ -8,15 +8,16 @@ function storage(){
  return {getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>{values.set(key,value);}};
 }
 function round(id:string,date:number):RussianRecord{
- return {id,date,durationMs:1000,mode:'simulation',dealerCorrect:true,
- boxes:[1,2,3].map(()=>({hand:true,outcome:true,payout:true})),
- simulation:{errorCount:0,errors:[],actions:20}};
+ return {id,date,durationMs:1000,mode:'multiplier',dealerCorrect:true,
+ boxes:[{hand:true,outcome:true,payout:true}],
+ drill:{style:'traps',kind:'bet',trap:'nearFlush',expected:'flush',answer:'flush',coefficient:5,enteredCoefficient:5,profit:250,enteredProfit:250}};
 }
-describe('public Russian simulator history',()=>{
- it('stores only its own simulation records and deduplicates across tabs',()=>{
+describe('public Russian multiplier history',()=>{
+ it('stores only its own multiplier records and deduplicates across tabs',()=>{
   const local=storage();
   local.setItem(PUBLIC_HISTORY_KEY,'holdem data');
   local.setItem('virex.english.russian-poker.history.v1','private data');
+  local.setItem('virex.public.russian-poker.simulator.history.v1','old game data');
   const first=round('first',1),second=round('second',2);
   expect(savePublicRussianRound(local,[],first)).toEqual([first]);
   expect(savePublicRussianRound(local,[],second)).toEqual([second,first]);
@@ -24,8 +25,9 @@ describe('public Russian simulator history',()=>{
   expect(readPublicRussianHistory(local)).toEqual([second,first]);
   expect(local.getItem(PUBLIC_HISTORY_KEY)).toBe('holdem data');
   expect(local.getItem('virex.english.russian-poker.history.v1')).toBe('private data');
+  expect(local.getItem('virex.public.russian-poker.simulator.history.v1')).toBe('old game data');
  });
- it('ignores malformed and non-simulator records',()=>{
+ it('ignores malformed and non-multiplier records',()=>{
   const local=storage(),valid=round('valid',1);
   local.setItem(PUBLIC_RUSSIAN_HISTORY_KEY,'broken');
   expect(readPublicRussianHistory(local)).toEqual([]);

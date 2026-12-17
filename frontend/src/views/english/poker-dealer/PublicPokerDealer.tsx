@@ -16,9 +16,9 @@ import p from './public-dealer.module.css';
 type Copy = ReturnType<typeof publicCopy>;
 type PublicGame = 'holdem' | 'russian';
 const gameCopy = {
- en: { russian:'Russian poker', title:'Russian poker · Dealer', intro:'Three players against the dealer. Practise dealing, exchanges and payouts using training chips only.', label:'Game' },
- ru: { russian:'Русский покер', title:'Русский покер · дилер', intro:'Три игрока против дилера. Тренируй раздачу, обмен карт и выплаты на учебных фишках.', label:'Игра' },
- ka: { russian:'რუსული პოკერი', title:'რუსული პოკერი · დილერი', intro:'სამი მოთამაშე დილერის წინააღმდეგ. ივარჯიშე დარიგებაში, კარტების გაცვლასა და გადახდებში მხოლოდ სავარჯიშო ფიშკებით.', label:'თამაში' },
+ en: { russian:'Russian poker', title:'Russian poker · Dealer', intro:'Identify the hand, choose its multiplier and calculate BET or BONUS profit. Training chips only.', label:'Game' },
+ ru: { russian:'Русский покер', title:'Русский покер · дилер', intro:'Определи комбинацию, её коэффициент и посчитай выплату BET или BONUS. Только учебные фишки.', label:'Игра' },
+ ka: { russian:'რუსული პოკერი', title:'რუსული პოკერი · დილერი', intro:'განსაზღვრე კომბინაცია, მისი კოეფიციენტი და გამოთვალე BET ან BONUS მოგება. მხოლოდ სავარჯიშო ფიშკები.', label:'თამაში' },
 } as const;
 const suits: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const clock = (ms: number | null) => ms === null ? '—' : Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');

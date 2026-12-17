@@ -2,17 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { DealerSimulator } from '../russian-poker/DealerSimulator';
-import { merge, perfect, summarize, timeLabel, type RussianRecord } from '../russian-poker/stats';
+import { MultiplierPractice } from '../russian-poker/MultiplierPractice';
+import { TRAP_ITEMS, TRAP_LABELS } from '../russian-poker/multiplier-model';
+import { merge, perfect, timeLabel, type RussianRecord } from '../russian-poker/stats';
 import type { PublicLocale } from './public-copy';
 import { PUBLIC_RUSSIAN_HISTORY_KEY, readPublicRussianHistory, savePublicRussianRound } from './public-russian-history';
 import s from './poker-dealer.module.css';
 import p from './public-dealer.module.css';
 
 const translations={
- en:{stats:'Statistics',local:'Saved on this device only.',storageError:'Could not save to local storage. New results are kept in this session.',rounds:'Rounds',perfect:'No mistakes',errors:'Errors',duration:'Median time',history:'Recent rounds',empty:'No completed rounds yet.',accuracy:'Accuracy',dealer:'Dealer hand',hand:'Hands',outcome:'Outcomes',payout:'Payouts',double:'Second hand',review:'Review'},
- ru:{stats:'Статистика',local:'Сохраняется только на этом устройстве.',storageError:'Не удалось сохранить данные в браузере. Новые результаты доступны в текущей сессии.',rounds:'Раздачи',perfect:'Без ошибок',errors:'Ошибки',duration:'Медианное время',history:'Последние раздачи',empty:'Завершённых раздач пока нет.',accuracy:'Точность',dealer:'Комбинация дилера',hand:'Комбинации',outcome:'Исходы',payout:'Выплаты',double:'Вторая комбинация',review:'Разбор'},
- ka:{stats:'სტატისტიკა',local:'ინახება მხოლოდ ამ მოწყობილობაზე.',storageError:'ბრაუზერში შენახვა ვერ მოხერხდა. ახალი შედეგები ამ სესიაშია ხელმისაწვდომი.',rounds:'დარიგებები',perfect:'უშეცდომოდ',errors:'შეცდომები',duration:'მედიანური დრო',history:'ბოლო დარიგებები',empty:'დასრულებული დარიგებები ჯერ არ არის.',accuracy:'სიზუსტე',dealer:'დილერის კომბინაცია',hand:'კომბინაციები',outcome:'შედეგები',payout:'გადახდები',double:'მეორე კომბინაცია',review:'განხილვა'},
+ en:{stats:'Statistics',local:'Saved on this device only.',storageError:'Could not save to local storage. New results are kept in this session.',rounds:'Rounds',perfect:'No mistakes',errors:'Errors',duration:'Median time',history:'Recent rounds',empty:'No completed rounds yet.',accuracy:'Accuracy',hand:'Combinations',coefficient:'Multipliers',payout:'Payouts',review:'Review',weak:'Weak combinations',normal:'Normal',traps:'Adaptive traps'},
+ ru:{stats:'Статистика',local:'Сохраняется только на этом устройстве.',storageError:'Не удалось сохранить данные в браузере. Новые результаты доступны в текущей сессии.',rounds:'Раздачи',perfect:'Без ошибок',errors:'Ошибки',duration:'Медианное время',history:'Последние раздачи',empty:'Завершённых раздач пока нет.',accuracy:'Точность',hand:'Комбинации',coefficient:'Коэффициенты',payout:'Выплаты',review:'Разбор',weak:'Слабые комбинации',normal:'Обычный',traps:'Ловушки'},
+ ka:{stats:'სტატისტიკა',local:'ინახება მხოლოდ ამ მოწყობილობაზე.',storageError:'ბრაუზერში შენახვა ვერ მოხერხდა. ახალი შედეგები ამ სესიაშია ხელმისაწვდომი.',rounds:'დარიგებები',perfect:'უშეცდომოდ',errors:'შეცდომები',duration:'მედიანური დრო',history:'ბოლო დარიგებები',empty:'დასრულებული დარიგებები ჯერ არ არის.',accuracy:'სიზუსტე',hand:'კომბინაციები',coefficient:'კოეფიციენტები',payout:'გადახდები',review:'განხილვა',weak:'სუსტი კომბინაციები',normal:'ჩვეულებრივი',traps:'ადაპტიური ხაფანგები'},
 } as const;
 
 export function PublicRussianDealer({locale}:{locale:PublicLocale}){
@@ -36,21 +37,36 @@ export function PublicRussianDealer({locale}:{locale:PublicLocale}){
   catch{setWarning(true);}
   current.current=next;setHistory(next);
  }
- const stats=summarize(history);
- const errors=history.reduce((sum,row)=>sum+(row.simulation?.errorCount??0),0);
+ const drills=history.flatMap(row=>row.drill?[row.drill]:[]);
+ const count=drills.length;
+ const allCorrect=history.filter(perfect).length;
+ const errors=drills.reduce((sum,d)=>sum+Number(d.expected!==d.answer)+Number(d.coefficient!==d.enteredCoefficient)+Number(d.profit!==d.enteredProfit),0);
+ const times=history.map(row=>row.durationMs).sort((a,b)=>a-b);
+ const typical=times.length?times[Math.floor(times.length/2)]:null;
+ const accuracy=[
+  {kind:'hand' as const,correct:drills.filter(d=>d.expected===d.answer).length},
+  {kind:'coefficient' as const,correct:drills.filter(d=>d.coefficient===d.enteredCoefficient).length},
+  {kind:'payout' as const,correct:drills.filter(d=>d.profit===d.enteredProfit).length},
+ ];
+ const weak=TRAP_ITEMS.map(item=>{
+  const attempts=drills.filter(d=>d.expected===item.id);
+  return {item,total:attempts.length,errors:attempts.filter(d=>d.expected!==d.answer||d.coefficient!==d.enteredCoefficient||d.profit!==d.enteredProfit).length};
+ }).filter(row=>row.errors>0).sort((a,b)=>b.errors-a.errors||b.errors/b.total-a.errors/a.total).slice(0,5);
+ const name=(id:string)=>TRAP_ITEMS.find(item=>item.id===id)?.label??id;
  const metric=(label:string,value:string|number)=><div className={s.statMetric} key={label}><small>{label}</small><strong>{value}</strong></div>;
  return <section className={p.russianPage}>
   <details className={s.statistics+' '+p.russianStats}>
    <summary>{c.stats} <span className={s.statSummary}>{history.length}</span><ChevronDown className={s.chevron} size={15}/></summary>
    <div className={s.statsContent}>
     <p className={warning?s.wrong:s.muted}>{warning?c.storageError:c.local}</p>
-    <div className={s.statGrid}>{metric(c.rounds,stats.count)}{metric(c.perfect,stats.perfect)}{metric(c.errors,errors)}{metric(c.duration,timeLabel(stats.typical))}</div>
+    <div className={s.statGrid}>{metric(c.rounds,count)}{metric(c.perfect,allCorrect)}{metric(c.errors,errors)}{metric(c.duration,timeLabel(typical))}</div>
     {history.length===0?<p className={s.muted}>{c.empty}</p>:<>
-     <section className={s.statSection}><h3>{c.accuracy}</h3>{stats.rows.filter(row=>row.total>0).map(row=><div className={s.statAccuracyRow} key={row.kind}><span>{c[row.kind]}</span><strong>{Math.round(row.correct/row.total*100)}%</strong><span className={s.statMeter}><i style={{width:row.correct/row.total*100+'%'}}/></span><small>{row.correct}/{row.total}</small></div>)}</section>
-     <section className={s.statSection}><h3>{c.history}</h3>{history.slice(0,10).map(row=><details key={row.id}><summary className={s.statHistoryRow}><span>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(row.date)} · {timeLabel(row.durationMs)}</span><strong className={perfect(row)?s.wonText:s.wrong}>{perfect(row)?c.perfect:c.errors+': '+(row.simulation?.errorCount??0)}</strong></summary>{row.simulation?.errors.map((error,index)=><p key={index} className={s.muted} lang="ru">{error.message}</p>)}</details>)}</section>
+     <section className={s.statSection}><h3>{c.accuracy}</h3>{accuracy.map(row=><div className={s.statAccuracyRow} key={row.kind}><span>{c[row.kind]}</span><strong>{count?Math.round(row.correct/count*100):0}%</strong><span className={s.statMeter}><i style={{width:(count?row.correct/count*100:0)+'%'}}/></span><small>{row.correct}/{count}</small></div>)}</section>
+     {weak.length>0&&<section className={s.statSection}><h3>{c.weak}</h3>{weak.map(row=><div className={s.weakPoint} key={row.item.id}><strong>{row.item.label}{row.item.detail?' · '+row.item.detail:''}</strong><span>{row.errors}/{row.total}</span></div>)}</section>}
+     <section className={s.statSection}><h3>{c.history}</h3>{history.slice(0,10).map(row=>{const d=row.drill;if(!d)return null;return <details key={row.id}><summary className={s.statHistoryRow}><span>{name(d.expected)} · {d.kind.toUpperCase()} · {timeLabel(row.durationMs)}</span><strong className={perfect(row)?s.wonText:s.wrong}>{perfect(row)?c.perfect:c.review}</strong></summary><p className={s.muted}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(row.date)} · {c[d.style]}</p>{d.trap&&<p lang="ru" className={s.muted}>{TRAP_LABELS[d.trap]??d.trap}</p>}<p className={d.expected===d.answer?s.muted:s.wrong}>{c.hand}: {name(d.answer)} → {name(d.expected)}</p><p className={d.coefficient===d.enteredCoefficient?s.muted:s.wrong}>{c.coefficient}: {d.enteredCoefficient} → {d.coefficient}</p><p className={d.profit===d.enteredProfit?s.muted:s.wrong}>{c.payout}: {d.enteredProfit} → {d.profit}</p></details>})}</section>
     </>}
    </div>
   </details>
-  <DealerSimulator onSave={save}/>
+  <MultiplierPractice history={history} onSave={save}/>
  </section>;
 }
