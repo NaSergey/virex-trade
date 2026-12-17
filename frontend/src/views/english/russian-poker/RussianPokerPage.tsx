@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChartNoAxesColumnIncreasing, Spade } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { MultiplierPractice } from './MultiplierPractice';
@@ -10,7 +10,7 @@ import { useRussianHistory } from './use-history';
 import s from '../poker-dealer/poker-dealer.module.css';
 import r from './russian-poker.module.css';
 
-function Stats({ history }: { history: RussianRecord[] }) {
+function Stats({ history, footer }: { history: RussianRecord[]; footer: ReactNode }) {
   const drills=history.filter(row=>row.mode==='multiplier'&&row.drill);
   const attempts=drills.map(row=>row.drill!);
   const label=(id:string)=>{if(id===UNANSWERED_HAND)return 'Не выбрано';const item=TRAP_ITEMS.find(i=>i.id===id);return item?item.label+(item.detail?' · '+item.detail:''):id;};
@@ -49,8 +49,7 @@ function Stats({ history }: { history: RussianRecord[] }) {
       <h3>Ошибки по ловушкам</h3>{Object.entries(TRAP_LABELS).map(([id,name])=>{const a=attempts.filter(d=>d.trap===id);return a.length?<p key={id}>{name}: {a.filter(d=>!drillPerfect(d)).length} из {a.length}</p>:null})}
       <details><summary>Последние ответы</summary>{drills.slice(0,15).map(row=>{const d=row.drill!;return <p key={row.id}>{d.combined?'BET + BONUS':d.kind.toUpperCase()} · {label(d.expected)} · ответ: {label(d.answer)} · коэффициент {d.enteredCoefficient}/{d.coefficient} · выплата {d.enteredProfit}/{d.profit}{d.bonus&&d.bonus.stake>0?' · BONUS '+(d.bonus.enteredCoefficient!==undefined?d.bonus.enteredCoefficient+'/'+d.bonus.coefficient+' × · ':'')+d.bonus.enteredProfit+'/'+d.bonus.profit+' ('+d.bonus.mode+')':''} · {timeLabel(row.durationMs)}</p>})}</details>
     </div>
-
-
+    {footer}
     </div>
   </details>;
 }
@@ -74,8 +73,17 @@ function Trainer({ userId }: { userId: string }) {
   const drills=history.history.filter(row=>row.mode==='multiplier'&&row.drill);
   return <section className={s.page+' '+r.page}>
     <header className={s.header}><div className={s.eyebrow}><Spade size={15}/> DEALER PRACTICE / RUSSIAN POKER</div><h1>Русский покер · дилер</h1><p>Комбинации, коэффициенты, выплаты BET и BONUS. Только учебные фишки.</p></header>
-    <div className={r.panel}><p aria-live="polite">Ответов на устройстве: {drills.length} · На сервере: {history.serverCount??'—'} · В очереди: {history.pending}</p><p role="status" className={history.status==='offline'?s.wrong:s.muted}>{history.status==='synced'?'Синхронизировано с аккаунтом':history.status==='offline'?'Не удалось синхронизировать':'Синхронизация…'}</p>{history.error&&<p className={s.wrong}>{history.error}</p>}{resetError&&<p className={s.wrong}>{resetError}</p>}<button type="button" className={r.secondary} onClick={history.retry} disabled={resetting}>Синхронизировать</button><button type="button" className={r.secondary} onClick={()=>void resetStats()} disabled={resetting||history.status==='loading'}>{resetting?'Сброс…':'Сбросить статистику'}</button></div>
-    <Stats history={drills}/>
+    <Stats history={drills} footer={<div className={r.statsFooter}>
+      <div className={r.statsFooterRow}>
+        <div className={r.syncInfo} aria-live="polite">
+          <span className={history.status==='offline'?r.error:s.muted}>{history.status==='synced'?'Синхронизировано':history.status==='offline'?'Ошибка синхронизации':'Синхронизация…'}</span>
+          <span>На сервере: {history.serverCount??'—'}{history.pending>0?' · В очереди: '+history.pending:''}</span>
+        </div>
+        <button type="button" className={r.statsReset} onClick={()=>void resetStats()} disabled={resetting||history.status==='loading'}>{resetting?'Сброс…':'Сбросить статистику'}</button>
+      </div>
+      {history.error&&<p className={s.wrong} role="status">{history.error}</p>}
+      {resetError&&<p className={s.wrong} role="status">{resetError}</p>}
+    </div>}/>
     <MultiplierPractice key={history.resetAt??0} history={drills} onSave={history.add}/>
     {history.storageWarning&&<p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;

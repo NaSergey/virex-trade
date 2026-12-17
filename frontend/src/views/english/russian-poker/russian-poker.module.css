@@ -106,3 +106,13 @@
 .weakGroup{min-width:0;display:grid;gap:5px;align-content:start;padding:8px;border:1px solid var(--hair)}
 .weakGroup h4{margin:0 0 3px;font-size:.8rem}
 .weakGroup b{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Compact account controls live inside the collapsed statistics section. */
+.statsFooter{display:grid;gap:5px;border-top:1px solid var(--hair-2);padding-top:6px;min-width:0}
+.statsFooterRow{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;min-width:0}
+.syncInfo{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;min-width:0;font-size:.74rem;color:var(--ink-2)}
+.statsReset{background:transparent;border:1px solid var(--hair-2);color:var(--ink-2);font:inherit;font-size:.74rem;min-height:36px;padding:4px 9px;cursor:pointer}
+.statsReset:hover,.statsReset:focus-visible{color:var(--ink);border-color:var(--ink-2)}
+.statsReset:disabled{opacity:.45;cursor:not-allowed}
+.statsFooter p{margin:0;font-size:.75rem;overflow-wrap:anywhere}
+@media(pointer:coarse){.statsReset{min-height:44px}}
