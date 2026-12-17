@@ -1,4 +1,4 @@
-import { drillPerfect, type DrillAttempt } from './multiplier-model';
+import { drillPerfect, drillBonusCorrect, drillBonusCoefficientCorrect, type DrillAttempt } from './multiplier-model';
 import type { Mode, Weakness } from './model';
 export type RussianRecord = { id: string; date: number; durationMs: number; mode: Mode | 'simulation' | 'multiplier'; drill?: DrillAttempt; focus?: Weakness; dealerCorrect: boolean; boxes: { hand?: boolean; outcome: boolean; payout: boolean; double?: boolean }[]; simulation?: {errors:{phase:string;kind:string;message:string;box?:number}[];errorCount:number;actions:number} };
 const MODES = ['basic', 'advanced', 'weak','simulation','multiplier'];
@@ -46,4 +46,56 @@ export function summarize(history: RussianRecord[]) {
 export function timeLabel(ms: number | null) {
   if (ms === null) return '—';
   const sec = Math.round(ms / 1000); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+
+export type SkillStat = { label: string; total: number; errors: number };
+export function multiplierWeaknesses(attempts: readonly DrillAttempt[]) {
+  const skills = new Map<string, SkillStat>();
+  const groups = {
+    hands: new Map<string, SkillStat>(),
+    betFactors: new Map<string, SkillStat>(),
+    betStakes: new Map<string, SkillStat>(),
+    betExamples: new Map<string, SkillStat>(),
+    bonusFactors: new Map<string, SkillStat>(),
+    bonusExamples: new Map<string, SkillStat>(),
+  };
+  function add(map: Map<string, SkillStat>, label: string, correct: boolean | undefined) {
+    if (correct === undefined) return;
+    const row = map.get(label) ?? { label, total: 0, errors: 0 };
+    row.total++; if (!correct) row.errors++;
+    map.set(label, row);
+  }
+  for (const d of attempts) {
+    const hand = d.expected === d.answer;
+    add(skills, 'Распознавание комбинаций', hand);
+    add(groups.hands, d.expected, hand);
+    if (d.kind === 'bet') {
+      const factor = d.coefficient === d.enteredCoefficient, payout = d.profit === d.enteredProfit;
+      const stake = d.stake ?? (d.coefficient ? d.profit / d.coefficient : undefined);
+      add(skills, 'Коэффициент BET', factor);
+      add(skills, 'Выплата BET', payout);
+      add(groups.betFactors, d.expected + ' · ×' + d.coefficient, factor);
+      if (stake !== undefined) {
+        add(groups.betStakes, String(stake), payout);
+        add(groups.betExamples, stake + ' × ' + d.coefficient, payout);
+      }
+    }
+    const factor = drillBonusCoefficientCorrect(d), payout = drillBonusCorrect(d);
+    add(skills, 'Коэффициент BONUS', factor);
+    add(skills, 'Выплата BONUS', payout);
+    const bonus = d.kind === 'bonus' ? d : d.bonus;
+    if (bonus) {
+      const stake = bonus.stake ?? (bonus.coefficient ? bonus.profit / bonus.coefficient : undefined);
+      const mode = d.kind === 'bonus' ? d.bonusMode : d.bonus?.mode;
+      const modeLabel = mode === 'reduced' ? ' · 30%' : mode === 'exchange' ? ' · обмен' : mode === 'full' ? ' · 100%' : '';
+      add(groups.bonusFactors, d.expected + ' · ×' + bonus.coefficient + modeLabel, factor);
+      if (stake !== undefined) add(groups.bonusExamples, stake + ' × ' + bonus.coefficient + modeLabel, payout);
+    }
+  }
+  const rank = (rows: Map<string, SkillStat>) => [...rows.values()].sort((a,b) =>
+    b.errors / b.total - a.errors / a.total || b.errors - a.errors || b.total - a.total);
+  const weak = (rows: Map<string, SkillStat>) => rank(rows).filter(row => row.errors > 0).slice(0, 5);
+  return { skills: rank(skills), hands: weak(groups.hands), betFactors: weak(groups.betFactors),
+    betStakes: weak(groups.betStakes), betExamples: weak(groups.betExamples),
+    bonusFactors: weak(groups.bonusFactors), bonusExamples: weak(groups.bonusExamples) };
 }

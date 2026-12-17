@@ -1,11 +1,25 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { apiJson } from '@/shared/api/http';
+import { apiFetch, resolveApiError } from '@/shared/api/http';
 import { PokerHistorySync, type HistorySnapshot, type HistoryConfig } from '../poker-dealer/history-sync';
 import { HISTORY_KEY, HISTORY_LIMIT, isRecord, merge, parse, type RussianRecord } from './stats';
 
 const URL = '/api/admin/english/russian-poker-rounds';
-const CONFIG: HistoryConfig<RussianRecord> = { key: HISTORY_KEY, validate: isRecord, parse, merge: (...lists) => merge(...lists).slice(0, HISTORY_LIMIT) };
+class HistoryHttpError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+async function request<T>(options?: RequestInit): Promise<T> {
+  const response = await apiFetch(URL, options);
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.success === false) {
+    throw new HistoryHttpError(response.status, 'HTTP ' + response.status + ': ' + resolveApiError(data ?? {}, 'Ошибка сохранения'));
+  }
+  if (options?.method === 'POST' ? !Array.isArray(data?.ids) : !Array.isArray(data)) {
+    throw new Error('Сервер вернул неожиданный формат статистики');
+  }
+  return data as T;
+}
+const CONFIG: HistoryConfig<RussianRecord> = { key: HISTORY_KEY, validate: isRecord, parse, isolateRejected: error => error instanceof HistoryHttpError && [400, 413, 422].includes(error.status), merge: (...lists) => merge(...lists).slice(0, HISTORY_LIMIT) };
 const INITIAL: HistorySnapshot<RussianRecord> = { history: [], pending: 0, status: 'loading', storageWarning: false };
 export function useRussianHistory(userId: string) {
   const [snapshot, setSnapshot] = useState(INITIAL);
@@ -14,8 +28,8 @@ export function useRussianHistory(userId: string) {
     const engine = new PokerHistorySync<RussianRecord>(userId, {
       getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value), removeItem: key => localStorage.removeItem(key),
     }, {
-      load: () => apiJson<RussianRecord[]>(URL),
-      save: rounds => apiJson<{ ids: string[] }>(URL, { method: 'POST', body: JSON.stringify({ rounds }) }),
+      load: () => request<RussianRecord[]>(),
+      save: rounds => request<{ ids: string[] }>( { method: 'POST', body: JSON.stringify({ rounds }) }),
     }, setSnapshot, CONFIG);
     engineRef.current = engine;
     const refresh = () => { void engine.start(); };

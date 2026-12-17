@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PokerHistorySync, type HistorySnapshot } from './history-sync';
-import { HISTORY_KEY, type RoundRecord } from './stats';
+import { PokerHistorySync, type HistorySnapshot, type HistoryConfig } from './history-sync';
+import { HISTORY_KEY, isRoundRecord, mergeHistory, parseHistory, type RoundRecord } from './stats';
 
 const round = (n: number): RoundRecord => ({
   id: 'round-' + n, date: n * 1000, durationMs: 1000, bankCorrect: true,
@@ -117,4 +117,40 @@ describe('poker history database sync', () => {
     expect(remote.rows.size).toBe(2);
     expect(snapshot.pending).toBe(0); expect(snapshot.history).toHaveLength(2);
   });
+});
+
+it('isolates rejected records without blocking later answers or deleting the rejected answer', async () => {
+  const local=storage(), remote=server();
+  const config: HistoryConfig<RoundRecord> = {key:HISTORY_KEY, validate:isRoundRecord, parse:parseHistory, merge:mergeHistory, isolateRejected:e=>e instanceof Error && e.message==='HTTP 400'};
+  const key=HISTORY_KEY+':pending:owner';
+  local.setItem(key,JSON.stringify([round(1),round(2),round(3)]));
+  let reject=true;
+  let snapshot!:HistorySnapshot;
+  const api={load:remote.api.load,save:async(rows:RoundRecord[])=>{
+    if(reject&&rows.some(r=>r.id==='round-2'))throw Error('HTTP 400');
+    return remote.api.save(rows);
+  }};
+  const engine=new PokerHistorySync('owner',local,api,s=>{snapshot=s;},config);
+  await engine.start();
+  expect([...remote.rows.keys()]).toEqual(['round-1','round-3']);
+  expect(snapshot.pending).toBe(1);
+  expect(snapshot.history).toHaveLength(3);
+  expect(snapshot.error).toContain('HTTP 400');
+  expect(JSON.parse(local.getItem(key)!)).toEqual([round(2)]);
+  reject=false;
+  await engine.sync();
+  expect(snapshot.pending).toBe(0);
+  expect(snapshot.status).toBe('synced');
+  expect(snapshot.error).toBeUndefined();
+  expect(remote.rows.size).toBe(3);
+});
+it('keeps acknowledged records in cache if a subsequent server read fails', async()=>{
+  const local=storage(), remote=server();
+  let snapshot!:HistorySnapshot;
+  const engine=new PokerHistorySync('owner',local,{load:async()=>{throw Error('HTTP 500');},save:remote.api.save},s=>{snapshot=s;});
+  await engine.start();
+  engine.add(round(1)); await engine.sync();
+  expect(snapshot.error).toBe('HTTP 500');
+  expect(JSON.parse(local.getItem(HISTORY_KEY+':cache:owner')!)).toEqual([round(1)]);
+  expect(snapshot.pending).toBe(0);
 });

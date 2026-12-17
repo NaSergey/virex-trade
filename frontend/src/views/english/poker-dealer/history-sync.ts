@@ -8,6 +8,7 @@ export type HistorySnapshot<T extends HistoryRow = RoundRecord> = {
   pending: number;
   status: HistorySyncStatus;
   storageWarning: boolean;
+  error?: string;
 };
 export type HistoryApi<T extends HistoryRow = RoundRecord> = {
   load: () => Promise<T[]>;
@@ -20,6 +21,7 @@ export type HistoryConfig<T extends HistoryRow> = {
   validate: (value: unknown) => value is T;
   parse: (raw: string | null) => T[];
   merge: (...lists: T[][]) => T[];
+  isolateRejected?: (error: unknown) => boolean;
 };
 const DEFAULT_CONFIG: HistoryConfig<RoundRecord> = {
   key: HISTORY_KEY, legacyKey: HISTORY_KEY, validate: isRoundRecord, parse: parseHistory, merge: mergeHistory,
@@ -48,6 +50,7 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
   private acknowledged = new Set<string>();
   private status: HistorySyncStatus = 'loading';
   private storageWarning = false;
+  private error: string | undefined;
   private active = true;
   private started = false;
   private inFlight: Promise<void> | null = null;
@@ -90,7 +93,7 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
 
   private publish(status = this.status) {
     this.status = status;
-    if (this.active) this.onChange({ history: this.history, pending: this.pending.length, status, storageWarning: this.storageWarning });
+    if (this.active) this.onChange({ history: this.history, pending: this.pending.length, status, storageWarning: this.storageWarning, error: this.error });
   }
 
   start(): Promise<void> {
@@ -131,36 +134,61 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
     return run;
   }
 
+  private async send(batch: T[], rejected: Set<string>): Promise<void> {
+    try {
+      const response = await this.api.save(batch);
+      if (!this.active) return;
+      const ids = new Set(response.ids);
+      if (batch.some(row => !ids.has(row.id))) throw new Error('Сервер не подтвердил сохранение ответов');
+      this.reloadPending();
+      for (const row of batch) this.acknowledged.add(row.id);
+      this.history = this.config.merge(this.history, this.pending);
+      // Cache first: even if a later batch or GET fails, uploaded rows remain visible.
+      this.persistCache();
+      this.pending = this.pending.filter(row => !this.acknowledged.has(row.id));
+      this.persistPending();
+      this.publish();
+    } catch (error) {
+      if (!this.active) return;
+      if (!this.config.isolateRejected?.(error)) throw error;
+      if (batch.length === 1) {
+        rejected.add(batch[0].id);
+        this.error = error instanceof Error ? error.message.slice(0, 250) : 'Сервер отклонил ответ';
+        return;
+      }
+      const mid = Math.floor(batch.length / 2);
+      await this.send(batch.slice(0, mid), rejected);
+      if (this.active) await this.send(batch.slice(mid), rejected);
+    }
+  }
+
   private async run(): Promise<void> {
     try {
+      const rejected = new Set<string>();
       do {
         this.rerun = false;
+        if (!rejected.size) this.error = undefined;
         this.reloadPending();
         this.history = this.config.merge(this.history, this.pending);
         this.publish('syncing');
-        while (this.active && this.pending.length) {
-          const batch = this.pending.slice(0, BATCH_SIZE);
-          const response = await this.api.save(batch);
-          if (!this.active) return;
-          const acknowledged = new Set(response.ids);
-          if (batch.some(row => !acknowledged.has(row.id))) throw new Error('Missing poker history acknowledgement');
-          // Include rounds added in this tab or another tab while the request was in flight.
-          this.reloadPending();
-          for (const id of acknowledged) this.acknowledged.add(id);
-          this.pending = this.pending.filter(row => !acknowledged.has(row.id));
-          // In-memory acknowledgements prevent re-reading stale local outbox rows
-          // if storage becomes unwritable during an otherwise successful sync.
-          this.persistPending();
-          this.publish();
+        while (this.active) {
+          const batch = this.pending.filter(row => !rejected.has(row.id)).slice(0, BATCH_SIZE);
+          if (!batch.length) break;
+          await this.send(batch, rejected);
         }
+        if (!this.active) return;
         const server = await this.api.load();
         if (!this.active) return;
-        // Keep unacknowledged results visible, but prefer the database for duplicates.
+        this.reloadPending();
+        // Keep unsent answers visible; never remove them before acknowledgement.
         this.history = this.config.merge(this.pending, server);
         this.persistCache();
+        if (rejected.size && this.pending.length) this.error = 'Сервер отклонил ' + rejected.size + ' ответ(ов). Они сохранены в очереди. ' + (this.error ?? '');
         this.publish(this.pending.length ? 'offline' : 'synced');
       } while (this.rerun && this.active);
-    } catch {
+    } catch (error) {
+      this.error = error instanceof Error ? error.message.slice(0, 250) : 'Ошибка синхронизации';
+      this.persistCache();
       this.publish('offline');
     }
   }

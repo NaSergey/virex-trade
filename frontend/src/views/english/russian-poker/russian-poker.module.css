@@ -98,3 +98,11 @@
     margin-right:calc(max(6px,env(safe-area-inset-right,0px)) - var(--s3,16px));
   }
 }
+
+.weaknesses{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--hair-2);background:var(--band)}
+.weaknesses .skill>span{overflow-wrap:anywhere}
+.weaknesses .skill>small{text-align:right}
+.weakGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:7px}
+.weakGroup{min-width:0;display:grid;gap:5px;align-content:start;padding:8px;border:1px solid var(--hair)}
+.weakGroup h4{margin:0 0 3px;font-size:.8rem}
+.weakGroup b{white-space:nowrap;font-variant-numeric:tabular-nums}
