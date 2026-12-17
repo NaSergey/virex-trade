@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch, resolveApiError } from '@/shared/api/http';
 import { PokerHistorySync, type HistorySnapshot, type HistoryConfig } from '../poker-dealer/history-sync';
-import { HISTORY_KEY, HISTORY_LIMIT, isRecord, merge, parse, type RussianRecord } from './stats';
+import { HISTORY_KEY, HISTORY_LIMIT, isRecord, merge, parse, normalizeRussianRecord, type RussianRecord } from './stats';
 
 const URL = '/api/admin/english/russian-poker-rounds';
 class HistoryHttpError extends Error {
@@ -19,7 +19,7 @@ async function request<T>(options?: RequestInit): Promise<T> {
   }
   return data as T;
 }
-const CONFIG: HistoryConfig<RussianRecord> = { key: HISTORY_KEY, validate: isRecord, parse, isolateRejected: error => error instanceof HistoryHttpError && [400, 413, 422].includes(error.status), merge: (...lists) => merge(...lists).slice(0, HISTORY_LIMIT) };
+const CONFIG: HistoryConfig<RussianRecord> = { key: HISTORY_KEY, validate: isRecord, parse, recoverCache: true, normalize: normalizeRussianRecord, isolateRejected: error => error instanceof HistoryHttpError && [400, 413, 422].includes(error.status), merge: (...lists) => merge(...lists).slice(0, HISTORY_LIMIT) };
 const INITIAL: HistorySnapshot<RussianRecord> = { history: [], pending: 0, status: 'loading', storageWarning: false };
 export function useRussianHistory(userId: string) {
   const [snapshot, setSnapshot] = useState(INITIAL);

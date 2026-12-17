@@ -22,6 +22,8 @@ export type HistoryConfig<T extends HistoryRow> = {
   parse: (raw: string | null) => T[];
   merge: (...lists: T[][]) => T[];
   isolateRejected?: (error: unknown) => boolean;
+  recoverCache?: boolean;
+  normalize?: (value: unknown) => unknown;
 };
 const DEFAULT_CONFIG: HistoryConfig<RoundRecord> = {
   key: HISTORY_KEY, legacyKey: HISTORY_KEY, validate: isRoundRecord, parse: parseHistory, merge: mergeHistory,
@@ -32,10 +34,10 @@ const combinePending = <T extends HistoryRow>(...lists: T[][]): T[] => {
   for (const list of lists) for (const row of list) unique.set(row.id, row);
   return [...unique.values()].sort((a, b) => a.date - b.date);
 };
-function parsePending<T extends HistoryRow>(raw: string | null, validate: (value: unknown) => value is T): T[] {
+function parsePending<T extends HistoryRow>(raw: string | null, validate: (value: unknown) => value is T, normalize: (value: unknown) => unknown = value => value): T[] {
   try {
     const data: unknown = JSON.parse(raw ?? '[]');
-    return Array.isArray(data) ? combinePending(data.filter(validate)) : [];
+    return Array.isArray(data) ? combinePending(data.map(normalize).filter(validate)) : [];
   } catch { return []; }
 }
 
@@ -51,6 +53,7 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
   private status: HistorySyncStatus = 'loading';
   private storageWarning = false;
   private error: string | undefined;
+  private recoveryBlocked = false;
   private active = true;
   private started = false;
   private inFlight: Promise<void> | null = null;
@@ -72,10 +75,26 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
   }
 
   private reloadPending() {
-    this.pending = combinePending(parsePending(this.read(this.pendingKey), this.config.validate), this.pending).filter(row => !this.acknowledged.has(row.id));
+    const raw = this.read(this.pendingKey);
+    this.recoveryBlocked = false;
+    if (this.config.recoverCache && raw) {
+      // Keep the original bytes of older, unrecognized records for recovery.
+      try {
+        const rows: unknown = JSON.parse(raw);
+        if (Array.isArray(rows) && rows.some(value => !this.config.validate(value))) {
+          const key = this.pendingKey + ':recovery';
+          const old = JSON.parse(this.read(key) ?? '[]');
+          const originals = Array.isArray(old) ? old : [];
+          const unique = new Map([...originals, ...rows].map(value => [JSON.stringify(value), value]));
+          this.storage.setItem(key, JSON.stringify([...unique.values()]));
+        }
+      } catch { this.recoveryBlocked = true; }
+    }
+    this.pending = combinePending(parsePending(raw, this.config.validate, this.config.normalize), this.pending).filter(row => !this.acknowledged.has(row.id));
   }
 
   private persistPending(): boolean {
+    if (this.recoveryBlocked) { this.storageWarning = true; return false; }
     try {
       if (this.pending.length) this.storage.setItem(this.pendingKey, JSON.stringify(this.pending));
       else this.storage.removeItem(this.pendingKey);
@@ -121,6 +140,7 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
     this.pending = combinePending(this.pending, [record]);
     this.history = this.config.merge(this.history, this.pending);
     this.persistPending();
+    this.persistCache();
     this.publish();
     void this.sync();
   }
@@ -180,6 +200,18 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
         const server = await this.api.load();
         if (!this.active) return;
         this.reloadPending();
+        if (this.config.recoverCache) {
+          const serverIds = new Set(server.map(row => row.id));
+          // The server returns the newest 2000 rows. Recover local rows missing
+          // from that window, not older rows that were intentionally truncated.
+          const cutoff = server.length >= 2000 ? Math.min(...server.map(row => row.date)) : -Infinity;
+          const candidates = this.history.filter(row => row.date >= cutoff && !serverIds.has(row.id) && !this.acknowledged.has(row.id) && !this.pending.some(p => p.id === row.id));
+          if (candidates.length) {
+            this.pending = combinePending(this.pending, candidates);
+            this.persistPending();
+            this.rerun = true;
+          }
+        }
         // Keep unsent answers visible; never remove them before acknowledgement.
         this.history = this.config.merge(this.pending, server);
         this.persistCache();

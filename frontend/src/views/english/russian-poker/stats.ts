@@ -22,8 +22,20 @@ function validBonus(v:unknown):boolean{
  [b.coefficient,b.profit,b.enteredProfit,...(b.enteredCoefficient===undefined?[]:[b.enteredCoefficient])].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999)&&b.profit===b.stake*b.coefficient&&
  (b.stake===0?b.mode==='none'&&b.coefficient===0&&b.enteredProfit===0&&(b.enteredCoefficient===undefined||b.enteredCoefficient===0):b.mode!=='none'&&(b.mode!=='exchange'||b.coefficient===0));
 }
+export function normalizeRussianRecord(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const record = value as RussianRecord;
+  if (record.mode !== 'multiplier' || !record.drill || typeof record.drill !== 'object') return value;
+  const d = record.drill;
+  const b = d.bonus;
+  // Older builds allowed editing BONUS even when no side stake was present.
+  // None of those numbers represented an applicable question.
+  const bonus = b && b.stake === 0 && b.mode === 'none' && b.coefficient === 0 && b.profit === 0
+    ? {...b, enteredProfit:0, ...(b.enteredCoefficient === undefined ? {} : {enteredCoefficient:0})} : b;
+  return {...record, drill:{...d, answer:d.answer === '' ? 'unanswered' : d.answer, ...(bonus ? {bonus} : {})}};
+}
 export function parse(raw: string | null): RussianRecord[] {
-  try { const data: unknown = JSON.parse(raw ?? '[]'); return Array.isArray(data) ? data.filter(isRecord) : []; } catch { return []; }
+  try { const data: unknown = JSON.parse(raw ?? '[]'); return Array.isArray(data) ? data.map(normalizeRussianRecord).filter(isRecord) : []; } catch { return []; }
 }
 export function merge(...lists: RussianRecord[][]): RussianRecord[] {
   const map = new Map<string, RussianRecord>();

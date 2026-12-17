@@ -154,3 +154,15 @@ it('keeps acknowledged records in cache if a subsequent server read fails', asyn
   expect(JSON.parse(local.getItem(HISTORY_KEY+':cache:owner')!)).toEqual([round(1)]);
   expect(snapshot.pending).toBe(0);
 });
+
+it('recovers a local cached answer missing from account history', async()=>{
+ const local=storage(),remote=server();
+ local.setItem(HISTORY_KEY+':cache:owner',JSON.stringify([round(1),round(2)]));
+ remote.rows.set('round-2',round(2));
+ let snapshot!:HistorySnapshot;
+ const config:HistoryConfig<RoundRecord>={key:HISTORY_KEY,validate:isRoundRecord,parse:parseHistory,merge:mergeHistory,recoverCache:true};
+ const engine=new PokerHistorySync('owner',local,remote.api,s=>{snapshot=s;},config);
+ await engine.start();
+ expect(remote.rows.size).toBe(2);expect(snapshot.pending).toBe(0);expect(snapshot.status).toBe('synced');
+ expect(remote.batches).toEqual([['round-1']]);
+});
