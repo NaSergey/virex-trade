@@ -48,7 +48,19 @@
 .comboTrigger span[data-placeholder=true] { color:var(--ink-2); }
 .comboTrigger svg { flex:none; }
 .comboTrigger:disabled { opacity:1; cursor:default; }
-.field:focus-within,.comboTrigger:focus-visible { outline:2px solid var(--ink); outline-offset:1px; }
+/* The surrounding Poker Dealer page also outlines focused controls. Draw
+   the focus indicator only on the complete field, never its inner input. */
+.field:focus-within,.comboTrigger:focus-visible {
+  border-color:var(--ink); outline:0; box-shadow:inset 0 0 0 1px var(--ink);
+}
+.numericField .field :is(input,button):is(:focus,:focus-visible) {
+  outline:0; outline-offset:0; box-shadow:none;
+}
+.numericField .field input {
+  appearance:none; -webkit-appearance:none; border:0; border-radius:0;
+  caret-color:var(--ink);
+}
+
 .field[data-correct=true],.comboTrigger[data-correct=true] { border-color:#429f70; }
 .field[data-correct=false],.comboTrigger[data-correct=false] { border-color:#b95760; }
 .correction { font-size:.75rem; color:#dc6870; overflow-wrap:anywhere; }
@@ -82,7 +94,9 @@
   .board { gap:6px; padding:8px; }
   .card { flex-basis:45px; }
   .cards { gap:4px; }
-  .inputs { gap:6px; }
+  .inputs { column-gap:10px; row-gap:7px; }
+  .fieldLabel { gap:2px 4px; }
+  .fieldLabel small { font-size:.68rem; }
 }
 @media(max-width:350px) {
   .expand span { display:none; }
@@ -161,7 +175,8 @@
   min-width:0; display:grid; gap:4px; text-align:left; min-height:50px; padding:6px 8px;
   border:1px solid var(--hair-2); border-radius:5px; background:var(--band); color:var(--ink); cursor:pointer;
 }
-.entryFields button[aria-pressed=true] { border-color:#65be8e; outline:1px solid #65be8e; }
+.entryFields button[aria-pressed=true] { border-color:#65be8e; outline:0; box-shadow:inset 0 0 0 1px #65be8e; }
+.entryFields button:focus-visible { outline:0; box-shadow:inset 0 0 0 1px var(--ink); }
 .entryFields small { font-size:.75rem; color:var(--ink-2); }
 .entryFields strong { font:600 1rem/1.2 var(--font-mono); overflow-wrap:anywhere; }
 .entryFields strong span { font-size:.7rem; color:var(--ink-2); white-space:nowrap; }
