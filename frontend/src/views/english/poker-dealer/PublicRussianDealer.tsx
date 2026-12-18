@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { MultiplierPractice } from '../russian-poker/MultiplierPractice';
-import { TRAP_ITEMS, TRAP_LABELS, UNANSWERED_HAND, drillBonusCorrect, drillBonusCoefficientCorrect, drillPerfect } from '../russian-poker/multiplier-model';
+import { TRAP_ITEMS, drillBonusCorrect, drillBonusCoefficientCorrect, drillPerfect } from '../russian-poker/multiplier-model';
 import { merge, perfect, timeLabel, type RussianRecord } from '../russian-poker/stats';
+import { russianCopy } from '../russian-poker/copy';
 import type { PublicLocale } from './public-copy';
 import { PUBLIC_RUSSIAN_HISTORY_KEY, readPublicRussianHistory, savePublicRussianRound } from './public-russian-history';
 import s from './poker-dealer.module.css';
@@ -54,7 +55,7 @@ export function PublicRussianDealer({locale}:{locale:PublicLocale}){
   const attempts=drills.filter(d=>d.expected===item.id);
   return {item,total:attempts.length,errors:attempts.filter(d=>!drillPerfect(d)).length};
  }).filter(row=>row.errors>0).sort((a,b)=>b.errors-a.errors||b.errors/b.total-a.errors/a.total).slice(0,5);
- const name=(id:string)=>id===UNANSWERED_HAND?({en:'No answer',ru:'Не выбрано',ka:'პასუხი არ არის'}[locale]):TRAP_ITEMS.find(item=>item.id===id)?.label??id;
+ const {name,detail,trap,bonusMode}=russianCopy(locale);
  const metric=(label:string,value:string|number)=><div className={s.statMetric} key={label}><small>{label}</small><strong>{value}</strong></div>;
  return <section className={p.russianPage}>
   <details className={s.statistics+' '+p.russianStats}>
@@ -64,11 +65,11 @@ export function PublicRussianDealer({locale}:{locale:PublicLocale}){
     <div className={s.statGrid}>{metric(c.rounds,count)}{metric(c.perfect,allCorrect)}{metric(c.errors,errors)}{metric(c.duration,timeLabel(typical))}</div>
     {history.length===0?<p className={s.muted}>{c.empty}</p>:<>
      <section className={s.statSection}><h3>{c.accuracy}</h3>{accuracy.map(row=><div className={s.statAccuracyRow} key={row.kind}><span>{c[row.kind]}</span><strong>{row.total?Math.round(row.correct/row.total*100):0}%</strong><span className={s.statMeter}><i style={{width:(row.total?row.correct/row.total*100:0)+'%'}}/></span><small>{row.correct}/{row.total}</small></div>)}</section>
-     {weak.length>0&&<section className={s.statSection}><h3>{c.weak}</h3>{weak.map(row=><div className={s.weakPoint} key={row.item.id}><strong>{row.item.label}{row.item.detail?' · '+row.item.detail:''}</strong><span>{row.errors}/{row.total}</span></div>)}</section>}
-     <section className={s.statSection}><h3>{c.history}</h3>{history.slice(0,10).map(row=>{const d=row.drill;if(!d)return null;return <details key={row.id}><summary className={s.statHistoryRow}><span>{name(d.expected)} · {d.combined?'BET + BONUS':d.kind.toUpperCase()} · {timeLabel(row.durationMs)}</span><strong className={perfect(row)?s.wonText:s.wrong}>{perfect(row)?c.perfect:c.review}</strong></summary><p className={s.muted}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(row.date)} · {c[d.style]}</p>{d.trap&&<p lang="ru" className={s.muted}>{TRAP_LABELS[d.trap]??d.trap}</p>}<p className={d.expected===d.answer?s.muted:s.wrong}>{c.hand}: {name(d.answer)} → {name(d.expected)}</p><p className={d.coefficient===d.enteredCoefficient?s.muted:s.wrong}>{d.kind==='bonus'?c.bonusCoefficient:c.coefficient}: {d.enteredCoefficient} → {d.coefficient}</p><p className={d.profit===d.enteredProfit?s.muted:s.wrong}>{d.kind==='bonus'?c.bonus:c.payout}: {d.enteredProfit} → {d.profit}</p>{d.bonus&&d.bonus.stake>0&&d.bonus.enteredCoefficient!==undefined&&<p className={d.bonus.coefficient===d.bonus.enteredCoefficient?s.muted:s.wrong}>{c.bonusCoefficient}: {d.bonus.enteredCoefficient} → {d.bonus.coefficient}</p>}{d.bonus&&d.bonus.stake>0&&<p className={d.bonus.profit===d.bonus.enteredProfit?s.muted:s.wrong}>{c.bonus}: {d.bonus.enteredProfit} → {d.bonus.profit} ({d.bonus.mode})</p>}</details>})}</section>
+     {weak.length>0&&<section className={s.statSection}><h3>{c.weak}</h3>{weak.map(row=><div className={s.weakPoint} key={row.item.id}><strong>{name(row.item.id)}{row.item.detail?' · '+detail(row.item.detail):''}</strong><span>{row.errors}/{row.total}</span></div>)}</section>}
+     <section className={s.statSection}><h3>{c.history}</h3>{history.slice(0,10).map(row=>{const d=row.drill;if(!d)return null;return <details key={row.id}><summary className={s.statHistoryRow}><span>{name(d.expected)} · {d.combined?'BET + BONUS':d.kind.toUpperCase()} · {timeLabel(row.durationMs)}</span><strong className={perfect(row)?s.wonText:s.wrong}>{perfect(row)?c.perfect:c.review}</strong></summary><p className={s.muted}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(row.date)} · {c[d.style]}</p>{d.trap&&<p className={s.muted}>{trap(d.trap)}</p>}<p className={d.expected===d.answer?s.muted:s.wrong}>{c.hand}: {name(d.answer)} → {name(d.expected)}</p><p className={d.coefficient===d.enteredCoefficient?s.muted:s.wrong}>{d.kind==='bonus'?c.bonusCoefficient:c.coefficient}: {d.enteredCoefficient} → {d.coefficient}</p><p className={d.profit===d.enteredProfit?s.muted:s.wrong}>{d.kind==='bonus'?c.bonus:c.payout}: {d.enteredProfit} → {d.profit}</p>{d.bonus&&d.bonus.stake>0&&d.bonus.enteredCoefficient!==undefined&&<p className={d.bonus.coefficient===d.bonus.enteredCoefficient?s.muted:s.wrong}>{c.bonusCoefficient}: {d.bonus.enteredCoefficient} → {d.bonus.coefficient}</p>}{d.bonus&&d.bonus.stake>0&&<p className={d.bonus.profit===d.bonus.enteredProfit?s.muted:s.wrong}>{c.bonus}: {d.bonus.enteredProfit} → {d.bonus.profit} ({bonusMode(d.bonus.mode)})</p>}</details>})}</section>
     </>}
    </div>
   </details>
-  <MultiplierPractice history={history} onSave={save}/>
+  <MultiplierPractice history={history} onSave={save} locale={locale}/>
  </section>;
 }

@@ -94,54 +94,55 @@ export function gradeMultiplier(q:MultiplierQuestion,coefficient:string,payout:s
 export type MentalMultiplication = { method:string; steps:string[]; result:number };
 
 /** Short, integer arithmetic shortcuts for the actual Otium stake and factor. */
-export function explainMultiplication(stake:number, factor:number):MentalMultiplication {
+export function explainMultiplication(stake:number, factor:number,locale:'en'|'ru'|'ka'='ru'):MentalMultiplication {
+ const l=(ru:string,en:string,ka:string)=>locale==='en'?en:locale==='ka'?ka:ru;
  const result=stake*factor;
  const eq=(a:number,b:number)=>`${a} × ${b} = ${a*b}`;
  const make=(method:string,steps:string[]):MentalMultiplication=>({method,steps,result});
- if(stake===0||factor===0)return make('Любое число, умноженное на 0, даёт 0.',[eq(stake,factor)]);
- if(factor===1||stake===1)return make('При умножении на 1 число не меняется.',[eq(stake,factor)]);
+ if(stake===0||factor===0)return make(l('Любое число, умноженное на 0, даёт 0.','Any number multiplied by zero is zero.','ნებისმიერი რიცხვი ნულზე გამრავლებისას ნულია.'),[eq(stake,factor)]);
+ if(factor===1||stake===1)return make(l('При умножении на 1 число не меняется.','Multiplying by one leaves the number unchanged.','ერთზე გამრავლებისას რიცხვი უცვლელია.'),[eq(stake,factor)]);
  const powerOfTen=(n:number)=>/^10*$/.test(String(n));
  if(powerOfTen(factor)||powerOfTen(stake)){
   const power=powerOfTen(factor)?factor:stake, value=powerOfTen(factor)?stake:factor;
-  return make(`При умножении на ${power} допиши нули справа.`,[eq(value,power)]);
+  return make(l(`При умножении на ${power} допиши нули справа.`,`To multiply by ${power}, append zeros.`,`${power}-ზე გასამრავლებლად მიაწერე ნულები.`),[eq(value,power)]);
  }
  if(factor===5||stake===5||factor===50||factor===500){
   const a=stake===5?factor:stake,b=stake===5?stake:factor,round=b*2,intermediate=a*round;
-  return make(`Умножь на ${round}, затем раздели пополам.`,[eq(a,round),`${intermediate} ÷ 2 = ${result}`]);
+  return make(l(`Умножь на ${round}, затем раздели пополам.`,`Multiply by ${round}, then halve the result.`,`გაამრავლე ${round}-ზე და გაყავი ორზე.`),[eq(a,round),`${intermediate} ÷ 2 = ${result}`]);
  }
  if(factor===25||factor===250){
   const round=factor*4,intermediate=stake*round;
-  return make(`Умножь на ${round}, затем раздели на 4 (дважды пополам).`,[eq(stake,round),`${intermediate} ÷ 4 = ${result}`]);
+  return make(l(`Умножь на ${round}, затем раздели на 4 (дважды пополам).`,`Multiply by ${round}, then divide by four (halve twice).`,`გაამრავლე ${round}-ზე და გაყავი ოთხზე (ორჯერ გაანახევრე).`),[eq(stake,round),`${intermediate} ÷ 4 = ${result}`]);
  }
  if(factor===15||factor===150||factor===1500){
   const round=factor*2/3,base=stake*round,half=base/2;
-  return make(`Умножь на ${round} и прибавь половину результата.`,[eq(stake,round),`${base} ÷ 2 = ${half}`,`${base} + ${half} = ${result}`]);
+  return make(l(`Умножь на ${round} и прибавь половину результата.`,`Multiply by ${round} and add half the result.`,`გაამრავლე ${round}-ზე და დაუმატე შედეგის ნახევარი.`),[eq(stake,round),`${base} ÷ 2 = ${half}`,`${base} + ${half} = ${result}`]);
  }
  if(factor===2||factor===4||factor===8){
   const steps:string[]=[];let n=stake;
   for(let i=1;i<factor;i*=2){steps.push(eq(n,2));n*=2;}
-  return make('Удваивай число последовательно.',steps);
+  return make(l('Удваивай число последовательно.','Double the number repeatedly.','რიცხვი თანმიმდევრულად გააორმაგე.'),steps);
  }
- if(factor===3)return make('Удвой ставку и прибавь ещё одну ставку.',[eq(stake,2),`${stake*2} + ${stake} = ${result}`]);
+ if(factor===3)return make(l('Удвой ставку и прибавь ещё одну ставку.','Double the stake and add one more stake.','გააორმაგე ფსონი და დაუმატე კიდევ ერთი ფსონი.'),[eq(stake,2),`${stake*2} + ${stake} = ${result}`]);
  if(factor===7||factor===6){
   const five=stake*5,extra=stake*(factor-5);
-  return make(`Разложи ${factor} на 5 + ${factor-5}.`,[eq(stake,5),eq(stake,factor-5),`${five} + ${extra} = ${result}`]);
+  return make(l(`Разложи ${factor} на 5 + ${factor-5}.`,`Split ${factor} into 5 + ${factor-5}.`,`დაშალე ${factor} ასე: 5 + ${factor-5}.`),[eq(stake,5),eq(stake,factor-5),`${five} + ${extra} = ${result}`]);
  }
  if(factor%10===0){
   let core=factor,scale=1;while(core%10===0){core/=10;scale*=10;}
-  const inner=explainMultiplication(stake,core);
-  return make(`Сначала умножь на ${core}, потом на ${scale}.`,[...inner.steps,eq(inner.result,scale)]);
+  const inner=explainMultiplication(stake,core,locale);
+  return make(l(`Сначала умножь на ${core}, потом на ${scale}.`,`Multiply by ${core} first, then by ${scale}.`,`ჯერ გაამრავლე ${core}-ზე, შემდეგ ${scale}-ზე.`),[...inner.steps,eq(inner.result,scale)]);
  }
  // Near a round ten, subtract the difference instead of multiplying by a
  // less convenient number (e.g. ×9 = ×10 − ×1).
  const upper=Math.ceil(factor/10)*10,delta=upper-factor;
  if(delta<=2){
   const full=stake*upper,subtract=stake*delta;
-  return make(`Умножь на ${upper} и вычти лишнее (${delta} × ставка).`,[eq(stake,upper),eq(stake,delta),`${full} − ${subtract} = ${result}`]);
+  return make(l(`Умножь на ${upper} и вычти лишнее (${delta} × ставка).`,`Multiply by ${upper}, then subtract the excess (${delta} × stake).`,`გაამრავლე ${upper}-ზე და გამოაკელი ზედმეტი (${delta} × ფსონი).`),[eq(stake,upper),eq(stake,delta),`${full} − ${subtract} = ${result}`]);
  }
  const lower=Math.floor(factor/10)*10,remainder=factor-lower;
- if(lower>0)return make(`Разложи ${factor} на ${lower} + ${remainder}.`,[eq(stake,lower),eq(stake,remainder),`${stake*lower} + ${stake*remainder} = ${result}`]);
- return make('Разложи ставку на десятки и остаток.',[eq(stake,factor)]);
+ if(lower>0)return make(l(`Разложи ${factor} на ${lower} + ${remainder}.`,`Split ${factor} into ${lower} + ${remainder}.`,`დაშალე ${factor} ასე: ${lower} + ${remainder}.`),[eq(stake,lower),eq(stake,remainder),`${stake*lower} + ${stake*remainder} = ${result}`]);
+ return make(l('Разложи ставку на десятки и остаток.','Split the stake into tens and the remainder.','დაშალე ფსონი ათეულებად და ნაშთად.'),[eq(stake,factor)]);
 }
 
 const normalizeHandName = (value:string) => value.toLowerCase().replace(/&/g,'+').replace(/\band\b/g,'+').replace(/[^a-z0-9+]/g,'');
