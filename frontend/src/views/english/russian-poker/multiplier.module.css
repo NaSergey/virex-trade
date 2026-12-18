@@ -262,3 +262,10 @@
 .actions > .secondary,.mobileDock > .secondary { flex:none; width:auto; padding-inline:10px; }
 @media(max-width:767px){ .inlineActions:has(>button+button){display:none;} }
 @media(max-height:480px){ .entryBoard .card{flex-basis:26px;font-size:15px;} .entryBoard{padding:2px 4px;gap:2px;} .entryFields button{min-height:37px;padding-block:2px;gap:1px;} }
+
+.numberDifficulty { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.numberDifficulty label { display:flex; align-items:center; gap:6px; min-width:0; padding:6px 4px; font-size:.8rem; cursor:pointer; }
+.numberDifficulty input { appearance:none; width:18px; height:18px; flex:none; margin:0; border:1px solid var(--hair-2); background:var(--band); display:grid; place-items:center; cursor:pointer; }
+.numberDifficulty input:checked { background:var(--ink); border-color:var(--ink); }
+.numberDifficulty input:checked::after { content:'✓'; color:var(--ground); font-weight:700; font-size:14px; line-height:1; }
+.numberDifficulty input:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }

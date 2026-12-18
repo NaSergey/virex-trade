@@ -35,6 +35,8 @@ export function MultiplierPractice({history,onSave,replay}:{history:RussianRecor
  const started=useRef(Date.now()),saved=useRef(false);
  const recent=useRef<{id:string;drill:DrillAttempt}[]>([]);
  const past=()=>{const ids=new Set(recent.current.map(r=>r.id));return [...recent.current.map(r=>r.drill),...history.filter(r=>r.drill&&!ids.has(r.id)).map(r=>r.drill!)];};
+ const [hardBet,setHardBet]=useState(false),[hardBonus,setHardBonus]=useState(false);
+ const numbers={hardBet,hardBonus};
  const [mode,setMode]=useState<'bet'|'bonus'|'combined'>(initialReplay?(replay!.drill!.combined?'combined':replay!.drill!.kind):'bet');
  const betMode=mode!=='bonus';
  const modeTitle=mode==='combined'?'BET + BONUS':mode==='bet'?'BET':'BONUS';
@@ -60,10 +62,10 @@ export function MultiplierPractice({history,onSave,replay}:{history:RussianRecor
  const bonusExplanation=checked&&(!sideBonus.correct||!bonusMultiplier.correct)&&q.bonus?explainMultiplication(q.bonus.stake,q.bonus.coefficient):null;
  function submit(){if(checked||saved.current)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const previous=replayRow.current;const now=Math.max(Date.now(),(previous?.date??0)+1);const drill:DrillAttempt={cards:q.cards,...(previous?{replayed:true as const}:{}),style,kind:betMode?'bet':'bonus',...(mode==='combined'?{combined:true}:{}),...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout),stake:q.bet,...(q.bonusMode?{bonusMode:q.bonusMode}:{}),...(q.bonus?{bonus:{...q.bonus,enteredProfit:sideBonus.required?Number(bonusInput):0,...(sideBonus.required?{enteredCoefficient:Number(bonusCoefficient)}:{})}}:{})};const id=previous?.id??(globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2));recent.current=[{id,drill},...recent.current.filter(r=>r.id!==id)].slice(0,150);const row:RussianRecord={id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill};lastRow.current=row;onSave(row);}
  function reset(fresh:MultiplierQuestion){replayRow.current=undefined;lastRow.current=undefined;setEntry(null);setQ(fresh);setHand('');setCoefficient('');setPayout('');setBonusInput('');setBonusCoefficient('');setChecked(false);started.current=Date.now();saved.current=false;}
- function fresh(kind:'bet'|'bonus'|'combined',difficulty:'normal'|'traps'){return difficulty==='traps'?nextTrapQuestion(kind==='bonus'?'bonus':'bet',past(),undefined,Math.random,kind==='combined'):kind==='bonus'?nextBonusQuestion():nextMultiplierQuestion(undefined,undefined,Math.random,kind==='combined');}
+ function fresh(kind:'bet'|'bonus'|'combined',difficulty:'normal'|'traps'){return difficulty==='traps'?nextTrapQuestion(kind==='bonus'?'bonus':'bet',past(),undefined,Math.random,kind==='combined',numbers):kind==='bonus'?nextBonusQuestion(undefined,Math.random,numbers):nextMultiplierQuestion(undefined,undefined,Math.random,kind==='combined',numbers);}
  function switchMode(value:'bet'|'bonus'|'combined'){if(mode===value)return;setMode(value);const question=fresh(value,style);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);}
  function switchStyle(value:'normal'|'traps'){if(style===value)return;setStyle(value);const question=fresh(mode,value);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);if(value==='traps')setShow(false);}
- function next(){if(style==='traps'){reset(nextTrapQuestion(betMode?'bet':'bonus',past(),q,Math.random,mode==='combined'));return;}if(mode==='bonus'){reset(nextBonusQuestion(q));return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const question=nextMultiplierQuestion(q,remaining,Math.random,mode==='combined');setSeen(remaining.length?[...seen,question.item.id]:[question.item.id]);reset(question);}
+ function next(){if(style==='traps'){reset(nextTrapQuestion(betMode?'bet':'bonus',past(),q,Math.random,mode==='combined',numbers));return;}if(mode==='bonus'){reset(nextBonusQuestion(q,Math.random,numbers));return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const question=nextMultiplierQuestion(q,remaining,Math.random,mode==='combined',numbers);setSeen(remaining.length?[...seen,question.item.id]:[question.item.id]);reset(question);}
  // Touch devices use a numeric pad in the game instead of opening the iOS
  // keyboard, which otherwise resizes and pans the fullscreen dialog.
  function openEntry(field:'coefficient'|'payout'|'bonusCoefficient'|'bonus',trigger:HTMLButtonElement){
@@ -121,6 +123,10 @@ export function MultiplierPractice({history,onSave,replay}:{history:RussianRecor
     <div className={s.modes}>
      <div className={s.modeTabs+' '+s.payoutModes} aria-label="Тип выплаты"><button type="button" aria-pressed={mode==='bet'} onClick={()=>switchMode('bet')}>BET</button><button type="button" aria-pressed={mode==='bonus'} onClick={()=>switchMode('bonus')}>BONUS</button><button type="button" aria-pressed={mode==='combined'} onClick={()=>switchMode('combined')}>BET + BONUS</button></div>
      <div className={s.modeTabs} aria-label="Сложность"><button type="button" aria-pressed={style==='normal'} onClick={()=>switchStyle('normal')}>Обычный</button><button type="button" aria-pressed={style==='traps'} onClick={()=>switchStyle('traps')}>Ловушки · адаптивный</button></div>
+    </div>
+    <div className={s.numberDifficulty} aria-label="Сложность чисел" title="Для следующих заданий">
+     <label><input type="checkbox" checked={hardBet} onChange={e=>setHardBet(e.target.checked)}/> Сложные BET</label>
+     <label><input type="checkbox" checked={hardBonus} onChange={e=>setHardBonus(e.target.checked)}/> Сложные BONUS</label>
     </div>
     {initialReplay&&!replay?.drill?.cards&&replayRow.current&&<small>Старые карты не сохранены: аналогичная комбинация.</small>}
     {replay&&!initialReplay&&<small>Эту старую раздачу нельзя восстановить.</small>}

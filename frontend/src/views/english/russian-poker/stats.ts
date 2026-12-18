@@ -18,7 +18,7 @@ function validDrill(v:unknown):boolean {if(!v||typeof v!=='object')return false;
 function validBonus(v:unknown):boolean{
  if(!v||typeof v!=='object')return false;
  const b=v as NonNullable<DrillAttempt['bonus']>;
- return [0,5,10].includes(b.stake)&&['none','full','reduced','exchange'].includes(b.mode)&&
+ return Number.isInteger(b.stake)&&b.stake>=0&&b.stake<=95&&b.stake%5===0&&['none','full','reduced','exchange'].includes(b.mode)&&
  [b.coefficient,b.profit,b.enteredProfit,...(b.enteredCoefficient===undefined?[]:[b.enteredCoefficient])].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999)&&b.profit===b.stake*b.coefficient&&
  (b.stake===0?b.mode==='none'&&b.coefficient===0&&b.enteredProfit===0&&(b.enteredCoefficient===undefined||b.enteredCoefficient===0):b.mode!=='none'&&(b.mode!=='exchange'||b.coefficient===0));
 }

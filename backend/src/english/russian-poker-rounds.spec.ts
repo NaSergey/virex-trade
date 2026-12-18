@@ -71,6 +71,10 @@ describe('Russian poker learning history', () => {
     const {bonus,stake,combined,...legacy}=drill;
     expect(validateRussianPokerBatch([{...record,drill:legacy}])[0]).toMatchObject({drill:legacy});
   });
+  it('accepts expanded training bonus amounts without changing the payout formula', () => {
+    const drill={style:'traps',kind:'bet',expected:'flush',answer:'flush',coefficient:5,enteredCoefficient:5,profit:1850,enteredProfit:1850,stake:370,combined:true,bonus:{stake:35,mode:'full',coefficient:50,profit:1750,enteredProfit:1750,enteredCoefficient:50}};
+    expect(validateRussianPokerBatch([{...row,mode:'multiplier',drill}])[0]).toMatchObject({drill});
+  });
   it('preserves skipped combinations as errors without rejecting the record', () => {
     const drill={style:'traps',kind:'bet',expected:'noGame',answer:'unanswered',coefficient:0,enteredCoefficient:0,profit:0,enteredProfit:0};
     const record={...row,mode:'multiplier',boxes:[{hand:false,outcome:true,payout:true}],drill};
