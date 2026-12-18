@@ -274,7 +274,7 @@ function weightedChoice<T>(items:readonly T[],weight:(item:T)=>number,rng:()=>nu
  return items[items.length-1];
 }
 
-export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttempt[]=[],previous?:MultiplierQuestion,rng=Math.random,forceBonus=false):MultiplierQuestion{
+export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttempt[]=[],previous?:MultiplierQuestion,rng=Math.random,forceBonus=false,numbers:NumberDifficulty={}):MultiplierQuestion{
  const candidates:MultiplierQuestion[]=[];
  const bets=kind==='bet'?betAmounts(numbers.hardBet):bonusAmounts(numbers.hardBonus);
  const pickBet=()=>{const choices=bets.filter(n=>n!==previous?.bet);return choices[Math.floor(rng()*choices.length)];};
