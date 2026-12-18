@@ -67,7 +67,11 @@ export function rankHand(cards: string[]): Ranked {
   const secondary = candidates.filter(c => !(hand === 'straight' && c.hand === 'straight' && c.score === main.score) && (cards.length === 6 || c.hand === 'aceKing') && primary.some(p =>
     c.significant.some(card => !p.significant.includes(card)) && p.significant.some(card => !c.significant.includes(card))
   )).sort((a, b) => handName(b.hand).multiplier - handName(a.hand).multiplier || b.score - a.score);
-  return { hand, score: main.score, best: main.best, second: secondary[0] ?? null };
+  // Otium instructor: when the extra off-suit card completes Ace-King
+  // alongside a flush, that is the payable second hand, not a straight.
+  const aceKing = hand === 'flush' && secondary[0]?.hand === 'straight'
+    ? secondary.find(c => c.hand === 'aceKing') : undefined;
+  return { hand, score: main.score, best: main.best, second: aceKing ?? secondary[0] ?? null };
 }
 export const qualifies = (dealer: Ranked) => dealer.hand !== 'noGame';
 export const multiplier = (hand: Ranked) => handName(hand.hand).multiplier + (hand.second ? handName(hand.second.hand).multiplier : 0);

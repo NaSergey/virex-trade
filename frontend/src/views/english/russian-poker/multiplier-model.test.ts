@@ -55,6 +55,14 @@ describe('Otium multiplier drills',()=>{
   expect(gradeMultiplier(q!,'5','300')).toEqual({coefficientCorrect:true,payoutCorrect:true,expected:300});
   expect(q?.bonus?.profit).toBe(40);
  });
+ it('matches both Otium instructor flush examples and regrades old replays',()=>{
+  const cards='Kd Ac Qc Jc Tc 9c'.split(' ');
+  const q=replayQuestion({style:'traps',kind:'bet',expected:'flush-straight',answer:'flush',coefficient:9,enteredCoefficient:5,profit:540,enteredProfit:300,stake:60,cards,bonus:{stake:5,mode:'reduced',coefficient:15,profit:75,enteredProfit:0}});
+  expect(q?.item.id).toBe('flush-ak');
+  expect(gradeMultiplier(q!,'6','360')).toEqual({coefficientCorrect:true,payoutCorrect:true,expected:360});
+  expect(q?.bonus?.profit).toBe(75);
+  expect(multiplier(rankHand('Ac Qc Jc Tc 9c 8s'.split(' ')))).toBe(9);
+ });
  it('checks coefficient and pure profit separately',()=>{
   const q={item:MULTIPLIER_ITEMS.find(i=>i.id==='fullHouse')!,bet:50,cards:[]};
   expect(gradeMultiplier(q,'7','350')).toEqual({coefficientCorrect:true,payoutCorrect:true,expected:350});

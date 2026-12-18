@@ -26,6 +26,8 @@ describe('Russian poker rules',()=>{
     ['5c 5d 5h Ac Ad Ks','fullHouse','aceKing',8],
     ['Qh Qd 8c 8h 3c 3d','twoPair','twoPair',4],
     ['Jh 9h 7h 6h 5h 8s','flush','straight',9],
+    ['Ac Qc Jc Tc 9c 8s','flush','straight',9],
+    ['Kd Ac Qc Jc Tc 9c','flush','aceKing',6],
     ['Ah Kh 8c 8d 3s','pair','aceKing',2],
     ['8c 8d Ah Qs 3c 7h','pair',null,1],
   ] as const)('counts distinct significant cards: %s',(text,main,second,pay)=>{

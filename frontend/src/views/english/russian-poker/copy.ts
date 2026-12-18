@@ -372,6 +372,7 @@ const hands:Record<string,readonly [string,string,string]>={
     "Стрит + стрит",
     "სტრიტი + სტრიტი"
   ],
+  "flush-ak": ["Flush + Ace-King","Флеш + туз-король","ფლეში + ტუზი-მეფე"],
   "flush-straight": [
     "Flush + Straight",
     "Флеш + стрит",

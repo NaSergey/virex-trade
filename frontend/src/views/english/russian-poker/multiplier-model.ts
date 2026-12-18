@@ -14,6 +14,7 @@ export const MULTIPLIER_ITEMS: readonly MultiplierItem[] = [
  combined('full-house-ak','Full house + Ace-King','Two combinations','fullHouse','aceKing','5c 5d 5h Ac Ad Ks'),
  combined('straight-pair','Straight + Pair','Two combinations','straight','pair','9d Ts Qd Qc Jh 8c'),
  combined('double-straight','Straight + Straight','Two combinations','straight','straight','5s 6h 7c 8d 9s Th'),
+ combined('flush-ak','Flush + Ace-King','Two combinations','flush','aceKing','Kd Ac Qc Jc Tc 9c'),
  combined('flush-straight','Flush + Straight','Two combinations','flush','straight','Jh 9h 7h 6h 5h 8s'),
  combined('royal-straight-flush','Royal flush + Straight flush','Two combinations','royal','straightFlush','As Ks Qs Js Ts 9s'),
 ];
@@ -153,7 +154,7 @@ const HAND_ALIASES:Record<string,string[]> = {
  'two-pair-ak':['Three pair','3 pairs','Two pair + Ace-King','Two pairs + AK'],
  'three-pairs-six':['Three pair','3 pairs','Two pair + Two pair','Two pairs + Two pairs'],
  'trips-ak':['Trips + AK'], 'full-house-ak':['Full house + AK'],
- 'straight-pair':['Straight and pair','Straight + One pair'], 'double-straight':['Two straights','Double straight'], 'royal-straight-flush':['Royal flush + Straight flush'],
+ 'flush-ak':['Flush and Ace-King','Flush + AK','Flush and pair'], 'straight-pair':['Straight and pair','Straight + One pair'], 'double-straight':['Two straights','Double straight'], 'royal-straight-flush':['Royal flush + Straight flush'],
 };
 export function gradeHandName(item:MultiplierItem,answer:string):boolean{
  const normalized=normalizeHandName(answer);
@@ -192,6 +193,8 @@ export function replayQuestion(d:DrillAttempt):MultiplierQuestion|null {
  }
  // Old saved duplicate-rank straights must be replayed with the corrected hand.
  if(d.kind==='bet'&&d.expected==='double-straight'&&d.cards){const ranked=rankHand(cards);if(ranked.hand==='straight'&&ranked.second?.hand==='pair'){const corrected=TRAP_ITEMS.find(i=>i.id==='straight-pair');if(corrected)item={...corrected};}}
+ // Regrade the instructor's flush + Ace-King example on replay as well.
+ if(d.kind==='bet'&&d.expected==='flush-straight'&&d.cards){const ranked=rankHand(cards);if(ranked.hand==='flush'&&ranked.second?.hand==='aceKing'){const corrected=TRAP_ITEMS.find(i=>i.id==='flush-ak');if(corrected)item={...corrected};}}
  const bonus=d.bonus?{stake:d.bonus.stake,coefficient:d.bonus.coefficient,profit:d.bonus.profit,mode:d.bonus.mode}:undefined;
  return {item,bet,cards,kind:d.kind,bonusMode:d.bonusMode,bonus,trap:d.trap};
 }
