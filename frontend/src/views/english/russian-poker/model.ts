@@ -62,7 +62,9 @@ export function rankHand(cards: string[]): Ranked {
   // Five-card hands may only add a distinct Ace-King; six-card hands may
   // add a second combination using genuinely different significant cards.
   const primary = candidates.filter(c => c.score === main.score);
-  const secondary = candidates.filter(c => (cards.length === 6 || c.hand === 'aceKing') && primary.some(p =>
+  // Replacing one straight card with another card of the same rank does not
+  // make a second straight. The extra card may instead form a payable pair.
+  const secondary = candidates.filter(c => !(hand === 'straight' && c.hand === 'straight' && c.score === main.score) && (cards.length === 6 || c.hand === 'aceKing') && primary.some(p =>
     c.significant.some(card => !p.significant.includes(card)) && p.significant.some(card => !c.significant.includes(card))
   )).sort((a, b) => handName(b.hand).multiplier - handName(a.hand).multiplier || b.score - a.score);
   return { hand, score: main.score, best: main.best, second: secondary[0] ?? null };

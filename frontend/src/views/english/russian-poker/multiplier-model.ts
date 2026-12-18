@@ -12,6 +12,7 @@ export const MULTIPLIER_ITEMS: readonly MultiplierItem[] = [
  combined('three-pairs-six','Three pairs','Six cards: two pair + two pair','twoPair','twoPair','Qh Qd 8c 8h 3c 3d'),
  combined('trips-ak','Three of a kind + Ace-King','Two combinations','trips','aceKing','Tc Ts Th Ac Kh'),
  combined('full-house-ak','Full house + Ace-King','Two combinations','fullHouse','aceKing','5c 5d 5h Ac Ad Ks'),
+ combined('straight-pair','Straight + Pair','Two combinations','straight','pair','9d Ts Qd Qc Jh 8c'),
  combined('double-straight','Straight + Straight','Two combinations','straight','straight','5s 6h 7c 8d 9s Th'),
  combined('flush-straight','Flush + Straight','Two combinations','flush','straight','Jh 9h 7h 6h 5h 8s'),
  combined('royal-straight-flush','Royal flush + Straight flush','Two combinations','royal','straightFlush','As Ks Qs Js Ts 9s'),
@@ -152,7 +153,7 @@ const HAND_ALIASES:Record<string,string[]> = {
  'two-pair-ak':['Three pair','3 pairs','Two pair + Ace-King','Two pairs + AK'],
  'three-pairs-six':['Three pair','3 pairs','Two pair + Two pair','Two pairs + Two pairs'],
  'trips-ak':['Trips + AK'], 'full-house-ak':['Full house + AK'],
- 'double-straight':['Two straights','Double straight'], 'royal-straight-flush':['Royal flush + Straight flush'],
+ 'straight-pair':['Straight and pair','Straight + One pair'], 'double-straight':['Two straights','Double straight'], 'royal-straight-flush':['Royal flush + Straight flush'],
 };
 export function gradeHandName(item:MultiplierItem,answer:string):boolean{
  const normalized=normalizeHandName(answer);
@@ -183,12 +184,14 @@ export function replayQuestion(d:DrillAttempt):MultiplierQuestion|null {
  const base=TRAP_ITEMS.find(i=>i.id===d.expected);
  const bet=d.stake??(d.coefficient?d.profit/d.coefficient:undefined);
  if(!base||bet===undefined||!Number.isSafeInteger(bet))return null;
- const item={...base,coefficient:d.coefficient};
+ let item={...base,coefficient:d.coefficient};
  let cards=d.cards?[...d.cards]:cardsForMultiplier(base);
  if(!d.cards&&(d.bonusMode==='reduced'||d.bonus?.mode==='reduced')&&cards.length===5){
   const extra=[...RANKS].flatMap(rank=>[...SUITS].map(suit=>rank+suit)).find(c=>!cards.includes(c)&&rankHand([...cards,c]).hand===base.first&&(d.kind==='bonus'||rankHand([...cards,c]).second?.hand===base.second));
   if(!extra)return null;cards=[...cards,extra];
  }
+ // Old saved duplicate-rank straights must be replayed with the corrected hand.
+ if(d.kind==='bet'&&d.expected==='double-straight'&&d.cards){const ranked=rankHand(cards);if(ranked.hand==='straight'&&ranked.second?.hand==='pair'){const corrected=TRAP_ITEMS.find(i=>i.id==='straight-pair');if(corrected)item={...corrected};}}
  const bonus=d.bonus?{stake:d.bonus.stake,coefficient:d.bonus.coefficient,profit:d.bonus.profit,mode:d.bonus.mode}:undefined;
  return {item,bet,cards,kind:d.kind,bonusMode:d.bonusMode,bonus,trap:d.trap};
 }

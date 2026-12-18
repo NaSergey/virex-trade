@@ -20,6 +20,8 @@ describe('Russian poker rules',()=>{
     expect(settleBox(rankHand(c('9s 8d 7h 6c 5s')),box('9c 8h 7s 6d 5c 4d',{purchase:'sixth'}))).toMatchObject({outcome:'tie',payout:0,returned:75,collected:25});
   });
   it.each([
+    ['9d Ts Qd Qc Jh 8c','straight','pair',5],
+    ['5s 6d 7c 8h 9s Ts','straight','straight',8],
     ['As Ks Qs Js Ts 9s','royal','straightFlush',150],
     ['5c 5d 5h Ac Ad Ks','fullHouse','aceKing',8],
     ['Qh Qd 8c 8h 3c 3d','twoPair','twoPair',4],

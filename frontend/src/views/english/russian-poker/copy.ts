@@ -366,6 +366,7 @@ const hands:Record<string,readonly [string,string,string]>={
     "Фулл-хаус + туз-король",
     "ფულ ჰაუსი + ტუზი-მეფე"
   ],
+  "straight-pair": ["Straight + Pair","Стрит + пара","სტრიტი + წყვილი"],
   "double-straight": [
     "Straight + Straight",
     "Стрит + стрит",

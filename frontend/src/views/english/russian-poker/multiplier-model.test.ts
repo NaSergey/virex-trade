@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { HANDS,rankHand,multiplier } from './model';
 import { BONUS_ROWS } from './otium';
-import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,recordedHandAnswer,UNANSWERED_HAND,explainMultiplication,gradeBetBonus,gradeBonusMultiplier,multiplierAutoReady,withBetBonus,drillBonusCorrect,drillBonusCoefficientCorrect,drillPerfect,gradeHandName,nextTrapQuestion,TRAP_ITEMS } from './multiplier-model';
+import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,recordedHandAnswer,UNANSWERED_HAND,explainMultiplication,gradeBetBonus,gradeBonusMultiplier,multiplierAutoReady,withBetBonus,drillBonusCorrect,drillBonusCoefficientCorrect,drillPerfect,gradeHandName,nextTrapQuestion,replayQuestion,TRAP_ITEMS } from './multiplier-model';
 describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
@@ -46,6 +46,14 @@ describe('Otium multiplier drills',()=>{
     seen.add(row.hand+':'+q.bonusMode);
    }
    expect(seen.size).toBe(18);
+ });
+ it('corrects duplicate-rank straight replays and pays the pair separately',()=>{
+  const cards='9d Ts Qd Qc Jh 8c'.split(' ');
+  const q=replayQuestion({style:'traps',kind:'bet',expected:'double-straight',answer:'pair',coefficient:8,enteredCoefficient:1,profit:480,enteredProfit:60,stake:60,cards,bonus:{stake:5,mode:'reduced',coefficient:8,profit:40,enteredProfit:0}});
+  expect(q?.item.id).toBe('straight-pair');
+  expect(q?.cards).toEqual(cards);
+  expect(gradeMultiplier(q!,'5','300')).toEqual({coefficientCorrect:true,payoutCorrect:true,expected:300});
+  expect(q?.bonus?.profit).toBe(40);
  });
  it('checks coefficient and pure profit separately',()=>{
   const q={item:MULTIPLIER_ITEMS.find(i=>i.id==='fullHouse')!,bet:50,cards:[]};
