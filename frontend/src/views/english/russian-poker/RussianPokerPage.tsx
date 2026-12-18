@@ -10,11 +10,9 @@ import { useRussianHistory } from './use-history';
 import s from '../poker-dealer/poker-dealer.module.css';
 import r from './russian-poker.module.css';
 
-function Stats({ history, footer }: { history: RussianRecord[]; footer: ReactNode }) {
-  const [hidden,setHidden]=useState<string[]>([]);
+function Stats({ history, footer, onReplay }: { history: RussianRecord[]; footer: ReactNode; onReplay:(row:RussianRecord)=>void }) {
   const drills=history.filter(row=>row.mode==='multiplier'&&row.drill);
   const recent=drills.slice(0,5);
-  const visibleRecent=recent.filter(row=>!hidden.includes(row.id));
   const attempts=drills.map(row=>row.drill!);
   const label=(id:string)=>{if(id===UNANSWERED_HAND)return 'Не выбрано';const item=TRAP_ITEMS.find(i=>i.id===id);return item?item.label+(item.detail?' · '+item.detail:''):id;};
   const confusions:Record<string,{expected:string;answer:string;count:number}>={};
@@ -53,7 +51,7 @@ function Stats({ history, footer }: { history: RussianRecord[]; footer: ReactNod
       <details>
         <summary>Последние игры ({recent.length})</summary>
         <div style={{display:'grid',gap:5,marginTop:7,minWidth:0}}>
-          {visibleRecent.map(row=>{
+          {recent.map(row=>{
             const d=row.drill!;
             const correct=drillPerfect(d);
             return <article className={r.weakGroup} key={row.id}>
@@ -68,12 +66,11 @@ function Stats({ history, footer }: { history: RussianRecord[]; footer: ReactNod
                   <p>Коэффициент: {d.enteredCoefficient}/{d.coefficient} · Выплата: {d.enteredProfit}/{d.profit}</p>
                   {d.bonus&&d.bonus.stake>0&&<p>BONUS: {d.bonus.enteredCoefficient!==undefined?d.bonus.enteredCoefficient+'/'+d.bonus.coefficient+' × · ':''}{d.bonus.enteredProfit}/{d.bonus.profit} ({d.bonus.mode})</p>}
                 </details>
-                <button type="button" className={r.statsReset} aria-label="Скрыть игру из списка" title="Скрыть из списка, не удаляя статистику" onClick={()=>setHidden(ids=>[...ids.slice(-4),row.id])}>Скрыть</button>
+                <button type="button" className={r.statsReset} aria-label="Переиграть партию" onClick={()=>onReplay(row)}>Переиграть</button>
               </div>
             </article>;
           })}
           {!recent.length&&<p>Пока нет игр.</p>}
-          {visibleRecent.length<recent.length&&<button type="button" className={r.statsReset} onClick={()=>setHidden([])}>Показать скрытые</button>}
         </div>
       </details>
     </div>
@@ -90,18 +87,19 @@ export function RussianPokerPage() {
 
 function Trainer({ userId }: { userId: string }) {
   const history=useRussianHistory(userId);
+  const [replay,setReplay]=useState<{row:RussianRecord;token:number}|null>(null);
   const [resetting,setResetting]=useState(false);
   const [resetError,setResetError]=useState('');
   async function resetStats(){
     if(!window.confirm('Сбросить статистику русского покера на всех устройствах? Все предыдущие ответы и слабые места будут удалены.')) return;
     setResetting(true);setResetError('');
-    try{await history.reset();}catch(error){setResetError(error instanceof Error?error.message:'Не удалось сбросить статистику');}
+    try{await history.reset();setReplay(null);}catch(error){setResetError(error instanceof Error?error.message:'Не удалось сбросить статистику');}
     finally{setResetting(false);}
   }
   const drills=history.history.filter(row=>row.mode==='multiplier'&&row.drill);
   return <section className={s.page+' '+r.page}>
     <header className={s.header}><div className={s.eyebrow}><Spade size={15}/> DEALER PRACTICE / RUSSIAN POKER</div><h1>Русский покер · дилер</h1><p>Комбинации, коэффициенты, выплаты BET и BONUS. Только учебные фишки.</p></header>
-    <Stats history={drills} footer={<div className={r.statsFooter}>
+    <Stats history={drills} onReplay={row=>{setReplay(old=>({row,token:(old?.token??0)+1}));requestAnimationFrame(()=>document.getElementById('russian-practice')?.scrollIntoView({block:'start'}));}} footer={<div className={r.statsFooter}>
       <div className={r.statsFooterRow}>
         <div className={r.syncInfo} aria-live="polite">
           <span className={history.status==='offline'?r.error:s.muted}>{history.status==='synced'?'Синхронизировано':history.status==='offline'?'Ошибка синхронизации':'Синхронизация…'}</span>
@@ -112,7 +110,7 @@ function Trainer({ userId }: { userId: string }) {
       {history.error&&<p className={s.wrong} role="status">{history.error}</p>}
       {resetError&&<p className={s.wrong} role="status">{resetError}</p>}
     </div>}/>
-    <MultiplierPractice key={history.resetAt??0} history={drills} onSave={history.add}/>
+    <div id="russian-practice" style={{scrollMarginTop:80,minWidth:0}}><MultiplierPractice key={(history.resetAt??0)+':'+(replay?.token??0)} history={drills} onSave={history.add} replay={replay?.row}/></div>
     {history.storageWarning&&<p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;
 }

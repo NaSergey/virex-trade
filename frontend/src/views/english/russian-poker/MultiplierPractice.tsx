@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, ChevronDown, Delete, Maximize, Minimize, X } from 'lucide-react';
 import picker from '../poker-dealer/poker-dealer.module.css';
-import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, gradeBetBonus, gradeBonusMultiplier, multiplierAutoReady, recordedHandAnswer, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
+import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, gradeBetBonus, gradeBonusMultiplier, multiplierAutoReady, recordedHandAnswer, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, TRAP_LABELS, replayQuestion, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
 import s from './multiplier.module.css';
 import { BONUS_ROWS } from './otium';
 import type { RussianRecord } from './stats';
@@ -22,20 +22,23 @@ function BonusMarker({ red }: { red:boolean }) {
   <text x="16" y="16.5" textAnchor="middle" dominantBaseline="central" fill={red?'#fff':'#303030'} fontSize={red?9:14} fontWeight="700" fontFamily="system-ui,sans-serif">{red?'30%':'×'}</text>
  </svg>;
 }
-export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onSave:(row:RussianRecord)=>void}){
+export function MultiplierPractice({history,onSave,replay}:{history:RussianRecord[];onSave:(row:RussianRecord)=>void;replay?:RussianRecord}){
+ const [initialReplay]=useState(()=>replay?.drill?replayQuestion(replay.drill):null);
+ const replayRow=useRef(initialReplay?replay:undefined);
+ const lastRow=useRef<RussianRecord|undefined>(undefined);
  const [fullscreen,setFullscreen]=useState(false);
  const formId=useId();
  const body=useSyncExternalStore(subscribeToBody,()=>document.body,()=>null);
  const [entry,setEntry]=useState<'coefficient'|'payout'|'bonusCoefficient'|'bonus'|null>(null);
  const entryTrigger=useRef<HTMLButtonElement|null>(null);
- const [style,setStyle]=useState<'normal'|'traps'>('normal');
+ const [style,setStyle]=useState<'normal'|'traps'>(initialReplay?replay!.drill!.style:'normal');
  const started=useRef(Date.now()),saved=useRef(false);
  const recent=useRef<{id:string;drill:DrillAttempt}[]>([]);
  const past=()=>{const ids=new Set(recent.current.map(r=>r.id));return [...recent.current.map(r=>r.drill),...history.filter(r=>r.drill&&!ids.has(r.id)).map(r=>r.drill!)];};
- const [mode,setMode]=useState<'bet'|'bonus'|'combined'>('bet');
+ const [mode,setMode]=useState<'bet'|'bonus'|'combined'>(initialReplay?(replay!.drill!.combined?'combined':replay!.drill!.kind):'bet');
  const betMode=mode!=='bonus';
  const modeTitle=mode==='combined'?'BET + BONUS':mode==='bet'?'BET':'BONUS';
- const [q,setQ]=useState<MultiplierQuestion>(()=>nextMultiplierQuestion());
+ const [q,setQ]=useState<MultiplierQuestion>(()=>initialReplay??nextMultiplierQuestion());
  const [seen,setSeen]=useState<string[]>(()=>[q.item.id]);
  const [hand,setHand]=useState('');
  const [coefficient,setCoefficient]=useState(''),[payout,setPayout]=useState(''),[bonusInput,setBonusInput]=useState(''),[bonusCoefficient,setBonusCoefficient]=useState('');
@@ -55,8 +58,8 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  const handCorrect=q.item.id===answer;
  const allCorrect=handCorrect&&grade.coefficientCorrect&&grade.payoutCorrect&&sideBonus.correct&&bonusMultiplier.correct;
  const bonusExplanation=checked&&(!sideBonus.correct||!bonusMultiplier.correct)&&q.bonus?explainMultiplication(q.bonus.stake,q.bonus.coefficient):null;
- function submit(){if(checked||saved.current)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const now=Date.now();const drill:DrillAttempt={style,kind:betMode?'bet':'bonus',...(mode==='combined'?{combined:true}:{}),...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout),stake:q.bet,...(q.bonusMode?{bonusMode:q.bonusMode}:{}),...(q.bonus?{bonus:{...q.bonus,enteredProfit:sideBonus.required?Number(bonusInput):0,...(sideBonus.required?{enteredCoefficient:Number(bonusCoefficient)}:{})}}:{})};const id=globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2);recent.current=[{id,drill},...recent.current].slice(0,150);onSave({id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill});}
- function reset(fresh:MultiplierQuestion){setEntry(null);setQ(fresh);setHand('');setCoefficient('');setPayout('');setBonusInput('');setBonusCoefficient('');setChecked(false);started.current=Date.now();saved.current=false;}
+ function submit(){if(checked||saved.current)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const previous=replayRow.current;const now=Math.max(Date.now(),(previous?.date??0)+1);const drill:DrillAttempt={cards:q.cards,...(previous?{replayed:true as const}:{}),style,kind:betMode?'bet':'bonus',...(mode==='combined'?{combined:true}:{}),...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout),stake:q.bet,...(q.bonusMode?{bonusMode:q.bonusMode}:{}),...(q.bonus?{bonus:{...q.bonus,enteredProfit:sideBonus.required?Number(bonusInput):0,...(sideBonus.required?{enteredCoefficient:Number(bonusCoefficient)}:{})}}:{})};const id=previous?.id??(globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2));recent.current=[{id,drill},...recent.current.filter(r=>r.id!==id)].slice(0,150);const row:RussianRecord={id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill};lastRow.current=row;onSave(row);}
+ function reset(fresh:MultiplierQuestion){replayRow.current=undefined;lastRow.current=undefined;setEntry(null);setQ(fresh);setHand('');setCoefficient('');setPayout('');setBonusInput('');setBonusCoefficient('');setChecked(false);started.current=Date.now();saved.current=false;}
  function fresh(kind:'bet'|'bonus'|'combined',difficulty:'normal'|'traps'){return difficulty==='traps'?nextTrapQuestion(kind==='bonus'?'bonus':'bet',past(),undefined,Math.random,kind==='combined'):kind==='bonus'?nextBonusQuestion():nextMultiplierQuestion(undefined,undefined,Math.random,kind==='combined');}
  function switchMode(value:'bet'|'bonus'|'combined'){if(mode===value)return;setMode(value);const question=fresh(value,style);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);}
  function switchStyle(value:'normal'|'traps'){if(style===value)return;setStyle(value);const question=fresh(mode,value);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);if(value==='traps')setShow(false);}
@@ -75,13 +78,14 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
   update(old=>key==='clear'?'':key==='delete'?old.slice(0,-1):(old+key).slice(0,limit));
  }
  const bonusBadge=betMode?<span className={s.bonusBadge}><span>BONUS</span><b>{q.bonus?.stake||'—'}</b>{q.bonus?.mode==='reduced'?<BonusMarker red/>:q.bonus?.mode==='exchange'?<BonusMarker red={false}/>:null}</span>:null;
+ const cards=<div className={s.cards} aria-label="Player cards">{q.cards.map(c=><span key={c} className={s.card} data-red={['h','d'].includes(c[1])} aria-label={c}><b>{c[0]==='T'?'10':c[0]}</b><span>{SUITS[c[1]]}</span></span>)}</div>;
  const numberPad=<Dialog.Root open={entry!==null} onOpenChange={open=>{if(!open)setEntry(null);}}>
   <Dialog.Portal>
    <Dialog.Overlay className={s.pickerOverlay}/>
    <Dialog.Content className={s.pickerDialog+' '+s.numberDialog} onCloseAutoFocus={event=>{event.preventDefault();entryTrigger.current?.focus({preventScroll:true});}}>
     <div className={s.pickerHeader}><Dialog.Title>Multiplier &amp; profit</Dialog.Title><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label="Закрыть клавиатуру"><X size={20}/></button></Dialog.Close></div>
     <Dialog.Description className={s.visuallyHidden}>Введите множитель и выплату цифрами.</Dialog.Description>
-    <div className={s.entryBet}><span>{betMode?'BET':'BONUS'}</span><strong>{q.bet}</strong>{bonusBadge}</div>
+    <div className={s.pickerBoard+' '+s.entryBoard}><div className={s.entryBet}><span>{betMode?'BET':'BONUS'}</span><strong>{q.bet}</strong>{bonusBadge}</div>{cards}</div>
     <div className={s.entryFields} data-bonus={betMode}>
      <button type="button" aria-pressed={entry==='coefficient'} onClick={()=>setEntry('coefficient')}><small>Multiplier</small><strong>{coefficient||'0'} <span>: 1</span></strong></button>
      <button type="button" aria-pressed={entry==='payout'} onClick={()=>setEntry('payout')}><small>Profit</small><strong>{payout||'0'} <span>chips</span></strong></button>
@@ -106,11 +110,11 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
  </details>;
  // Use the same cards in the table and in the chooser, so the active hand
  // stays visible even when the sheet covers the table on a small screen.
- const cards=<div className={s.cards} aria-label="Player cards">{q.cards.map(c=><span key={c} className={s.card} data-red={['h','d'].includes(c[1])} aria-label={c}><b>{c[0]==='T'?'10':c[0]}</b><span>{SUITS[c[1]]}</span></span>)}</div>;
- const actionButton=<button className={picker.primary+' '+s.actionButton} type="submit" form={formId}>
+
+ const actionButton=<><button className={picker.primary+' '+s.actionButton} type="submit" form={formId}>
   {checked&&<strong className={s.actionResult} data-correct={allCorrect}>{allCorrect?'Correct':!grade.payoutCorrect?'Profit: '+grade.expected+' · Review':!bonusMultiplier.correct?'Bonus × '+bonusMultiplier.expected+' · Review':!sideBonus.correct?'Bonus: '+sideBonus.expected+' · Review':'Review your answers'}</strong>}
   <span>{checked?'Next question':'Check'}</span>
- </button>;
+ </button>{checked&&<button type="button" className={s.secondary} onClick={()=>{const previous=lastRow.current;if(!previous)return;reset(q);replayRow.current=previous;setAttempts(n=>Math.max(0,n-1));if(allCorrect)setCorrect(n=>Math.max(0,n-1));}}>Переиграть</button>}</>;
  const exercise=<form id={formId} className={s.training+(fullscreen?'':' '+s.inlineTraining)} onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
   <div className={s.layout}>
    <section className={s.game}>
@@ -118,6 +122,8 @@ export function MultiplierPractice({history,onSave}:{history:RussianRecord[];onS
      <div className={s.modeTabs+' '+s.payoutModes} aria-label="Тип выплаты"><button type="button" aria-pressed={mode==='bet'} onClick={()=>switchMode('bet')}>BET</button><button type="button" aria-pressed={mode==='bonus'} onClick={()=>switchMode('bonus')}>BONUS</button><button type="button" aria-pressed={mode==='combined'} onClick={()=>switchMode('combined')}>BET + BONUS</button></div>
      <div className={s.modeTabs} aria-label="Сложность"><button type="button" aria-pressed={style==='normal'} onClick={()=>switchStyle('normal')}>Обычный</button><button type="button" aria-pressed={style==='traps'} onClick={()=>switchStyle('traps')}>Ловушки · адаптивный</button></div>
     </div>
+    {initialReplay&&!replay?.drill?.cards&&replayRow.current&&<small>Старые карты не сохранены: аналогичная комбинация.</small>}
+    {replay&&!initialReplay&&<small>Эту старую раздачу нельзя восстановить.</small>}
     <div className={s.board}>
      <div className={s.boardHead}><span>{mode==='bonus'?'BEST HAND · BONUS':'PLAYER HAND'}</span><span className={s.bet}><span aria-hidden="true">◉</span> {betMode?'BET':'BONUS'} <b>{q.bet}</b></span>{bonusBadge}</div>
      {cards}

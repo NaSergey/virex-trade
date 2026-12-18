@@ -33,6 +33,8 @@ export function validateRussianPokerBatch(value: unknown) {
       const d=r.drill;
       const key=(v:unknown):v is string=>typeof v==='string'&&/^[a-zA-Z0-9-]{1,40}$/.test(v);
       if(!object(d)||!['normal','traps'].includes(String(d.style))||!['bet','bonus'].includes(String(d.kind))||!key(d.expected)||!key(d.answer)||(d.trap!==undefined&&!key(d.trap))||![d.coefficient,d.enteredCoefficient,d.profit,d.enteredProfit].every(v=>num(v,9999999)))return invalid();
+      if(d.cards!==undefined&&(!Array.isArray(d.cards)||![5,6].includes(d.cards.length)||new Set(d.cards).size!==d.cards.length||!d.cards.every(c=>typeof c==='string'&&/^[2-9TJQKA][shdc]$/.test(c))))return invalid();
+      if(d.replayed!==undefined&&d.replayed!==true)return invalid();
       if(d.stake!==undefined&&!num(d.stake,9999999))return invalid();
       if(d.bonusMode!==undefined&&!['full','reduced','exchange'].includes(String(d.bonusMode)))return invalid();
       let bonus:unknown;
@@ -45,7 +47,7 @@ export function validateRussianPokerBatch(value: unknown) {
         bonus={stake:b.stake,mode:b.mode,coefficient:b.coefficient,profit:b.profit,enteredProfit:b.enteredProfit,...(b.enteredCoefficient===undefined?{}:{enteredCoefficient:b.enteredCoefficient})};
       }
       if(d.combined!==undefined&&(d.combined!==true||d.kind!=='bet'||!object(d.bonus)||!num(d.bonus.stake,10)||d.bonus.stake===0))return invalid();
-      drill={style:d.style,kind:d.kind,expected:d.expected,answer:d.answer,coefficient:d.coefficient,enteredCoefficient:d.enteredCoefficient,profit:d.profit,enteredProfit:d.enteredProfit,...(d.trap===undefined?{}:{trap:d.trap}),...(d.stake===undefined?{}:{stake:d.stake}),...(d.bonusMode===undefined?{}:{bonusMode:d.bonusMode}),...(bonus?{bonus}:{}),...(d.combined===true?{combined:true}:{})};
+      drill={...(d.cards===undefined?{}:{cards:d.cards}),...(d.replayed===true?{replayed:true}:{}),style:d.style,kind:d.kind,expected:d.expected,answer:d.answer,coefficient:d.coefficient,enteredCoefficient:d.enteredCoefficient,profit:d.profit,enteredProfit:d.enteredProfit,...(d.trap===undefined?{}:{trap:d.trap}),...(d.stake===undefined?{}:{stake:d.stake}),...(d.bonusMode===undefined?{}:{bonusMode:d.bonusMode}),...(bonus?{bonus}:{}),...(d.combined===true?{combined:true}:{})};
     }
     return { ...(drill ? { drill } : {}), ...(simulation ? { simulation } : {}), id: r.id, date: r.date, durationMs: r.durationMs, mode: r.mode, dealerCorrect: r.dealerCorrect, boxes, ...(r.focus === undefined ? {} : { focus: r.focus }) };
   });

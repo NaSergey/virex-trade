@@ -19,7 +19,7 @@ async function request<T>(options?: RequestInit): Promise<T> {
   }
   return data as T;
 }
-const CONFIG: HistoryConfig<RussianRecord> = { key: HISTORY_KEY, validate: isRecord, parse, recoverCache: true, normalize: normalizeRussianRecord, isolateRejected: error => error instanceof HistoryHttpError && [400, 413, 422].includes(error.status), merge: (...lists) => merge(...lists).slice(0, HISTORY_LIMIT) };
+const CONFIG: HistoryConfig<RussianRecord> = { key: HISTORY_KEY, validate: isRecord, parse, recoverCache: true, allowRevision:true, normalize: normalizeRussianRecord, isolateRejected: error => error instanceof HistoryHttpError && [400, 413, 422].includes(error.status), merge: (...lists) => merge(...lists).slice(0, HISTORY_LIMIT) };
 const INITIAL: HistorySnapshot<RussianRecord> = { history: [], pending: 0, status: 'loading', storageWarning: false };
 export function useRussianHistory(userId: string) {
   const [snapshot, setSnapshot] = useState(INITIAL);

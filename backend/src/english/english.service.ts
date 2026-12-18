@@ -338,6 +338,11 @@ export class EnglishService {
       data: fresh.map(row => ({ userId, id: row.id, finishedAt: new Date(row.date), data: row as Prisma.InputJsonValue })),
       skipDuplicates: true,
     });
+    for(const row of fresh){
+      if(row.mode==='multiplier'&&row.drill&&typeof row.drill==='object'&&'replayed' in row.drill&&row.drill.replayed===true){
+        await this.prisma.englishRussianPokerRound.updateMany({where:{userId,id:row.id,finishedAt:{lt:new Date(row.date)}},data:{finishedAt:new Date(row.date),data:row as Prisma.InputJsonValue}});
+      }
+    }
     // Old rows are acknowledged but intentionally not restored after a reset.
     return { ids: [...new Set(validated.map(row => row.id))], resetAt };
   }

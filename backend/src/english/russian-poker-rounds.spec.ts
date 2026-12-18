@@ -76,6 +76,17 @@ describe('Russian poker learning history', () => {
     const record={...row,mode:'multiplier',boxes:[{hand:false,outcome:true,payout:true}],drill};
     expect(validateRussianPokerBatch([record])[0]).toMatchObject({drill,boxes:record.boxes});
   });
+  it('replaces a replay only when newer, using the same account and id', async () => {
+    const createMany=jest.fn().mockResolvedValue({count:0});
+    const updateMany=jest.fn().mockResolvedValue({count:1});
+    const service=new EnglishService({englishRussianPokerRound:{createMany,updateMany,findUnique:jest.fn().mockResolvedValue(null)}} as never);
+    const drill={style:'normal',kind:'bet',expected:'pair',answer:'pair',coefficient:1,enteredCoefficient:1,profit:60,enteredProfit:60,stake:60,cards:['As','Ah','3d','4c','8s'],replayed:true};
+    const attempt={...row,mode:'multiplier',date:row.date+1000,drill};
+    expect(validateRussianPokerBatch([attempt])[0]).toMatchObject({drill});
+    expect(await service.saveRussianPokerRounds('owner',[attempt])).toEqual({ids:[row.id],resetAt:0});
+    expect(updateMany).toHaveBeenCalledWith({where:{userId:'owner',id:row.id,finishedAt:{lt:new Date(attempt.date)}},data:{finishedAt:new Date(attempt.date),data:attempt}});
+    expect(()=>validateRussianPokerBatch([{...attempt,drill:{...drill,cards:['As','As','3d','4c','8s']}}])).toThrow(BadRequestException);
+  });
   it('rejects unsupported modes and invalid records', () => {
     expect(() => validateRussianPokerBatch([{...row,mode:'invalid'}])).toThrow(BadRequestException);
     expect(() => validateRussianPokerBatch([{...row,boxes:[{ outcome: false, payout: 100 }]}])).toThrow(BadRequestException);

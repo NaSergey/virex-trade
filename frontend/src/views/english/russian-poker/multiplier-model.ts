@@ -168,8 +168,21 @@ const TRAPS:Record<string,string[]>={
 // identifier accepted by existing local and server statistics validators.
 export const UNANSWERED_HAND='unanswered';
 export function recordedHandAnswer(value:string):string{return value.trim()||UNANSWERED_HAND;}
-export type DrillAttempt={style:'normal'|'traps';kind:'bet'|'bonus';trap?:string;expected:string;answer:string;coefficient:number;enteredCoefficient:number;profit:number;enteredProfit:number;stake?:number;bonusMode?:BonusMode;bonus?:BonusAttempt;combined?:boolean};
+export type DrillAttempt={cards?:string[];replayed?:true;style:'normal'|'traps';kind:'bet'|'bonus';trap?:string;expected:string;answer:string;coefficient:number;enteredCoefficient:number;profit:number;enteredProfit:number;stake?:number;bonusMode?:BonusMode;bonus?:BonusAttempt;combined?:boolean};
 
+export function replayQuestion(d:DrillAttempt):MultiplierQuestion|null {
+ const base=TRAP_ITEMS.find(i=>i.id===d.expected);
+ const bet=d.stake??(d.coefficient?d.profit/d.coefficient:undefined);
+ if(!base||bet===undefined||!Number.isSafeInteger(bet))return null;
+ const item={...base,coefficient:d.coefficient};
+ let cards=d.cards?[...d.cards]:cardsForMultiplier(base);
+ if(!d.cards&&(d.bonusMode==='reduced'||d.bonus?.mode==='reduced')&&cards.length===5){
+  const extra=[...RANKS].flatMap(rank=>[...SUITS].map(suit=>rank+suit)).find(c=>!cards.includes(c)&&rankHand([...cards,c]).hand===base.first&&(d.kind==='bonus'||rankHand([...cards,c]).second?.hand===base.second));
+  if(!extra)return null;cards=[...cards,extra];
+ }
+ const bonus=d.bonus?{stake:d.bonus.stake,coefficient:d.bonus.coefficient,profit:d.bonus.profit,mode:d.bonus.mode}:undefined;
+ return {item,bet,cards,kind:d.kind,bonusMode:d.bonusMode,bonus,trap:d.trap};
+}
 export function drillBonusCorrect(d:DrillAttempt):boolean|undefined{
  if(d.kind==='bonus')return d.profit===d.enteredProfit;
  if(d.bonus&&d.bonus.stake>0&&d.bonus.mode!=='exchange')return d.bonus.profit===d.bonus.enteredProfit;

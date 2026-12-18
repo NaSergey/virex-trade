@@ -27,6 +27,7 @@ export type HistoryConfig<T extends HistoryRow> = {
   merge: (...lists: T[][]) => T[];
   isolateRejected?: (error: unknown) => boolean;
   recoverCache?: boolean;
+  allowRevision?: boolean;
   normalize?: (value: unknown) => unknown;
 };
 const DEFAULT_CONFIG: HistoryConfig<RoundRecord> = {
@@ -35,7 +36,7 @@ const DEFAULT_CONFIG: HistoryConfig<RoundRecord> = {
 
 const combinePending = <T extends HistoryRow>(...lists: T[][]): T[] => {
   const unique = new Map<string, T>();
-  for (const list of lists) for (const row of list) unique.set(row.id, row);
+  for (const list of lists) for (const row of list) { const old=unique.get(row.id);if(!old||old.date<=row.date)unique.set(row.id,row); }
   return [...unique.values()].sort((a, b) => a.date - b.date);
 };
 function parsePending<T extends HistoryRow>(raw: string | null, validate: (value: unknown) => value is T, normalize: (value: unknown) => unknown = value => value): T[] {
@@ -93,6 +94,8 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
     this.persistPending();
   }
 
+  private ackKey(row:T){return this.config.allowRevision?row.id+':'+row.date:row.id;}
+
   private reloadPending() {
     const raw = this.read(this.pendingKey);
     this.recoveryBlocked = false;
@@ -109,7 +112,7 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
         }
       } catch { this.recoveryBlocked = true; }
     }
-    this.pending = this.afterReset(combinePending(parsePending(raw, this.config.validate, this.config.normalize), this.pending)).filter(row => !this.acknowledged.has(row.id));
+    this.pending = this.afterReset(combinePending(parsePending(raw, this.config.validate, this.config.normalize), this.pending)).filter(row => !this.acknowledged.has(this.ackKey(row)));
   }
 
   private persistPending(): boolean {
@@ -156,7 +159,7 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
   add(record: T): void {
     if (!this.active || (this.resetAt && record.date <= this.resetAt)) return;
     this.reloadPending();
-    if (this.history.some(row => row.id === record.id) || this.pending.some(row => row.id === record.id)) return;
+    if ([...this.history,...this.pending].some(row=>row.id===record.id&&(!this.config.allowRevision||row.date>=record.date))) return;
     this.pending = combinePending(this.pending, [record]);
     this.history = this.config.merge(this.history, this.pending);
     this.persistPending();
@@ -182,11 +185,11 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
       const ids = new Set(response.ids);
       if (batch.some(row => !ids.has(row.id))) throw new Error('Сервер не подтвердил сохранение ответов');
       this.reloadPending();
-      for (const row of batch) this.acknowledged.add(row.id);
+      for (const row of batch) this.acknowledged.add(this.ackKey(row));
       this.history = this.config.merge(this.history, this.pending);
       // Cache first: even if a later batch or GET fails, uploaded rows remain visible.
       this.persistCache();
-      this.pending = this.pending.filter(row => !this.acknowledged.has(row.id));
+      this.pending = this.pending.filter(row => !this.acknowledged.has(this.ackKey(row)));
       this.persistPending();
       this.publish();
     } catch (error) {
@@ -260,7 +263,7 @@ export class PokerHistorySync<T extends HistoryRow = RoundRecord> {
           // The server returns the newest 2000 rows. Recover local rows missing
           // from that window, not older rows that were intentionally truncated.
           const cutoff = server.length >= 2000 ? Math.min(...server.map(row => row.date)) : -Infinity;
-          const candidates = this.history.filter(row => row.date >= cutoff && !serverIds.has(row.id) && !this.acknowledged.has(row.id) && !this.pending.some(p => p.id === row.id));
+          const candidates = this.history.filter(row => row.date >= cutoff && !serverIds.has(row.id) && !this.acknowledged.has(this.ackKey(row)) && !this.pending.some(p => p.id === row.id));
           if (candidates.length) {
             this.pending = combinePending(this.pending, candidates);
             this.persistPending();

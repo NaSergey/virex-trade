@@ -251,3 +251,14 @@
   .fullscreen .layout { padding-inline:0; }
   .pickerDialog { padding-inline:max(6px,env(safe-area-inset-left,0px)) max(6px,env(safe-area-inset-right,0px)); }
 }
+
+/* Keep the active hand above the keypad, even when its keys must scroll. */
+.entryBoard { margin:0; gap:4px; padding:5px 6px; }
+.entryBoard .entryBet { padding:2px 4px; border:0; background:transparent; }
+.entryBoard .card { flex-basis:34px; font-size:19px; }
+.actions,.mobileDock { gap:6px; }
+.actions:has(>button+button),.mobileDock:has(>button+button) { display:flex; align-items:stretch; }
+.actions > .actionButton,.mobileDock > .actionButton { flex:1; min-width:0; }
+.actions > .secondary,.mobileDock > .secondary { flex:none; width:auto; padding-inline:10px; }
+@media(max-width:767px){ .inlineActions:has(>button+button){display:none;} }
+@media(max-height:480px){ .entryBoard .card{flex-basis:26px;font-size:15px;} .entryBoard{padding:2px 4px;gap:2px;} .entryFields button{min-height:37px;padding-block:2px;gap:1px;} }
