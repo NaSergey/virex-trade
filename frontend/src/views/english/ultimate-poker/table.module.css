@@ -1,0 +1,13 @@
+.practice { display:grid; gap:12px; max-width:600px; margin:auto; }
+.practice fieldset { margin:0; }
+.practice label { display:grid; grid-template-columns: minmax(100px, 2fr) 3fr; align-items:center; gap:4px; }
+.practice small { grid-column:1/-1; }
+.practice select,.practice input {
+  min-width:0; width:100%; box-sizing:border-box; padding:8px; min-height:44px;
+  background:var(--ground); color:var(--ink); font-size:16px; border:1px solid var(--hair-2);
+}
+.practice table { width:100%; text-align:left; font-size:.9rem; }
+.practice summary { cursor:pointer; }
+.felt { background:radial-gradient(ellipse at center,#155044,#092922); color:#f0e8d8; padding:14px; text-align:center; border-radius:12px; font-size:.85rem; }
+.holes { display:grid; grid-template-columns:1fr 1fr; margin-bottom:12px; }
+.felt > div:last-child,.holes > div > div { margin-top:6px; }

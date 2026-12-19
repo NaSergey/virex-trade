@@ -1,1 +1,5 @@
-export { RussianPokerPage as default } from '@/views/english/russian-poker/RussianPokerPage';
+import { PokerHub } from '@/views/english/poker-hub/PokerHub';
+
+export default function Page() {
+  return <PokerHub initial="russian-poker"/>;
+}

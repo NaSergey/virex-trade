@@ -1,0 +1,150 @@
+'use client';
+
+import { useState } from 'react';
+import { Settings2, Trash2 } from 'lucide-react';
+import { useAuth } from '@/features/auth';
+import { PokerDealerPage } from '../poker-dealer/PokerDealerPage';
+import { RussianPokerPage } from '../russian-poker/RussianPokerPage';
+import { UltimatePokerPage, Cards } from '../ultimate-poker/UltimatePokerPage';
+import { columns, defaults, games, payout, question, readTables, validate, type Game, type Row } from './model';
+import s from './hub.module.css';
+import r from '../russian-poker/russian-poker.module.css';
+
+export function PokerHub({initial}:{initial:Game}) {
+  const {user} = useAuth();
+  return user ? <Hub key={user.id} initial={initial} storageKey={'dealer.tables.v1.'+user.id}/> : <p>Загрузка тренировок…</p>;
+}
+
+function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
+  const [tables,setTables] = useState(() => readTables(storageKey));
+  const [game,setGame] = useState(initial);
+  const [editing,setEditing] = useState(false);
+  const [drill,setDrill] = useState(!!tables[initial]);
+  const [warning,setWarning] = useState('');
+  const rows = tables[game] ?? defaults(game);
+  const [dirty,setDirty] = useState(false);
+  function canLeave() {
+    if (dirty && !confirm('Закрыть настройки без сохранения?')) return false;
+    setDirty(false);
+    return true;
+  }
+  function select(value:Game) {
+    if (value===game || !canLeave()) return;
+    setGame(value);
+    setDrill(!!tables[value]);
+  }
+  function save(value:Row[] | undefined) {
+    const next = {...tables,[game]:value};
+    setDirty(false);
+    setTables(next);
+    try {
+      localStorage.setItem(storageKey,JSON.stringify(next));
+      setWarning('');
+    } catch { setWarning('Настройки действуют до закрытия страницы. Хранилище браузера недоступно.'); }
+    setEditing(false);
+    setDrill(true);
+  }
+  const original = game==='poker-dealer' ? 'Делёж банка' : game==='russian-poker' ? 'Практика Otium' : 'Вскрытие';
+  return <div className={r.page}>
+    <nav className={s.tabs} aria-label="Покер · дилер">
+      {(Object.keys(games) as Game[]).map(id =>
+        <button key={id} aria-pressed={game===id} onClick={() => select(id)}>{games[id]}</button>)}
+      <button aria-label="Настройки" title="Настройки" aria-pressed={editing} onClick={() => canLeave() && setEditing(!editing)}>
+        <Settings2 size={19}/><span>Настройки</span>
+      </button>
+    </nav>
+    {warning && <p role="alert">{warning}</p>}
+    {editing ? <Editor key={game} game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/> : <>
+      {game!=='nova' && <div className={s.tabs}>
+        <button aria-pressed={!drill} onClick={() => setDrill(false)}>{original}</button>
+        <button aria-pressed={drill} onClick={() => setDrill(true)}>Коэффициенты</button>
+      </div>}
+      {game==='nova' || drill ? <Practice key={game} game={game} rows={rows} custom={!!tables[game]}/>
+        : game==='poker-dealer' ? <PokerDealerPage/>
+        : game==='russian-poker' ? <RussianPokerPage/>
+        : <UltimatePokerPage rows={tables[game]}/>}
+    </>}
+  </div>;
+}
+
+function Editor({game,rows,save,markDirty}:{markDirty:()=>void;game:Game;rows:Row[];save:(rows?:Row[])=>void}) {
+  const [draft,setDraft] = useState(rows);
+  const [error,setError] = useState('');
+  function update(next:Row[]) {
+    markDirty();
+    setError('');
+    setDraft(next);
+  }
+  function change(index:number,patch:Partial<Row>) {
+    update(draft.map((row,i) => i===index ? {...row,...patch} : row));
+  }
+  return <form className={s.editor} onSubmit={e => {
+    e.preventDefault();
+    const message = validate(draft,game);
+    if (message) setError(message);
+    else save(draft);
+  }}>
+    <h2>Настройки · {games[game]}</h2>
+    <p>Выберите игру сверху. Сохраните изменения перед переключением. Таблицы хранятся в этом браузере отдельно для каждого пользователя.</p>
+    <p>Коэффициент задаёт чистый выигрыш на одну фишку. Для новой комбинации укажите пример из 5–7 карт. Масти — s ♠, h ♥, d ♦, c ♣.</p>
+    <p>Все строки используются в упражнениях на коэффициенты. Делёж банка и стандартный режим Otium сохраняют исходные правила. Во вскрытии Ультимейта действуют ставки стандартных рук. Удалённая рука не оплачивается по Blind и Trips.</p>
+    {draft.map((row,index) => <div key={row.id} className={r.panel}>
+      <div className={s.line}>
+        <input aria-label="Название" placeholder="Название комбинации" value={row.name} onChange={e=>change(index,{name:e.target.value})}/>
+        <button type="button" aria-label={'Удалить '+row.name} onClick={()=>update(draft.filter((_,i)=>i!==index))}><Trash2 size={17}/></button>
+      </div>
+      <input aria-label="Карты" placeholder="As Kd Qh Jc Ts" value={row.cards} onChange={e=>change(index,{cards:e.target.value})}/>
+      <div className={s.line}>{columns[game].map((title,i)=>
+        <label key={title}>{title}
+          <input type="number" required min="0" max="10000" step="0.01" inputMode="decimal"
+            value={Number.isNaN(row.rates[i])?'':row.rates[i]} onChange={e=>change(index,{rates:row.rates.map((n,j)=>j===i?e.target.valueAsNumber:n)})}/>
+        </label>)}</div>
+    </div>)}
+    <button type="button" onClick={()=>update([...draft,{id:'custom-'+(globalThis.crypto?.randomUUID?.() ?? Date.now()),name:'',cards:'',rates:columns[game].map(()=>0)}])}>+ Добавить комбинацию</button>
+    <button type="button" onClick={()=>{if(confirm('Восстановить исходную таблицу этой игры?')) save();}}>Восстановить исходную таблицу</button>
+    <div className={s.footer}>{error && <p role="alert">{error}</p>}<button>Сохранить · {games[game]}</button></div>
+  </form>;
+}
+
+function Practice({game,rows,custom}:{game:Game;rows:Row[];custom:boolean}) {
+  const [q,setQ] = useState(()=>question(rows));
+  const [checked,setChecked] = useState(false);
+  const [stats,setStats] = useState({total:0,perfect:0});
+  const [hand,setHand] = useState('');
+  const [inputs,setInputs] = useState<Record<string,string>>({});
+  const fields = columns[game].flatMap((title,i)=>[
+    {label:title+' ×',value:q.row.rates[i]},
+    {label:'Выигрыш '+title,value:payout(q.stake,q.row.rates[i])},
+  ]);
+  const matches = (label:string,value:number)=>Number(inputs[label]?.replace(',','.'))===value;
+  const perfect = hand===q.row.id && fields.every(f=>matches(f.label,f.value));
+  return <form className={s.editor} onSubmit={e=>{
+    e.preventDefault();
+    if (checked) return;
+    setChecked(true);
+    setStats({total:stats.total+1,perfect:stats.perfect+Number(perfect)});
+  }}>
+    <h2>{games[game]} · коэффициенты</h2>
+    {!custom && game!=='ultimate-poker' && game!=='russian-poker' &&
+      <p>Учебный шаблон по русскому покеру. Укажите коэффициенты своего стола в настройках.</p>}
+    <div className={s.felt}>Ставка на каждую позицию · {q.stake}<Cards cards={q.cards}/></div>
+    <p>Определите комбинацию. Рассчитайте каждый вариант отдельно, без возврата ставки. Если выплаты нет, введите 0.</p>
+    <select required aria-label="Комбинация" disabled={checked} value={hand} onChange={e=>setHand(e.target.value)}>
+      <option value="">Выберите комбинацию</option>
+      {rows.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
+    </select>
+    <div className={s.fields}>{fields.map(({label,value})=>
+      <label key={label}>{label}
+        <input required disabled={checked} pattern="[0-9]+([.,][0-9]{1,2})?" inputMode="decimal" value={inputs[label]??''}
+          onChange={e=>setInputs({...inputs,[label]:e.target.value})}/>
+        {checked && <strong data-error={!matches(label,value)}>{matches(label,value)?'✓':'✗'} {value}</strong>}
+      </label>)}</div>
+    {checked ? <>
+      <strong role="status">{perfect?'Всё верно':'Есть ошибки'} · {q.row.name}</strong>
+      <button type="button" onClick={()=>{
+        setQ(question(rows,q.row));setHand('');setInputs({});setChecked(false);
+      }}>Следующая раздача</button>
+    </> : <button>Проверить</button>}
+    <p>Без ошибок за сессию · {stats.perfect}/{stats.total}</p>
+  </form>;
+}
