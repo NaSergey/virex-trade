@@ -289,3 +289,22 @@
 @media(max-height:650px) {
   .numberDialog[data-chips=true] .entryBoard { display:none; }
 }
+
+/* Keep the controls above the hand to three short rows on phones. */
+@media(max-width:767px) {
+  .heading,.fullInner > .heading { gap:8px; margin-bottom:4px; }
+  .heading > div { display:flex; align-items:center; gap:6px; }
+  .heading .modeCaption,.heading .expand span { display:none; }
+  .heading .eyebrow { order:1; margin-left:auto; font-size:12px; color:var(--ink); }
+  .heading h2 {
+    min-width:0; margin:0; padding:0; border:0;
+    font:600 13px/1.2 var(--font-mono); letter-spacing:.03em;
+  }
+  .heading > button { width:36px; flex:0 0 36px; min-height:36px; padding:0; }
+  .modes { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:7px; }
+  .modeTabs { gap:2px; }
+  .payoutModes { grid-template-columns: .8fr 1fr 1.35fr; }
+  .modeTabs button { padding:3px 1px; min-height:36px; font-size:clamp(11px,3.1vw,13px); line-height:1.1; }
+  .numberDifficulty label { min-height:32px; }
+  .game { row-gap:5px; }
+}

@@ -191,7 +191,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
   </div>
   {fullscreen&&<div className={s.actions}>{actionButton}</div>}
  </form>;
- const title=<><div className={s.eyebrow}>OTIUM · {modeTitle} {t('PRACTICE')} <span>{correct}/{attempts}</span></div><h2>{t("Multiplier & payout")}</h2></>;
+ const title=<><div className={s.eyebrow}><span className={s.modeCaption}>OTIUM · {modeTitle} {t('PRACTICE')}</span> <span>{correct}/{attempts}</span></div><h2>{t("Multiplier & payout")}</h2></>;
  return <Dialog.Root open={fullscreen} onOpenChange={setFullscreen}>
   <div className={s.inline}>
    <header className={s.heading}><div>{title}</div><Dialog.Trigger asChild><button type="button" className={s.secondary+' '+s.expand} aria-label={t("Fullscreen")}><Maximize size={17} aria-hidden="true"/> <span>{t("Fullscreen")}</span></button></Dialog.Trigger></header>
@@ -201,7 +201,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
    <Dialog.Overlay className={s.fullOverlay}/>
    <Dialog.Content lang={locale} className={s.fullscreen}>
     <div className={s.fullInner}>
-     <header className={s.heading}><div><div className={s.eyebrow}>OTIUM · {modeTitle} {t('PRACTICE')} <span>{correct}/{attempts}</span></div><Dialog.Title>{t("Multiplier & payout")}</Dialog.Title><Dialog.Description className={s.visuallyHidden}>{t("Fullscreen combination and payout practice")}</Dialog.Description></div><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label={t("Exit fullscreen")}><Minimize size={20}/></button></Dialog.Close></header>
+     <header className={s.heading}><div><div className={s.eyebrow}><span className={s.modeCaption}>OTIUM · {modeTitle} {t('PRACTICE')}</span> <span>{correct}/{attempts}</span></div><Dialog.Title>{t("Multiplier & payout")}</Dialog.Title><Dialog.Description className={s.visuallyHidden}>{t("Fullscreen combination and payout practice")}</Dialog.Description></div><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label={t("Exit fullscreen")}><Minimize size={20}/></button></Dialog.Close></header>
      {fullscreen&&exercise}
     </div>
    </Dialog.Content>
