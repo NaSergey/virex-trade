@@ -38,3 +38,8 @@
   nav.tabs button { overflow-wrap:anywhere; }
 }
 nav.tabs button.settings[title] { flex:0 0 44px; }
+.screenBar { display:flex; justify-content:flex-end; margin-bottom:8px; }
+.screenBar button { display:flex; gap:7px; align-items:center; padding:7px 12px; min-height:40px; font:inherit; background:var(--band); color:var(--ink); border:1px solid var(--hair-2); cursor:pointer; }
+.expanded { position:fixed; inset:0; z-index:900; background:var(--ground); overflow:auto; overscroll-behavior:contain; padding:0 max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); }
+.expanded .screenBar { position:sticky; top:0; z-index:10; background:var(--ground); padding: max(4px,env(safe-area-inset-top)) 0 4px; }
+:global(body):has(.expanded) { overflow:hidden; }

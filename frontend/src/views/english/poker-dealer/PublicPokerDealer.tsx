@@ -1,5 +1,6 @@
 'use client';
 
+import { GameScreen } from '../poker-hub/GameScreen';
 import { useDealerVisits, countRound } from './useDealerVisits';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronDown, Mic, Spade } from 'lucide-react';
@@ -152,7 +153,7 @@ export function PublicPokerDealer() {
       </nav>
       <h1>{game==='holdem'?c.t('title'):gameText.title}</h1><p>{game==='holdem'?c.t('intro'):gameText.intro}</p>
     </header>
-    {game==='russian'?<PublicRussianDealer locale={locale} allowChips={allowChips}/>:<section className={s.page}>
+    {game==='russian'?<PublicRussianDealer locale={locale} allowChips={allowChips}/>:<GameScreen locale={locale}><section className={s.page}>
       <div className={s.gameLayout} data-guide-open={guide}>
         <div className={s.game}>
           <div className={s.top}>
@@ -170,7 +171,7 @@ export function PublicPokerDealer() {
         </div>
         <aside className={s.guideAside}><h2><BookOpen size={17}/>{c.t('guide')}</h2><Guide c={c}/></aside>
       </div>
-    </section>}
+    </section></GameScreen>}
   </main>;
 }
 

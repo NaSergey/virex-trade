@@ -243,3 +243,4 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
 
 .statModes { grid-template-columns: repeat(2,minmax(0,1fr)); }
 @container poker (min-width: 700px) { .statModes { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+.actionDock { z-index:910; }

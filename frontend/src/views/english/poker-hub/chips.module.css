@@ -19,3 +19,23 @@
 .practice input[type="checkbox"] { flex:none; padding:0; }
 .result { padding:12px; border:1px solid var(--hair-2); }
 .pad { margin:0 auto; padding:0; border:0; width:min(100%,460px); min-width:0; }
+.total { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-variant-numeric:tabular-nums; }
+.total strong { font-size:1.4rem; }
+.payout { gap:8px; max-width:900px; margin-inline:auto; }
+.payout h1,.payout p { margin:0; }
+.payout .felt {
+  --table-height:clamp(104px,22svh,184px);
+  box-sizing:border-box; height:var(--table-height); min-height:0;
+  flex-wrap:nowrap; justify-content:safe center; align-items:flex-end;
+  padding:6px 10px; gap:6px; overflow-x:auto; overflow-y:hidden;
+  scrollbar-width:thin;
+}
+.payout .stack { flex:none; width:calc((var(--table-height) - 24px) * .65); }
+.payout .felt > span { align-self:center; text-align:center; }
+.payout .total { margin-bottom:4px; }
+.payout > button,.payout .result { width:min(100%,460px); margin-inline:auto; }
+@media(max-height:720px) {
+  .payout { gap:5px; }
+  .payout h1 { font-size:26px; }
+  .payout p { font-size:14px; line-height:1.25; }
+}

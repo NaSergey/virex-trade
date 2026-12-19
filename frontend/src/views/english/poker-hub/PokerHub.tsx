@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { GameScreen } from './GameScreen';
 import { Settings2, Trash2 } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { PokerDealerPage } from '../poker-dealer/PokerDealerPage';
@@ -61,6 +62,7 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
         <Settings2 size={20}/>
       </button>
     </nav>
+    <GameScreen enabled={!editing && (chips || game!=='russian-poker' || drill)}>
     {warning && <p role="alert">{warning}</p>}
     {chips ? <ChipPractice storageKey={storageKey} rows={tables['russian-poker']}/> : editing ? <>
       {game==='russian-poker' && <button className={r.secondary} onClick={()=>{
@@ -78,6 +80,7 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
         : game==='russian-poker' ? <RussianPokerPage/>
         : <UltimatePokerPage rows={tables[game]}/>}
     </>}
+    </GameScreen>
   </div>;
 }
 

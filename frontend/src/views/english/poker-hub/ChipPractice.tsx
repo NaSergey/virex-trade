@@ -117,18 +117,19 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
     setChecked(true);
     try {localStorage.setItem(key,JSON.stringify(updated));} catch {setWarning(true);}
   }
-  return <section className={s.practice}>
+  return <section className={s.practice+' '+s.payout}>
     <div>Русский покер · BET · Адаптивный режим</div>
     <h1>{rate} × {stake}</h1>
     <p>Выложите выигрыш без возврата ставки.</p>
     <Table stacks={stacks}/>
     <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
+      <output className={s.total} aria-live="polite">Выложено <strong>${given.toLocaleString('en-US')}</strong></output>
       <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
     </fieldset>
+    <button disabled={!checked && !count} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
     {checked && <div role="status" className={s.result}>
       <p>{payout?'✓ Выплата верна.':'✗ Выложено '+given+'. '+(given<total?'Не хватает ':'Переплата ')+Math.abs(given)+'.'} {rate} × {stake} = {total}</p>
     </div>}
-    <button disabled={!checked && !count} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
   </section>;
 }
