@@ -1,5 +1,6 @@
 'use client';
 
+import { DealerReport } from './DealerReport';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/features/auth';
@@ -71,6 +72,7 @@ export function AdminPage() {
           ariaLabel={t('periodAria')}
         />
       </PageHead>
+      {isAdmin && <DealerReport days={days}/>}
 
       <ErrorNote error={error} fallback={t('loadFailed')} />
 

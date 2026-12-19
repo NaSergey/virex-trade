@@ -1,5 +1,6 @@
 'use client';
 
+import { countRound } from './useDealerVisits';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { MultiplierPractice } from '../russian-poker/MultiplierPractice';
@@ -33,6 +34,7 @@ export function PublicRussianDealer({locale}:{locale:PublicLocale}){
   return()=>{cancelAnimationFrame(frame);window.removeEventListener('storage',storage);};
  },[]);
  function save(record:RussianRecord){
+  countRound("russian",perfect(record));
   let next=merge(current.current,[record]);
   try{next=savePublicRussianRound(localStorage,current.current,record);setWarning(false);}
   catch{setWarning(true);}

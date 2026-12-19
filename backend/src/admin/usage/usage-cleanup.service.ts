@@ -60,6 +60,10 @@ export class UsageCleanupService
   }> {
     const cutoff = new Date(Date.now() - ACTIVITY_RETENTION_DAYS * DAY_MS);
 
+    await this.prisma.dealerVisit.deleteMany({
+      where: { started: { lt: new Date(Date.now() - 90 * DAY_MS) } },
+    });
+
     const [minutes, sectionDays] = await Promise.all([
       this.prisma.userActivityMinute.deleteMany({
         where: { minute: { lt: cutoff } },

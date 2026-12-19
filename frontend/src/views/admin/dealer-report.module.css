@@ -1,0 +1,82 @@
+.box {
+  border: 1px solid #8885;
+  border-radius: 16px;
+  padding: 8px 16px;
+  margin: 16px 0;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.55;
+}
+.box summary,
+.box button {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.box button {
+  color: inherit;
+  background: transparent;
+  border: 1px solid #8886;
+  padding: 6px 12px;
+  border-radius: 10px;
+  margin: 8px 0;
+}
+.box p,
+.box h4 {
+  margin: 12px 0;
+}
+.box p {
+  opacity: 0.8;
+  font-size: 14px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 8px;
+  font-size: 13px;
+}
+.cards div {
+  background: #688ca515;
+  padding: 12px;
+  border-radius: 12px;
+}
+.cards strong {
+  display: block;
+  font-size: 18px;
+}
+.hours {
+  display: flex;
+  align-items: flex-end;
+  text-align: center;
+  font: 12px monospace;
+  overflow: auto;
+  gap: 4px;
+}
+.hours div {
+  flex: 1;
+  min-width: 22px;
+}
+.hours i {
+  display: block;
+  background: #269f88;
+  border-radius: 4px 4px 0 0;
+  margin: 6px 0;
+}
+.box details,
+.box th,
+.box td {
+  border-top: 1px solid #8884;
+}
+.scroll {
+  overflow: auto;
+}
+.box table {
+  width: 100%;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.box th,
+.box td {
+  text-align: left;
+  padding: 8px;
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDealerVisits, countRound } from './useDealerVisits';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronDown, Mic, Spade } from 'lucide-react';
 import * as Popover from '@radix-ui/react-popover';
@@ -91,6 +92,7 @@ function Stats({ c, locale, history, warning, onTrain }: { c: Copy; locale: Publ
 }
 
 export function PublicPokerDealer() {
+  useDealerVisits();
   const [loaded, setLoaded] = useState(false);
   const [game, setGame] = useState<PublicGame>('holdem');
   const [locale, setLocale] = useState<PublicLocale>('en');
@@ -124,6 +126,7 @@ export function PublicPokerDealer() {
   function chooseLanguage(lang: PublicLocale) { setLocale(lang); try { localStorage.setItem(PUBLIC_LANGUAGE_KEY, lang); } catch {} }
   function toggleTimer() { const next = !showTimer; setShowTimer(next); try { localStorage.setItem(PUBLIC_TIMER_KEY, next ? 'on' : 'off'); } catch {} }
   function save(record: RoundRecord) {
+    countRound("holdem", isPerfect(record));
     let next = mergeHistory(historyRef.current, [record]);
     try { next = savePublicRound(localStorage, historyRef.current, record); setWarning(false); } catch { setWarning(true); }
     historyRef.current = next; setHistory(next);
