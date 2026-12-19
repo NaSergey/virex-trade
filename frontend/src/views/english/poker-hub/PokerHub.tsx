@@ -21,7 +21,7 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
   const [game,setGame] = useState(initial);
   const [chips,setChips] = useState(false);
   const [editing,setEditing] = useState(false);
-  const [drill,setDrill] = useState(!!tables[initial]);
+  const [drill,setDrill] = useState(initial!=='russian-poker' && !!tables[initial]);
   const [warning,setWarning] = useState('');
   const rows = tables[game] ?? defaults(game);
   const [dirty,setDirty] = useState(false);
@@ -34,7 +34,7 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
     if ((!chips && value===game) || !canLeave()) return;
     setChips(false);
     setGame(value);
-    setDrill(!!tables[value]);
+    setDrill(value!=='russian-poker' && !!tables[value]);
   }
   function save(value:Row[] | undefined) {
     const next = {...tables,[game]:value};
@@ -45,9 +45,9 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
       setWarning('');
     } catch { setWarning('Настройки действуют до закрытия страницы. Хранилище браузера недоступно.'); }
     setEditing(false);
-    setDrill(true);
+    setDrill(game!=='russian-poker');
   }
-  const original = game==='poker-dealer' ? 'Делёж банка' : game==='russian-poker' ? 'Практика Otium' : 'Вскрытие';
+  const original = game==='poker-dealer' ? 'Делёж банка' : 'Вскрытие';
   return <div className={s.hub}>
     <nav className={s.tabs} aria-label="Покер · дилер">
       {(Object.keys(games) as Game[]).map(id =>
@@ -57,13 +57,19 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
         setEditing(false);
         setChips(true);
       }}>Фишки</button>
-      <button aria-label="Настройки" title="Настройки" aria-pressed={editing} onClick={() => { if (canLeave()) { setChips(false); setEditing(!editing); } }}>
-        <Settings2 size={19}/><span>Настройки</span>
+      <button className={s.settings} aria-label="Настройки коэффициентов" title="Настройки коэффициентов" aria-pressed={editing} onClick={() => { if (canLeave()) { setChips(false); setEditing(!editing); } }}>
+        <Settings2 size={20}/>
       </button>
     </nav>
     {warning && <p role="alert">{warning}</p>}
-    {chips ? <ChipPractice/> : editing ? <Editor key={game} game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/> : <>
-      {game!=='nova' && <div className={s.tabs}>
+    {chips ? <ChipPractice storageKey={storageKey} rows={tables['russian-poker']}/> : editing ? <>
+      {game==='russian-poker' && <button className={r.secondary} onClick={()=>{
+        if (canLeave()) { setEditing(false); setDrill(true); }
+      }}>Тренироваться по сохранённой таблице</button>}
+      <Editor key={game} game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/>
+    </> : <>
+      {game==='russian-poker' && drill && <button className={r.secondary} onClick={()=>setDrill(false)}>Вернуться к практике Otium</button>}
+      {game!=='nova' && game!=='russian-poker' && <div className={s.tabs}>
         <button aria-pressed={!drill} onClick={() => setDrill(false)}>{original}</button>
         <button aria-pressed={drill} onClick={() => setDrill(true)}>Коэффициенты</button>
       </div>}
@@ -92,7 +98,7 @@ function Editor({game,rows,save,markDirty}:{markDirty:()=>void;game:Game;rows:Ro
     if (message) setError(message);
     else save(draft);
   }}>
-    <h2>Настройки · {games[game]}</h2>
+    <h2>Коэффициенты · {games[game]}</h2>
     <p>Выберите игру сверху. Сохраните изменения перед переключением. Таблицы хранятся в этом браузере отдельно для каждого пользователя.</p>
     <p>Коэффициент задаёт чистый выигрыш на одну фишку. Для новой комбинации укажите пример из 5–7 карт. Масти — s ♠, h ♥, d ♦, c ♣.</p>
     <p>Все строки используются в упражнениях на коэффициенты. Делёж банка и стандартный режим Otium сохраняют исходные правила. Во вскрытии Ультимейта действуют ставки стандартных рук. Удалённая рука не оплачивается по Blind и Trips.</p>

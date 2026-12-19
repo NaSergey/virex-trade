@@ -110,7 +110,7 @@ function Trainer({ userId }: { userId: string }) {
       {history.error&&<p className={s.wrong} role="status">{history.error}</p>}
       {resetError&&<p className={s.wrong} role="status">{resetError}</p>}
     </div>}/>
-    <div id="russian-practice" style={{scrollMarginTop:80,minWidth:0}}><MultiplierPractice key={(history.resetAt??0)+':'+(replay?.token??0)} history={drills} onSave={history.add} replay={replay?.row}/></div>
+    <div id="russian-practice" style={{scrollMarginTop:80,minWidth:0}}><MultiplierPractice combinedOnly key={(history.resetAt??0)+':'+(replay?.token??0)} history={drills} onSave={history.add} replay={replay?.row}/></div>
     {history.storageWarning&&<p className={s.wrong}>Не закрывай страницу до синхронизации: локальная очередь недоступна.</p>}
   </section>;
 }

@@ -1,15 +1,30 @@
 .practice { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); padding-bottom:32px; }
 .practice h1 { font:600 clamp(26px,4vw,42px)/1.15 var(--font-serif); }
 .felt { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-end; gap:22px 16px; background:#16362b; border:1px solid #365b47; padding:24px 10px; }
- .stack { width:min(120px,40%); height:auto; }
-.stack[data-value="5"] { color:#ad263a; }
-.stack[data-value="10"] { color:#2258a2; }
-.stack[data-value="25"] { color:#087843; }
-.stack[data-value="50"] { color:#743993; }
-.stack[data-value="100"] { color:#171719; }
+ .stack { color:#945321; width:min(120px,40%); height:auto; }
+ .practice [data-value="5"] { color:#ad263a; }
+ .practice [data-value="25"] { color:#087843; }
+ .practice [data-value="100"] { color:#171719; }
 .practice form { display:flex; flex-wrap:wrap; gap:8px; }
 .practice label { width:100%; }
 .practice input,.practice button { padding:10px 14px; font:inherit; border:1px solid var(--hair-2); min-height:46px; }
 .practice input { min-width:0; flex:1 1 140px; color:var(--ink); background:var(--ground); }
 .practice button { flex:1 1 160px; background:var(--ink); color:var(--ground); cursor:pointer; }
 .practice p { line-height:1.65; }
+.felt { min-height:145px; align-content:center; color:white; }
+.palette { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; }
+.palette button[data-value] { background:currentColor; border:4px dashed white; border-radius:50%; width:62px; height:62px; padding:0; font-weight:bold; }
+.palette button[data-value] span { color:white; }
+.practice [data-value="500"] { color:#743993; }
+.practice [data-value="1000"] { color:#a14a0c; }
+.practice button:disabled { opacity:.55; cursor:default; }
+.choice { display:grid; justify-items:center; gap:4px; }
+.choice button:not([data-value]) { background:var(--band); color:var(--ink); font-size:14px; padding:4px 8px; }
+@media(max-width:420px) {
+  .palette { gap:5px; }
+  .palette button[data-value] { width:52px; height:52px; font-size:15px; }
+  .choice button:not([data-value]) { padding:3px; }
+}
+.practice input[type="checkbox"] { flex:none; padding:0; }
+.practice select { display:block; width:100%; margin-top:8px; padding:12px; font:inherit; color:var(--ink); background:var(--ground); border:1px solid var(--hair-2); }
+.result { padding:12px; border:1px solid var(--hair-2); }

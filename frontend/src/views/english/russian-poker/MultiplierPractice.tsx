@@ -23,7 +23,7 @@ function BonusMarker({ red,locale }: { red:boolean;locale:Locale }) {
   <text x="16" y="16.5" textAnchor="middle" dominantBaseline="central" fill={red?'#fff':'#303030'} fontSize={red?9:14} fontWeight="700" fontFamily="system-ui,sans-serif">{red?'30%':'×'}</text>
  </svg>;
 }
-export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:RussianRecord[];onSave:(row:RussianRecord)=>void;replay?:RussianRecord;locale?:Locale}){
+export function MultiplierPractice({history,onSave,replay,locale='en',combinedOnly=false}:{combinedOnly?:boolean;history:RussianRecord[];onSave:(row:RussianRecord)=>void;replay?:RussianRecord;locale?:Locale}){
  const {t,name,detail,trap}=russianCopy(locale);
  const [initialReplay]=useState(()=>replay?.drill?replayQuestion(replay.drill):null);
  const replayRow=useRef(initialReplay?replay:undefined);
@@ -32,24 +32,24 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
  const formId=useId();
  const [entry,setEntry]=useState<'coefficient'|'payout'|'bonusCoefficient'|'bonus'|null>(null);
  const entryTrigger=useRef<HTMLButtonElement|null>(null);
- const [style,setStyle]=useState<'normal'|'traps'>(initialReplay?replay!.drill!.style:'normal');
+ const [style,setStyle]=useState<'normal'|'traps'>(combinedOnly?'traps':initialReplay?replay!.drill!.style:'normal');
  const [initialStart]=useState(Date.now);
  const started=useRef(initialStart),saved=useRef(false);
  const recent=useRef<{id:string;drill:DrillAttempt}[]>([]);
  const past=()=>{const ids=new Set(recent.current.map(r=>r.id));return [...recent.current.map(r=>r.drill),...history.filter(r=>r.drill&&!ids.has(r.id)).map(r=>r.drill!)];};
  const [hardBet,setHardBet]=useState(false),[hardBonus,setHardBonus]=useState(false);
  const numbers={hardBet,hardBonus};
- const [mode,setMode]=useState<'bet'|'bonus'|'combined'>(initialReplay?(replay!.drill!.combined?'combined':replay!.drill!.kind):'bet');
+ const [mode,setMode]=useState<'bet'|'bonus'|'combined'>(initialReplay?(replay!.drill!.combined?'combined':replay!.drill!.kind):combinedOnly?'combined':'bet');
  const betMode=mode!=='bonus';
  const modeTitle=mode==='combined'?'BET + BONUS':mode==='bet'?'BET':'BONUS';
- const [q,setQ]=useState<MultiplierQuestion>(()=>initialReplay??nextMultiplierQuestion());
+ const [q,setQ]=useState<MultiplierQuestion>(()=>initialReplay??(combinedOnly?nextTrapQuestion('bet',history.flatMap(row=>row.drill?[row.drill]:[]),undefined,Math.random,true):nextMultiplierQuestion()));
  const [seen,setSeen]=useState<string[]>(()=>[q.item.id]);
  const [hand,setHand]=useState('');
  const [chipMode,setChipMode]=useState(false);
  const [stacks,setStacks]=useState<{payout:Stack;bonus:Stack}>({payout:{},bonus:{}});
  const chipField=chipMode&&(entry==='payout'||entry==='bonus')?entry:null;
  const [coefficient,setCoefficient]=useState(''),[payout,setPayout]=useState(''),[bonusInput,setBonusInput]=useState(''),[bonusCoefficient,setBonusCoefficient]=useState('');
- const [checked,setChecked]=useState(false),[show,setShow]=useState(true);
+ const [checked,setChecked]=useState(false),[show,setShow]=useState(!combinedOnly);
  const [attempts,setAttempts]=useState(0),[correct,setCorrect]=useState(0);
  const grade=gradeMultiplier(q,coefficient,payout);
  const sideBonus=gradeBetBonus(q,bonusInput);
@@ -70,7 +70,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
  function fresh(kind:'bet'|'bonus'|'combined',difficulty:'normal'|'traps',settings=numbers){return difficulty==='traps'?nextTrapQuestion(kind==='bonus'?'bonus':'bet',past(),undefined,Math.random,kind==='combined',settings):kind==='bonus'?nextBonusQuestion(undefined,Math.random,settings):nextMultiplierQuestion(undefined,undefined,Math.random,kind==='combined',settings);}
  function switchMode(value:'bet'|'bonus'|'combined'){if(mode===value)return;setMode(value);const question=fresh(value,style);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);}
  function switchStyle(value:'normal'|'traps'){if(style===value)return;setStyle(value);const question=fresh(mode,value);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);if(value==='traps')setShow(false);}
- function next(){if(style==='traps'){reset(nextTrapQuestion(betMode?'bet':'bonus',past(),q,Math.random,mode==='combined',numbers));return;}if(mode==='bonus'){reset(nextBonusQuestion(q,Math.random,numbers));return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const question=nextMultiplierQuestion(q,remaining,Math.random,mode==='combined',numbers);setSeen(remaining.length?[...seen,question.item.id]:[question.item.id]);reset(question);}
+ function next(){if(combinedOnly){setMode('combined');reset(nextTrapQuestion('bet',past(),q,Math.random,true,numbers));return;}if(style==='traps'){reset(nextTrapQuestion(betMode?'bet':'bonus',past(),q,Math.random,mode==='combined',numbers));return;}if(mode==='bonus'){reset(nextBonusQuestion(q,Math.random,numbers));return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const question=nextMultiplierQuestion(q,remaining,Math.random,mode==='combined',numbers);setSeen(remaining.length?[...seen,question.item.id]:[question.item.id]);reset(question);}
  // Touch devices use a numeric pad in the game instead of opening the iOS
  // keyboard, which otherwise resizes and pans the fullscreen dialog.
  function openEntry(field:'coefficient'|'payout'|'bonusCoefficient'|'bonus',trigger:HTMLButtonElement){
@@ -129,13 +129,13 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
  const exercise=<form id={formId} className={s.training} onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
   <div className={s.layout}>
    <section className={s.game}>
-    <div className={s.modes}>
+    {!combinedOnly && <div className={s.modes}>
      <div className={s.modeTabs+' '+s.payoutModes} aria-label={t("Payout type")}><button type="button" aria-pressed={mode==='bet'} onClick={()=>switchMode('bet')}>BET</button><button type="button" aria-pressed={mode==='bonus'} onClick={()=>switchMode('bonus')}>BONUS</button><button type="button" aria-pressed={mode==='combined'} onClick={()=>switchMode('combined')}>BET + BONUS</button></div>
      <div className={s.modeTabs} aria-label={t("Difficulty")}><button type="button" aria-pressed={style==='normal'} onClick={()=>switchStyle('normal')}>{t("Normal")}</button><button type="button" aria-pressed={style==='traps'} onClick={()=>switchStyle('traps')}>{t("Adaptive traps")}</button></div>
-    </div>
+    </div>}
     <div className={s.numberDifficulty} aria-label={t("Number difficulty")}>
-     <label><input type="checkbox" checked={hardBet} onChange={e=>{const value=e.target.checked;setHardBet(value);const question=fresh(mode,style,{hardBet:value,hardBonus});reset(question);setSeen([question.item.id]);}}/> {t("Hard BET")}</label>
-     <label><input type="checkbox" checked={hardBonus} onChange={e=>{const value=e.target.checked;setHardBonus(value);const question=fresh(mode,style,{hardBet,hardBonus:value});reset(question);setSeen([question.item.id]);}}/> {t("Hard BONUS")}</label>
+     <label><input type="checkbox" checked={hardBet} onChange={e=>{const value=e.target.checked;setHardBet(value);if(combinedOnly)setMode('combined');const question=fresh(combinedOnly?'combined':mode,style,{hardBet:value,hardBonus});reset(question);setSeen([question.item.id]);}}/> {t("Hard BET")}</label>
+     <label><input type="checkbox" checked={hardBonus} onChange={e=>{const value=e.target.checked;setHardBonus(value);if(combinedOnly)setMode('combined');const question=fresh(combinedOnly?'combined':mode,style,{hardBet,hardBonus:value});reset(question);setSeen([question.item.id]);}}/> {t("Hard BONUS")}</label>
      <label><input type="checkbox" aria-label={t("Profit in chips")} checked={chipMode} onChange={e=>{
        setChipMode(e.target.checked);
        if(!e.target.checked)return;
@@ -191,7 +191,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
   </div>
   {fullscreen&&<div className={s.actions}>{actionButton}</div>}
  </form>;
- const title=<><div className={s.eyebrow}><span className={s.modeCaption}>OTIUM · {modeTitle} {t('PRACTICE')}</span> <span>{correct}/{attempts}</span></div><h2>{t("Multiplier & payout")}</h2></>;
+ const title=<><div className={s.eyebrow}><span className={s.modeCaption}>OTIUM · {modeTitle} {t('PRACTICE')}{combinedOnly && ' · '+t('Adaptive traps')}</span> <span>{correct}/{attempts}</span></div><h2>{t("Multiplier & payout")}</h2></>;
  return <Dialog.Root open={fullscreen} onOpenChange={setFullscreen}>
   <div className={s.inline}>
    <header className={s.heading}><div>{title}</div><Dialog.Trigger asChild><button type="button" className={s.secondary+' '+s.expand} aria-label={t("Fullscreen")}><Maximize size={17} aria-hidden="true"/> <span>{t("Fullscreen")}</span></button></Dialog.Trigger></header>
@@ -201,7 +201,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
    <Dialog.Overlay className={s.fullOverlay}/>
    <Dialog.Content lang={locale} className={s.fullscreen}>
     <div className={s.fullInner}>
-     <header className={s.heading}><div><div className={s.eyebrow}><span className={s.modeCaption}>OTIUM · {modeTitle} {t('PRACTICE')}</span> <span>{correct}/{attempts}</span></div><Dialog.Title>{t("Multiplier & payout")}</Dialog.Title><Dialog.Description className={s.visuallyHidden}>{t("Fullscreen combination and payout practice")}</Dialog.Description></div><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label={t("Exit fullscreen")}><Minimize size={20}/></button></Dialog.Close></header>
+     <header className={s.heading}><div><div className={s.eyebrow}><span className={s.modeCaption}>OTIUM · {modeTitle} {t('PRACTICE')}{combinedOnly && ' · '+t('Adaptive traps')}</span> <span>{correct}/{attempts}</span></div><Dialog.Title>{t("Multiplier & payout")}</Dialog.Title><Dialog.Description className={s.visuallyHidden}>{t("Fullscreen combination and payout practice")}</Dialog.Description></div><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label={t("Exit fullscreen")}><Minimize size={20}/></button></Dialog.Close></header>
      {fullscreen&&exercise}
     </div>
    </Dialog.Content>

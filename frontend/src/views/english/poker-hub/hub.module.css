@@ -1,4 +1,4 @@
-.hub { width:100%; min-width:0; margin-inline:auto; padding-top:12px; }
+.hub { width:100%; max-width:1120px; min-width:0; margin-inline:auto; padding-top:12px; }
 @media(max-width:720px) {
   .hub {
     padding-block:8px;
@@ -37,3 +37,4 @@
   nav.tabs span { display:inline; }
   nav.tabs button { overflow-wrap:anywhere; }
 }
+nav.tabs button.settings[title] { flex:0 0 44px; }
