@@ -60,3 +60,18 @@
   .payout .felt { --table-height:clamp(74px,14svh,114px); }
   .payout .result { padding:4px; font-size:13px; }
 }
+.levels {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
+  width:min(100%,460px); margin:0 auto 12px;
+  border:1px solid var(--hair-2); padding:3px; border-radius:12px; box-sizing:border-box;
+}
+.levels button {
+  cursor:pointer; min-height:38px; border:0; background:transparent; color:var(--ink);
+  border-radius:9px; font:600 clamp(12px,3vw,14px)/1.2 system-ui; padding:4px;
+}
+.levels button[aria-pressed="true"] { background:var(--ink); color:var(--ground); }
+.practice:not(.payout) .felt { gap:12px 6px; padding:16px 6px; }
+.practice:not(.payout) .pile { width:min(92px,29%); }
+@media(min-width:560px) {
+  .practice:not(.payout) .pile { width:min(92px,18%); }
+}
