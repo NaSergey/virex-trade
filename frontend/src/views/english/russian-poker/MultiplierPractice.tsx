@@ -89,7 +89,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
  const numberPad=<Dialog.Root open={entry!==null} onOpenChange={open=>{if(!open)setEntry(null);}}>
   <Dialog.Portal>
    <Dialog.Overlay className={s.pickerOverlay}/>
-   <Dialog.Content lang={locale} className={s.pickerDialog+' '+s.numberDialog} data-chips={!!chipField} onCloseAutoFocus={event=>{event.preventDefault();entryTrigger.current?.focus({preventScroll:true});}}>
+   <Dialog.Content lang={locale} className={s.pickerDialog+' '+s.numberDialog} onCloseAutoFocus={event=>{event.preventDefault();entryTrigger.current?.focus({preventScroll:true});}}>
     <div className={s.pickerHeader}><Dialog.Title>{t("Multiplier & profit")}</Dialog.Title><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label={t("Close keypad")}><X size={20}/></button></Dialog.Close></div>
     <Dialog.Description className={s.visuallyHidden}>{chipField?t("Tap a chip to add one, minus to remove one."):t("Enter multiplier and payout in digits.")}</Dialog.Description>
     <div className={s.pickerBoard+' '+s.entryBoard}><div className={s.entryBet}><span>{betMode?'BET':'BONUS'}</span><strong>{q.bet}</strong>{bonusBadge}</div>{cards}</div>

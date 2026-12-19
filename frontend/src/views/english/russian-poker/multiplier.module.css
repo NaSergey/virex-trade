@@ -266,7 +266,15 @@
   display:block; flex:1; min-width:0; min-height:42px; border:0; padding:0; text-align:left;
   color:var(--ink); background:transparent; cursor:pointer; font:600 18px/1.2 var(--font-mono);
 }
-.numberDialog[data-chips=true] { overflow-y:auto; }
+/* Both input methods reserve the same space. Scroll only the controls on short screens. */
+.numberDialog .numberKeys,.numberDialog .chipPad {
+  flex:0 1 200px;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.numberDialog .chipPad { grid-template-rows:44px minmax(min-content,1fr); }
+.numberDialog .entryActions { min-height:48px; }
 .chipPad { display:grid; gap:6px; flex:none; font-variant-numeric:tabular-nums; }
 .chipPad > svg { position:absolute; }
 .chipTotal { display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:.9rem; }
@@ -287,7 +295,7 @@
 .chipRow button:last-child { border-top:1px solid var(--hair-2); font-size:22px; }
 .chipRow button:active:not(:disabled) { background:#ffffff22; }
 @media(max-height:650px) {
-  .numberDialog[data-chips=true] .entryBoard { display:none; }
+  .numberDialog .entryBoard { display:none; }
 }
 
 /* Keep the controls above the hand to three short rows on phones. */
