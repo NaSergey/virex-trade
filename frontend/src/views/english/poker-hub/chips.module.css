@@ -22,23 +22,41 @@
 .pad { margin:0 auto; padding:0; border:0; width:min(100%,460px); min-width:0; }
 .total { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-variant-numeric:tabular-nums; }
 .total strong { font-size:1.4rem; }
-.payout { gap:8px; max-width:900px; margin-inline:auto; }
+.payout { gap:8px; width:100%; min-width:0; max-width:900px; margin-inline:auto; }
 .payout h1,.payout p { margin:0; }
 .payout .felt {
   --table-height:clamp(108px,18svh,142px);
   box-sizing:border-box; height:var(--table-height); min-height:0;
-  flex-wrap:nowrap; justify-content:center; align-items:flex-end;
+  display:grid; align-items:end; justify-items:center;
   padding:5px 6px; gap:3px;
   min-width:0;
 }
-.payout .pile { flex:0 1 min(66px,calc((var(--table-height) - 12px) * .65)); min-width:0; text-align:center; }
-.payout .pile:has(b) { flex-basis:min(60px,calc((var(--table-height) - 32px) * .65)); }
+.payout .pile { width:min(100%,66px,calc((var(--table-height) - 12px) * .65)); min-width:0; text-align:center; }
+.payout .pile:has(b) { width:min(100%,60px,calc((var(--table-height) - 32px) * .65)); }
 .payout .pile b { display:block; font:600 12px/18px system-ui; }
-.payout .felt > span { align-self:center; text-align:center; }
+.payout .felt > span { align-self:center; text-align:center; font-size:14px; }
 .payout .total { margin-bottom:4px; }
 .payout > button,.payout .result { width:min(100%,460px); margin-inline:auto; }
 @media(max-height:720px) {
   .payout { gap:5px; }
   .payout h1 { font-size:26px; }
   .payout p { font-size:14px; line-height:1.25; }
+}
+.score { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.score .total { margin:0; gap:8px; }
+.payout > *, .pad, .pad * { min-width:0; box-sizing:border-box; }
+.payout .pad { width:100%; max-width:460px; container-type:inline-size; }
+.pad div,.pad button,.pad span { grid-auto-columns:minmax(0,1fr); max-width:100%; }
+.pad button { width:100%; padding-inline:0; }
+.pad button:first-child { font-size:min(13px,3.4cqi); }
+.pad button svg { max-width:85%; height:auto; }
+.payout .pile b { font-size:min(12px,3vw); }
+@media(max-width:720px) {
+  .caption { display:none; }
+  .payout { gap:6px; padding-bottom:8px; }
+  .score h1 { font-size:clamp(21px,6vw,28px); }
+  .score .total { font-size:12px; gap:4px; }
+  .score .total strong { font-size:18px; }
+  .payout .felt { --table-height:clamp(74px,14svh,114px); }
+  .payout .result { padding:4px; font-size:13px; }
 }

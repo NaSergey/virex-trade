@@ -49,8 +49,8 @@ function CountStacks() {
 
 
 function Table({stacks}:{stacks:{value:number;count:number;quantity?:number}[]}) {
-  return <div className={s.felt}>
-    {!stacks.length && <span>Нажмите на фишки, чтобы выложить выигрыш</span>}
+  return <div className={s.felt} style={stacks.length ? {gridTemplateColumns:'repeat('+stacks.length+',minmax(0,1fr))'} : undefined}>
+    {!stacks.length && <span>Выложите выигрыш без возврата ставки</span>}
     {stacks.map(({value,count,quantity},index)=><div key={index} className={s.pile}><svg className={s.stack} data-value={value}
         viewBox={'0 0 120 ' + (64 + count * 12)} role="img" aria-label={(quantity ?? count) + ' фишек по ' + value}>
         <ellipse cx="60" cy={36 + count * 12} rx="59" ry="27" fill="#071e17"/>
@@ -80,7 +80,7 @@ const standard = MULTIPLIER_ITEMS.map(item=>({
 export function ChipPractice({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
   const [payout,setPayout] = useState(false);
   return <>
-    <div className={hub.tabs}>
+    <div className={hub.tabs+' '+hub.chipTabs}>
       <button aria-pressed={!payout} onClick={()=>setPayout(false)}>Подсчёт стопок</button>
       <button aria-pressed={payout} onClick={()=>setPayout(true)}>Выплата фишками</button>
     </div>
@@ -122,12 +122,11 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
     try {localStorage.setItem(key,JSON.stringify(updated));} catch {setWarning(true);}
   }
   return <section className={s.practice+' '+s.payout}>
-    <div>Русский покер · BET · Адаптивный режим</div>
-    <h1>{rate} × {stake}</h1>
-    <p>Выложите выигрыш без возврата ставки.</p>
+    <div className={s.caption}>Русский покер · BET · Адаптивный режим</div>
+    <div className={s.score}><h1>{rate} × {stake}</h1><output className={s.total} aria-live="polite">Выложено <strong>${given.toLocaleString('en-US')}</strong></output></div>
+
     <Table stacks={stacks}/>
     <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
-      <output className={s.total} aria-live="polite">Выложено <strong>${given.toLocaleString('en-US')}</strong></output>
       <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
     </fieldset>
     <button disabled={!checked && !count} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>

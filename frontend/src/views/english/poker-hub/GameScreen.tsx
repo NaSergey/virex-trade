@@ -31,9 +31,9 @@ export function GameScreen({children,enabled=true,locale='ru'}:{
   const labels = {ru:['На весь экран','Свернуть'],en:['Fullscreen','Exit fullscreen'],ka:['სრული ეკრანი','დახურვა']}[locale];
   return <div className={expanded?s.expanded:undefined}>
     {enabled && <div className={s.screenBar}>
-      <button type="button" onClick={toggleScreen} aria-pressed={expanded}>
+      <button type="button" aria-label={labels[Number(expanded)]} onClick={toggleScreen} aria-pressed={expanded}>
         {expanded?<Minimize size={17}/>:<Maximize size={17}/>}
-        {labels[Number(expanded)]}
+        <span>{labels[Number(expanded)]}</span>
       </button>
     </div>}
     {children}
