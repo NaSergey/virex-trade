@@ -4,17 +4,21 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { Maximize2, Minimize2 } from 'lucide-react';
 import s from './hub.module.css';
 
-const subscribe=(notify:()=>void)=>{
-  const media=window.matchMedia('(max-width:760px)');
-  media.addEventListener('change',notify);
-  return ()=>media.removeEventListener('change',notify);
-};
-const mobileSlot=()=>window.matchMedia('(max-width:760px)').matches?document.getElementById('adm-m-slot'):null;
+const noop=()=>()=>{};
+function subscribe(notify:()=>void) {
+  if(adminSlot())return ()=>{};
+  const observer=new MutationObserver(()=>{
+    if(adminSlot()){ observer.disconnect(); notify(); }
+  });
+  observer.observe(document.body,{childList:true,subtree:true});
+  return ()=>observer.disconnect();
+}
+const adminSlot=()=>document.getElementById('adm-m-slot');
 
-export function GameScreen({children,enabled=true,locale='ru',mobileTools}:{
-  mobileTools?:ReactNode; children:ReactNode; enabled?:boolean; locale?:'ru'|'en'|'ka';
+export function GameScreen({children,enabled=true,locale='ru',adminTools}:{
+  adminTools?:ReactNode; children:ReactNode; enabled?:boolean; locale?:'ru'|'en'|'ka';
 }) {
-  const slot=useSyncExternalStore(subscribe,mobileSlot,()=>null);
+  const slot=useSyncExternalStore(adminTools===undefined?noop:subscribe,adminSlot,()=>null);
   const [expanded,setExpanded] = useState(false);
   useDealerHeader(expanded);
   useEffect(()=>{
@@ -46,9 +50,9 @@ export function GameScreen({children,enabled=true,locale='ru',mobileTools}:{
         <span>{labels[Number(expanded)]}</span>
       </button>
   );
-  const compact=mobileTools?slot:null;
+  const compact=adminTools!==undefined?slot:null;
   return <div className={expanded?s.expanded:s.windowed} data-compact={compact?'true':undefined}>
-    {compact?createPortal(<div className={s.mobileTools}>{mobileTools}{toggle}</div>,compact):
+    {compact?createPortal(<>{adminTools}{toggle}</>,compact):
       enabled && <div className={s.screenBar}>{toggle}</div>}
     {children}
   </div>;

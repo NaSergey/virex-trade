@@ -28,8 +28,9 @@ function totals(rows: Visit[]) {
     russian: score(sum('russianOk'), sum('russian')),
   };
 }
-export function DealerReport({ days }: { days: number }) {
+export function DealerReport({ days, standalone=false }: { days: number; standalone?:boolean }) {
   const [open, setOpen] = useState(false);
+  if(standalone)return <section className={s.box}><Report key={days} days={days}/></section>;
   return (
     <details className={s.box} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>♠ Poker Dealer · Посещения за {days} дн.</summary>

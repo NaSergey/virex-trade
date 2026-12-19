@@ -6,36 +6,6 @@
    (.neg). Все классы — `.pl-*`, файл сносится вместе с каталогом.
    ═══════════════════════════════════════════════════════════════ */
 
-/* ── вкладки ─────────────────────────────────────────────────────── */
-.pl-tabs {
-  display: flex;
-  gap: var(--s4);
-  margin: var(--s3) 0 var(--s4);
-  background: linear-gradient(var(--hair), var(--hair)) left bottom / 100% 1px no-repeat;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.pl-tabs a {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  padding: var(--s2) 0;
-  border-bottom: 1px solid transparent;
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color 0.12s, border-color 0.12s;
-}
-.pl-tabs a:hover { color: var(--ink-2); }
-.pl-tabs a[aria-current="page"] {
-  border-bottom-color: var(--ink);
-  color: var(--ink);
-}
-.pl-tab-ic { display: none; }
 .pl a,
 .pl button {
   -webkit-tap-highlight-color: transparent;
@@ -302,44 +272,8 @@
 }
 .pl-inline { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
 
-/*
- * Телефон — главное место ответа на напоминание: раздел на нём — приложение,
- * как учебник. Сверху общая шапка админки, вкладки — панелью внизу, кнопки ответа во
- * всю ширину и не ниже 44 px. Отступы — от выреза и полоски «домой».
- */
 @media (max-width: 760px) {
-  .pl.wrap {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom));
-  }
-  .pl-tabs {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-    margin: 0;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-top: 1px solid var(--rule);
-    background: var(--ground);
-  }
-  .pl-tabs a {
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    min-height: 56px;
-    padding: 6px 0 4px;
-    border-bottom: 0;
-    border-top: 2px solid transparent;
-    font-family: inherit;
-    font-size: 10px;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-  .pl-tabs a[aria-current="page"] { border-top-color: var(--ink); }
-  .pl-tab-ic { display: block; }
+  .pl.wrap { padding-bottom:calc(var(--s4) + env(safe-area-inset-bottom)); }
   .pl .pagehead { flex-direction: column; align-items: stretch; gap: var(--s2); }
   .pl .pagehead h1 { font-size: var(--t-l); }
   .pl .pagehead .lede { font-size: var(--t-s); }

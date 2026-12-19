@@ -1,0 +1,226 @@
+.bar {
+  padding-top: env(safe-area-inset-top);
+  background: var(--ground);
+  z-index: 55;
+}
+:global(html[data-dealer-expanded]) .bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 920;
+}
+.row {
+  gap: var(--s1);
+  align-items: center;
+  height: 48px;
+}
+.trigger,
+.icon,
+.tools,
+.tools button,
+.title,
+.account > div,
+.account > button,
+.search,
+.items a {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.trigger {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  height: 100%;
+  gap: var(--s3);
+}
+.location {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  min-width: 0;
+}
+.location strong {
+  font: normal var(--t-m)/1.2 var(--font-serif);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.location small,
+.items small,
+.pins a {
+  color: var(--ink-2);
+}
+.row svg,
+.panel svg {
+  flex: none;
+}
+.icon,
+.tools button {
+  width: 40px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.tools {
+  gap: 0;
+}
+.tools button span {
+  display: none;
+}
+.tools button[aria-pressed='true'] {
+  color: var(--ground);
+  background: var(--ink);
+}
+.pins {
+  max-width: var(--wrap);
+  margin: auto;
+  padding-inline: var(--s4);
+  height: 38px;
+  border-top: 1px solid var(--hair);
+}
+.pins a {
+  gap: var(--s2);
+  flex: none;
+}
+:global(html[data-dealer-expanded]) .pins {
+  display: none;
+}
+.dialog {
+  background: var(--ground);
+  color: var(--ink);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  width: 100%;
+  max-width: none;
+  max-height: 100dvh;
+  margin: 0;
+  padding: env(safe-area-inset-top) 0 0;
+}
+.dialog::backdrop {
+  background: rgb(var(--ground-rgb) / 0.75);
+}
+:global(body):has(.dialog[open]) {
+  overflow: hidden;
+}
+.panel {
+  max-width: var(--wrap);
+  margin: auto;
+  padding: 0 var(--s4);
+}
+.title {
+  height: 48px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--rule);
+}
+.title .icon {
+  order: 1;
+}
+.title strong {
+  color: var(--ink);
+}
+.search {
+  flex: 1;
+  min-width: 0;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  font: inherit;
+  font-size: var(--t-m);
+}
+.search input::placeholder {
+  color: var(--ink-2);
+}
+.title:focus-within {
+  border-color: var(--ink);
+}
+.items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s4) var(--s5);
+  max-height: calc(100dvh - 54px - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s3) 0 calc(var(--s4) + env(safe-area-inset-bottom));
+}
+.items small {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 32px;
+  border-bottom: 1px solid var(--rule);
+}
+.items a {
+  min-height: 44px;
+  padding: var(--s1) 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: var(--t-m);
+  line-height: 1.25;
+}
+.items a[aria-current] {
+  background: var(--ink);
+  color: var(--ground);
+  padding-inline: var(--s2);
+}
+.account {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4) 0;
+  max-width: 460px;
+  overflow-wrap: anywhere;
+}
+.account > div {
+  justify-content: space-between;
+}
+.account > button {
+  min-height: 44px;
+  border-top: 1px solid var(--hair);
+}
+@media (hover: hover) {
+  .items a:not([aria-current]):hover {
+    background: var(--band);
+    border-color: var(--ink);
+  }
+}
+@media (max-width: 760px) {
+  .row {
+    padding-inline: var(--s3) var(--s2);
+    gap: 0;
+  }
+  .panel,
+  .pins {
+    padding-inline: var(--s3);
+  }
+  .trigger {
+    gap: var(--s2);
+  }
+  .location {
+    display: grid;
+    gap: 2px;
+  }
+  .items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+    padding-top: var(--s2);
+  }
+  .items a {
+    overflow-wrap: anywhere;
+  }
+  .icon,
+  .tools button {
+    width: 38px;
+  }
+  .pins {
+    gap: var(--s3);
+  }
+}
+@media (max-width: 760px) {
+  .items nav:nth-child(4):nth-last-child(3),
+  .items nav:nth-child(5):nth-last-child(2) {
+    order: 1;
+  }
+}

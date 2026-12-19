@@ -7,36 +7,6 @@
    с каталогом.
    ═══════════════════════════════════════════════════════════════ */
 
-/* ── вкладки раздела ─────────────────────────────────────────────── */
-.en-tabs {
-  display: flex;
-  gap: var(--s4);
-  margin: var(--s3) 0 var(--s4);
-  background: linear-gradient(var(--hair), var(--hair)) left bottom / 100% 1px no-repeat;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.en-tabs a {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  padding: var(--s2) 0;
-  border-bottom: 1px solid transparent;
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color 0.12s, border-color 0.12s;
-}
-.en-tabs a:hover { color: var(--ink-2); }
-.en-tabs a[aria-current="page"] {
-  border-bottom-color: var(--ink);
-  color: var(--ink);
-}
-
 .en-controls {
   display: flex;
   flex-wrap: wrap;
@@ -452,7 +422,6 @@
   .en.wrap {
     padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom));
   }
-  .en-tabs { display: none; }
   .en .pagehead h1 { font-size: var(--t-l); }
   .en .pagehead .lede { font-size: var(--t-s); }
   /* iPhone увеличивает страницу при фокусе на поле мельче 16px. */
@@ -825,59 +794,4 @@ a.en-ins-type-label:hover,
   .en-adv-act .btn { width: 100%; min-height: 44px; justify-content: center; }
   .en-ins .en-wlist .en-w { grid-template-columns: minmax(0, 1fr) auto; }
   .en-ins-cta .btn { width: 100%; min-height: 44px; }
-}
-
-/* ── бургер страниц на телефоне: в шапке админки справа, меню — группами ── */
-.en-burger { display: none; }
-@media (max-width: 760px) {
-  .en-burger { display: block; }
-  .en-burger-btn {
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    margin-right: calc(-1 * var(--s2));
-    color: var(--ink);
-    -webkit-tap-highlight-color: transparent;
-  }
-  .en-burger-menu {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: var(--s3);
-    max-height: calc(100dvh - 49px - env(safe-area-inset-top));
-    overflow-y: auto;
-    padding: var(--s3) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));
-    border-bottom: 1px solid var(--rule);
-    background: var(--ground);
-    animation: adm-m-in 0.16s ease-out;
-  }
-  .en-burger-menu section { display: flex; flex-direction: column; }
-  .en-burger-menu p {
-    margin: 0 0 var(--s1);
-    color: var(--ink-3);
-    font-family: var(--font-mono);
-    font-size: var(--t-xs);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-  .en-burger-menu a,
-  .en-burger-row {
-    display: flex;
-    align-items: center;
-    gap: var(--s3);
-    min-height: 48px;
-    border-bottom: 1px solid var(--hair);
-    color: var(--ink-2);
-    font-size: var(--t-m);
-    text-decoration: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .en-burger-row { width: 100%; text-align: left; -webkit-tap-highlight-color: transparent; }
-  .en-burger-state { margin-left: auto; color: var(--ink-3); font-family: var(--font-mono); font-size: var(--t-xs); letter-spacing: 0.14em; text-transform: uppercase; }
-  .en-burger-row[aria-pressed="false"] { color: var(--ink-3); }
-  .en-burger-menu a[aria-current="page"] { color: var(--ink); box-shadow: inset 2px 0 0 var(--ink); padding-left: var(--s2); }
 }

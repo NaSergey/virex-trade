@@ -5,7 +5,6 @@ import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { deal, nextTask, readAttempts } from './chip-training';
 import { ProfitChips } from '../russian-poker/ProfitChips';
 import { summary, values, type Stack } from '../russian-poker/profit-chips';
-import hub from './hub.module.css';
 import s from './chips.module.css';
 
 type Props={storageKey:string};
@@ -80,14 +79,8 @@ const standard = MULTIPLIER_ITEMS.map(item=>({
   rate:item.coefficient,
 }));
 
-export function ChipPractice({storageKey,payout,setPayout}:Props & {payout:boolean;setPayout:(value:boolean)=>void}) {
-  return <>
-    <div className={hub.tabs+' '+hub.chipTabs}>
-      <button aria-pressed={!payout} onClick={()=>setPayout(false)}>Подсчёт стопок</button>
-      <button aria-pressed={payout} onClick={()=>setPayout(true)}>Выплата фишками</button>
-    </div>
-    {payout ? <Payout storageKey={storageKey}/> : <CountStacks storageKey={storageKey}/>}
-  </>;
+export function ChipPractice({storageKey,payout}:Props & {payout:boolean}) {
+  return payout ? <Payout storageKey={storageKey}/> : <CountStacks storageKey={storageKey}/>;
 }
 
 function Payout({storageKey}:Props) {

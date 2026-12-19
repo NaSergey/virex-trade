@@ -1,7 +1,8 @@
 'use client';
 
 import { DealerReport } from './DealerReport';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/features/auth';
 import { Wrap } from '@/shared/ui/Wrap';
@@ -37,15 +38,20 @@ const RETENTION_WEEKS = 8;
  * запросами, которые заведомо вернут 403.
  */
 export function AdminPage() {
+  return <Suspense fallback={null}><AnalyticsPage/></Suspense>;
+}
+
+function AnalyticsPage() {
+  const dealer=useSearchParams().get('mode')==='dealer';
   const t = useTranslations('admin');
   const { user, loading } = useAuth();
   const isAdmin = !!user?.isAdmin;
   const [days, setDays] = useState(30);
 
-  const { data: overview, isLoading, error } = useAdminOverview(days, isAdmin);
+  const { data: overview, isLoading, error } = useAdminOverview(days, isAdmin && !dealer);
   const { data: retention, isLoading: retentionLoading } = useAdminRetention(
     RETENTION_WEEKS,
-    isAdmin,
+    isAdmin && !dealer,
   );
 
   // Сессия ещё восстанавливается — про доступ пока ничего не известно, и
@@ -60,7 +66,7 @@ export function AdminPage() {
 
   return (
     <Wrap page>
-      <PageHead title={t('title')} lede={t('lede')}>
+      <PageHead title={dealer?'Посещения Poker Dealer':t('title')} lede={dealer?'Визиты, результаты тренировок и доступ к фишкам.':t('lede')}>
         <Seg
           options={[
             { value: 7, label: t('days7') },
@@ -72,8 +78,9 @@ export function AdminPage() {
           ariaLabel={t('periodAria')}
         />
       </PageHead>
-      {isAdmin && <DealerReport days={days}/>}
+      {isAdmin && <DealerReport days={days} standalone={dealer}/>}
 
+      {!dealer && <>
       <ErrorNote error={error} fallback={t('loadFailed')} />
 
       <Totals data={overview} isLoading={isLoading} />
@@ -104,6 +111,7 @@ export function AdminPage() {
       <p className="muted" style={{ marginTop: 'var(--s5)' }}>
         {t('caveatVisit')} {t('caveatNoTime')} {t('caveatRequests')}
       </p>
+      </>}
     </Wrap>
   );
 }

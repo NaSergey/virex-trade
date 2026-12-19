@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTrainingStats } from './useTrainingStats';
 import { GameScreen } from './GameScreen';
 import { Settings2, Trash2 } from 'lucide-react';
@@ -15,16 +16,22 @@ import r from '../russian-poker/russian-poker.module.css';
 
 export function PokerHub({initial}:{initial:Game}) {
   const {user} = useAuth();
-  return user ? <Hub key={user.id} initial={initial} storageKey={'dealer.tables.v1.'+user.id}/> : <p>Загрузка тренировок…</p>;
+  return user ? <Suspense fallback={<p>Загрузка тренировок…</p>}>
+    <Training initial={initial} storageKey={'dealer.tables.v1.'+user.id}/>
+  </Suspense> : <p>Загрузка тренировок…</p>;
 }
 
-function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
+function Training({initial,storageKey}:{initial:Game;storageKey:string}) {
+  const mode=useSearchParams().get('mode');
+  return <Hub key={storageKey+initial+mode} initial={initial} storageKey={storageKey} mode={mode}/>;
+}
+
+function Hub({initial,storageKey,mode}:{initial:Game;storageKey:string;mode:string|null}) {
   const [tables,setTables] = useState(() => readTables(storageKey));
-  const [game,setGame] = useState(initial);
-  const [payoutMode,setPayoutMode] = useState(false);
-  const [chips,setChips] = useState(false);
+  const game=initial==='poker-dealer' && mode==='nova'?'nova':initial;
+  const chips=initial==='poker-dealer' && (mode==='pay'||mode==='count');
+  const drill=mode==='rates';
   const [editing,setEditing] = useState(false);
-  const [drill,setDrill] = useState(initial!=='russian-poker' && !!tables[initial]);
   const [warning,setWarning] = useState('');
   const rows = tables[game] ?? defaults(game);
   const [dirty,setDirty] = useState(false);
@@ -32,12 +39,6 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
     if (dirty && !confirm('Закрыть настройки без сохранения?')) return false;
     setDirty(false);
     return true;
-  }
-  function select(value:Game) {
-    if ((!chips && value===game) || !canLeave()) return;
-    setChips(false);
-    setGame(value);
-    setDrill(value!=='russian-poker' && !!tables[value]);
   }
   function save(value:Row[] | undefined) {
     const next = {...tables,[game]:value};
@@ -48,73 +49,21 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
       setWarning('');
     } catch { setWarning('Настройки действуют до закрытия страницы. Хранилище браузера недоступно.'); }
     setEditing(false);
-    setDrill(game!=='russian-poker');
   }
-  const original = game==='poker-dealer' ? 'Делёж банка' : 'Вскрытие';
-  const mobileTools = <select className={s.mobileGame} aria-label="Игра и упражнение"
-    value={editing?'settings':chips?(payoutMode?'pay':'count'):drill&&game!=='nova'?game+'-rates':game}
-    onChange={event=>{
-      const id=event.target.value;
-      if(!canLeave())return;
-      if(id==='settings'){
-        setEditing(true);
-        return;
-      }
-      setEditing(false);
-      const isChip=id==='pay'||id==='count';
-      setChips(isChip);
-      if(isChip){setPayoutMode(id==='pay');return;}
-      setGame(id.replace(/-rates$/,'') as Game);
-      setDrill(id.endsWith('-rates'));
-    }}>
-    <optgroup label="Фишки">
-      <option value="pay">Выплата фишками</option>
-      <option value="count">Подсчёт стопок</option>
-    </optgroup>
-    <optgroup label="Игры">
-      <option value="poker-dealer">Делёж банка</option>
-      <option value="russian-poker">Русский покер</option>
-      <option value="ultimate-poker">Ультимейт</option>
-      <option value="nova">Нова</option>
-    </optgroup>
-    <optgroup label="Коэффициенты">
-      <option value="poker-dealer-rates">Покер · выплаты</option>
-      <option value="russian-poker-rates">Русский · таблица</option>
-      <option value="ultimate-poker-rates">Ультимейт · выплаты</option>
-      {!chips && <option value="settings">Настройки · {games[game]}</option>}
-    </optgroup>
-  </select>;
-  return <div className={s.hub}>
-    <nav className={s.tabs} aria-label="Покер · дилер">
-      {(Object.keys(games) as Game[]).map(id =>
-        <button key={id} aria-pressed={!chips && game===id} onClick={() => select(id)}>{games[id]}</button>)}
-      <button aria-pressed={chips} onClick={() => {
-        if (!canLeave()) return;
-        setEditing(false);
-        setChips(true);
-      }}>Фишки</button>
-      {!chips && <button className={s.settings} aria-label="Настройки коэффициентов" title="Настройки коэффициентов" aria-pressed={editing} onClick={() => { if (canLeave()) { setChips(false); setEditing(!editing); } }}>
-        <Settings2 size={20}/>
-      </button>}
-    </nav>
-    <GameScreen enabled={!editing} mobileTools={mobileTools}>
-    {warning && <p role="alert">{warning}</p>}
-    {chips ? <ChipPractice payout={payoutMode} setPayout={setPayoutMode} storageKey={storageKey}/> : editing ? <>
-      {game==='russian-poker' && <button className={r.secondary} onClick={()=>{
-        if (canLeave()) { setEditing(false); setDrill(true); }
-      }}>Тренироваться по сохранённой таблице</button>}
-      <Editor key={game} game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/>
-    </> : <>
-      {game==='russian-poker' && drill && <button className={r.secondary+' '+s.desktopOnly} onClick={()=>setDrill(false)}>Вернуться к практике Otium</button>}
-      {game!=='nova' && game!=='russian-poker' && <div className={s.tabs}>
-        <button aria-pressed={!drill} onClick={() => setDrill(false)}>{original}</button>
-        <button aria-pressed={drill} onClick={() => setDrill(true)}>Коэффициенты</button>
-      </div>}
-      {game==='nova' || drill ? <Practice storageKey={storageKey} key={game} game={game} rows={rows} custom={!!tables[game]}/>
+  const tools=chips?null:<button type="button" aria-label="Настройки коэффициентов"
+    title="Настройки коэффициентов" aria-pressed={editing}
+    onClick={()=>{if(canLeave())setEditing(!editing);}}>
+    <Settings2 size={20}/>
+  </button>;
+  return <div className={s.hub} data-dealer-unsaved={dirty?'true':undefined}>
+    <GameScreen enabled={!editing} adminTools={tools}>
+      {warning && <p role="alert">{warning}</p>}
+      {chips ? <ChipPractice payout={mode==='pay'} storageKey={storageKey}/>
+        : editing ? <Editor game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/>
+        : game==='nova'||drill ? <Practice storageKey={storageKey} game={game} rows={rows} custom={!!tables[game]}/>
         : game==='poker-dealer' ? <PokerDealerPage/>
         : game==='russian-poker' ? <RussianPokerPage/>
         : <UltimatePokerPage rows={tables[game]}/>}
-    </>}
     </GameScreen>
   </div>;
 }
@@ -137,7 +86,7 @@ function Editor({game,rows,save,markDirty}:{markDirty:()=>void;game:Game;rows:Ro
     else save(draft);
   }}>
     <h2>Коэффициенты · {games[game]}</h2>
-    <p>Выберите игру сверху. Сохраните изменения перед переключением. Таблицы хранятся в этом браузере отдельно для каждого пользователя.</p>
+    <p>Игру можно сменить в меню разделов. Сохраните изменения перед переключением. Таблицы хранятся в этом браузере отдельно для каждого пользователя.</p>
     <p>Коэффициент задаёт чистый выигрыш на одну фишку. Для новой комбинации укажите пример из 5–7 карт. Масти — s ♠, h ♥, d ♦, c ♣.</p>
     <p>Все строки используются в упражнениях на коэффициенты. Делёж банка и стандартный режим Otium сохраняют исходные правила. Во вскрытии Ультимейта действуют ставки стандартных рук. Удалённая рука не оплачивается по Blind и Trips.</p>
     {draft.map((row,index) => <div key={row.id} className={r.panel}>
