@@ -178,7 +178,7 @@ export function PokerDealerPage() {
 function PokerDealerTrainer({ userId }: { userId: string }) {
   const [deal, setDeal] = useState<Deal | null>(null);
   const [sidePots, setSidePots] = useState(false);
-  const [practiceMode, setPracticeMode] = useState<PracticeMode>('adaptive');
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>('normal');
   const adaptive = practiceMode === 'adaptive';
   const boosted = practiceMode === 'boosted';
   const [focus, setFocus] = useState<TrainingFocus | undefined>();
