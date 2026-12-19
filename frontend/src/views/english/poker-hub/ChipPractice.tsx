@@ -24,17 +24,20 @@ function CountStacks({storageKey,level}:Props) {
     <Table stacks={groups}/>
     <form onSubmit={event => {
       event.preventDefault();
-      if (checked) {
-        stats.restart();
-        setGroups(deal(level));
-        setAnswer('');
-        setChecked(false);
-        input.current?.focus();
-      } else {
+      if (!checked) {
         const expression=groups.map(g=>g.count+' × '+g.value).join(' + ');
-        stats.record(levels[level]+' · '+expression+' = '+total+' · Ответ '+answer,Number(answer)===total?[]:[Number(answer)<total?'Сумма занижена':'Сумма завышена']);
-        setChecked(true);
+        const correct=Number(answer)===total;
+        stats.record(levels[level]+' · '+expression+' = '+total+' · Ответ '+answer,correct?[]:[Number(answer)<total?'Сумма занижена':'Сумма завышена']);
+        if (!correct) {
+          setChecked(true);
+          return;
+        }
       }
+      stats.restart();
+      setGroups(deal(level));
+      setAnswer('');
+      setChecked(false);
+      input.current?.focus();
     }}>
       <label htmlFor="chip-total">Общая сумма фишек</label>
       <input id="chip-total" ref={input} inputMode="numeric" required pattern="[0-9]+"
@@ -42,7 +45,7 @@ function CountStacks({storageKey,level}:Props) {
       <button type="submit">{checked ? 'Следующее задание' : 'Проверить'}</button>
     </form>
     <p role="status">{checked && <>
-      <strong>{Number(answer) === total ? 'Верно!' : 'Ошибка. Правильная сумма — ' + total + '.'}</strong>
+      <strong>{Number(answer)<total?'Сумма занижена на ':'Сумма завышена на '}{Math.abs(total-Number(answer))}. Правильная сумма — {total}.</strong>
       <br/>{groups.map(g => g.count + ' × ' + g.value).join(' + ')} = {total}
     </>}</p>
 
@@ -118,18 +121,21 @@ function Payout({storageKey,rows,level}:Props) {
 
   const payout = given===total;
   function submit() {
-    if(checked) {
-      stats.restart();
-      setTask(nextTask(rates,history,level));
-      setStack({});
-      setChecked(false);
-      return;
+    let attempts=history;
+    if(!checked) {
+      stats.record(levels[level]+' · '+rate+' × '+stake+' = '+total+' · Выложено '+given,payout?[]:['Коэффициент ×'+rate,given<total?'Недоплата':'Переплата']);
+      attempts=[{rate,stake,payout},...history].slice(0,80);
+      setHistory(attempts);
+      try {localStorage.setItem(key,JSON.stringify(attempts));} catch {setWarning(true);}
+      if(!payout) {
+        setChecked(true);
+        return;
+      }
     }
-    stats.record(levels[level]+' · '+rate+' × '+stake+' = '+total+' · Выложено '+given,payout?[]:['Коэффициент ×'+rate,given<total?'Недоплата':'Переплата']);
-    const updated = [{rate,stake,payout},...history].slice(0,80);
-    setHistory(updated);
-    setChecked(true);
-    try {localStorage.setItem(key,JSON.stringify(updated));} catch {setWarning(true);}
+    stats.restart();
+    setTask(nextTask(rates,attempts,level));
+    setStack({});
+    setChecked(false);
   }
   return <section className={s.practice+' '+s.payout}>
     <div className={s.caption}>Русский покер · BET · Выплата до ${limits[level]}</div>
@@ -141,7 +147,7 @@ function Payout({storageKey,rows,level}:Props) {
     </fieldset>
     <button disabled={!checked && !count} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
     {checked && <div role="status" className={s.result}>
-      <p>{payout?'✓ Выплата верна.':'✗ Выложено '+given+'. '+(given<total?'Не хватает ':'Переплата ')+Math.abs(total-given)+'.'} {rate} × {stake} = {total}</p>
+      <p>✗ Выложено {given}. {given<total?'Не хватает ':'Переплата '}{Math.abs(total-given)}. {rate} × {stake} = {total}</p>
     </div>}
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
     {stats.panel}
