@@ -80,7 +80,7 @@ export function ChipPractice({storageKey,rows}:{storageKey:string;rows?:Row[]}) 
   return <>
     <div className={hub.tabs}>
       <button aria-pressed={!payout} onClick={()=>setPayout(false)}>Подсчёт стопок</button>
-      <button aria-pressed={payout} onClick={()=>setPayout(true)}>Комбинация и выплата</button>
+      <button aria-pressed={payout} onClick={()=>setPayout(true)}>Выплата фишками</button>
     </div>
     {payout ? <Payout storageKey={storageKey} rows={rows}/> : <CountStacks/>}
   </>;
@@ -92,7 +92,6 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
   const key = storageKey+'.chip-payout.'+JSON.stringify(hands);
   const [history,setHistory] = useState(()=>readAttempts(key,rates));
   const [task,setTask] = useState(()=>nextTask(rates,history));
-  const [selected,setSelected] = useState('');
   const [stack,setStack] = useState<Stack>({});
   const [checked,setChecked] = useState(false);
   const [warning,setWarning] = useState(false);
@@ -105,18 +104,15 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
   const {rate,stake} = task;
   const total = rate*stake;
 
-  const chosen = hands[Number(selected)]?.rate;
-  const hand = chosen===rate;
   const payout = given===total;
   function submit() {
     if(checked) {
       setTask(nextTask(rates,history));
-      setSelected('');
       setStack({});
       setChecked(false);
       return;
     }
-    const updated = [{rate,stake,hand,payout,chosen},...history].slice(0,80);
+    const updated = [{rate,stake,payout},...history].slice(0,80);
     setHistory(updated);
     setChecked(true);
     try {localStorage.setItem(key,JSON.stringify(updated));} catch {setWarning(true);}
@@ -124,21 +120,15 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
   return <section className={s.practice}>
     <div>Русский покер · BET · Адаптивный режим</div>
     <h1>{rate} × {stake}</h1>
-    <label>Выберите подходящую комбинацию и выложите выигрыш без возврата ставки.
-      <select disabled={checked} value={selected} onChange={e=>setSelected(e.target.value)}>
-        <option value="">Выбрать комбинацию</option>
-        {hands.map((h,i)=><option key={i} value={i}>{h.name}</option>)}
-      </select>
-    </label>
+    <p>Выложите выигрыш без возврата ставки.</p>
     <Table stacks={stacks}/>
     <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
       <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
     </fieldset>
     {checked && <div role="status" className={s.result}>
-      <p>{hand?'✓ Комбинация верна.':'✗ У выбранной комбинации коэффициент '+chosen+'.'} Для ×{rate} подходит: {hands.filter(h=>h.rate===rate).map(h=>h.name).join(', ')}.</p>
       <p>{payout?'✓ Выплата верна.':'✗ Выложено '+given+'. '+(given<total?'Не хватает ':'Переплата ')+Math.abs(given)+'.'} {rate} × {stake} = {total}</p>
     </div>}
-    <button disabled={!checked && (!count || selected==='')} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
+    <button disabled={!checked && !count} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
   </section>;
 }

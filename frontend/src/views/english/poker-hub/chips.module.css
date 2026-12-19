@@ -17,6 +17,5 @@
 .practice :is(form > button, .practice > button):disabled { opacity:.55; cursor:default; }
 
 .practice input[type="checkbox"] { flex:none; padding:0; }
-.practice select { display:block; width:100%; margin-top:8px; padding:12px; font:inherit; color:var(--ink); background:var(--ground); border:1px solid var(--hair-2); }
 .result { padding:12px; border:1px solid var(--hair-2); }
 .pad { margin:0 auto; padding:0; border:0; width:min(100%,460px); min-width:0; }
