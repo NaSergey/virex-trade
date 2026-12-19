@@ -24,7 +24,7 @@ function BonusMarker({ red,locale }: { red:boolean;locale:Locale }) {
   <text x="16" y="16.5" textAnchor="middle" dominantBaseline="central" fill={red?'#fff':'#303030'} fontSize={red?9:14} fontWeight="700" fontFamily="system-ui,sans-serif">{red?'30%':'×'}</text>
  </svg>;
 }
-export function MultiplierPractice({history,onSave,replay,locale='en',combinedOnly=false,allowChips=true}:{allowChips?:boolean;combinedOnly?:boolean;history:RussianRecord[];onSave:(row:RussianRecord)=>void;replay?:RussianRecord;locale?:Locale}){
+export function MultiplierPractice({history,onSave,replay,locale='en',combinedOnly=false,allowChips=true,embedded=false}:{embedded?:boolean;allowChips?:boolean;combinedOnly?:boolean;history:RussianRecord[];onSave:(row:RussianRecord)=>void;replay?:RussianRecord;locale?:Locale}){
  const {t,name,detail,trap}=russianCopy(locale);
  const [initialReplay]=useState(()=>replay?.drill?replayQuestion(replay.drill):null);
  const replayRow=useRef(initialReplay?replay:undefined);
@@ -195,6 +195,10 @@ export function MultiplierPractice({history,onSave,replay,locale='en',combinedOn
   {fullscreen&&<div className={s.actions}>{actionButton}</div>}
  </form>;
  const title=<><div className={s.eyebrow}><span className={s.modeCaption}>OTIUM · {modeTitle} {t('PRACTICE')}{combinedOnly && ' · '+t('Adaptive traps')}</span> <span>{correct}/{attempts}</span></div><h2>{t("Multiplier & payout")}</h2></>;
+ if(embedded) return <div className={s.inline}>
+   <header className={s.heading}><div>{title}</div></header>
+   {exercise}
+ </div>;
  return <Dialog.Root modal={false} open={fullscreen} onOpenChange={setFullscreen}>
   <div className={s.inline}>
    <header className={s.heading}><div>{title}</div><Dialog.Trigger asChild><button type="button" className={s.secondary+' '+s.expand} aria-label={t("Fullscreen")}><Maximize size={17} aria-hidden="true"/> <span>{t("Fullscreen")}</span></button></Dialog.Trigger></header>

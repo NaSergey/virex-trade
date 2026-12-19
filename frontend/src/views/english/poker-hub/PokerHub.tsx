@@ -63,7 +63,7 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
         <Settings2 size={20}/>
       </button>
     </nav>
-    <GameScreen enabled={!editing && (chips || game!=='russian-poker' || drill)}>
+    <GameScreen enabled={!editing}>
     {warning && <p role="alert">{warning}</p>}
     {chips ? <ChipPractice storageKey={storageKey} rows={tables['russian-poker']}/> : editing ? <>
       {game==='russian-poker' && <button className={r.secondary} onClick={()=>{
