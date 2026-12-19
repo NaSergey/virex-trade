@@ -30,10 +30,10 @@ const numberRanges = [
   [1000, 9000, 113], // thousands
 ];
 const stacks = [
-  [500, 1000, 2500],
-  [2500, 2500, 10000, 100],
+  [500, 500, 2500],
+  [2500, 2500, 10000, 500],
   [50000, 10000, 2500, 500],
-  [100000, 50000, 10000, 1000, 100],
+  [100000, 50000, 10000, 2500, 500],
 ];
 const sumLengths = [2, 3];
 const drills = [
@@ -70,8 +70,8 @@ export const displayNumber = value => integer.format(value);
 export const displayAnswer = (task, value) => typeof value === 'number'
   ? (task.goal === 'number' ? displayNumber(value) : display(value))
   : value;
-const amounts = [500, 700, 1250, 1500, 1750, 2500, 3500, 4500, 6500, 8500];
-const sideStakes = [500, 1000, 1500];
+const amounts = Array.from({length:47},(_,i)=>(35+10*i)*100).filter(n=>n%10000!==500);
+const sideStakes = [1500, 3500, 4500, 5500, 6500, 8500, 9500];
 
 export function courseTask(stage, step, variant = 0) {
   const { kind } = course[stage];
@@ -98,7 +98,7 @@ export function courseTask(stage, step, variant = 0) {
     return { kind, goal:'bet', scenario:'', chips:[...stacks[stackIndex], variation] };
   }
 
-  const amount = amounts[(variant * 3 + step * 7 + stage) % amounts.length];
+  const amount = amounts[(variant * 17 + step * 7 + stage) % amounts.length];
   if (kind === 'odds') {
     const coefficient = drills[Math.floor(step / 2)];
     const { label, numerator, denominator, goal } = coefficient;
@@ -154,9 +154,7 @@ export function parseAnswer(task, raw) {
 
 // Номиналы в центах. Цвета основаны на палитре игровых фишек Нью-Джерси.
 export const chipColors = new Map([
-  [100, '#f2f2e9'],
   [500, '#a32835'],
-  [1000, '#245293'],
   [2500, '#1f6f39'],
   [10000, '#202024'],
   [50000, '#653889'],

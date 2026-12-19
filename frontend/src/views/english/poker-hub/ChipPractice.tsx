@@ -2,18 +2,17 @@ import { useTrainingStats } from './useTrainingStats';
 import { useRef, useState } from 'react';
 import { handName } from '../russian-poker/model';
 import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
-import { deal, levels, limits, nextTask, readAttempts } from './chip-training';
-import type { Row } from './model';
+import { deal, nextTask, readAttempts } from './chip-training';
 import { ProfitChips } from '../russian-poker/ProfitChips';
 import { summary, values, type Stack } from '../russian-poker/profit-chips';
 import hub from './hub.module.css';
 import s from './chips.module.css';
 
-type Props={storageKey:string;rows?:Row[];level:number};
+type Props={storageKey:string};
 
-function CountStacks({storageKey,level}:Props) {
+function CountStacks({storageKey}:Props) {
   const stats=useTrainingStats(storageKey,'count','Подсчёт стопок');
-  const [groups, setGroups] = useState(()=>deal(level));
+  const [groups, setGroups] = useState(deal);
   const [answer, setAnswer] = useState('');
   const [checked, setChecked] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -27,14 +26,14 @@ function CountStacks({storageKey,level}:Props) {
       if (!checked) {
         const expression=groups.map(g=>g.count+' × '+g.value).join(' + ');
         const correct=Number(answer)===total;
-        stats.record(levels[level]+' · '+expression+' = '+total+' · Ответ '+answer,correct?[]:[Number(answer)<total?'Сумма занижена':'Сумма завышена']);
+        stats.record(expression+' = '+total+' · Ответ '+answer,correct?[]:[Number(answer)<total?'Сумма занижена':'Сумма завышена']);
         if (!correct) {
           setChecked(true);
           return;
         }
       }
       stats.restart();
-      setGroups(deal(level));
+      setGroups(deal());
       setAnswer('');
       setChecked(false);
       input.current?.focus();
@@ -55,7 +54,6 @@ function CountStacks({storageKey,level}:Props) {
 
 function Table({stacks}:{stacks:{value:number;count:number;quantity?:number}[]}) {
   return <div className={s.felt} style={stacks.length ? {gridTemplateColumns:'repeat('+stacks.length+',minmax(0,1fr))'} : undefined}>
-    {!stacks.length && <span>Выложите выигрыш без возврата ставки</span>}
     {stacks.map(({value,count,quantity},index)=><div key={index} className={s.pile}><svg className={s.stack} data-value={value}
         viewBox={'0 0 120 ' + (64 + count * 12)} role="img" aria-label={(quantity ?? count) + ' фишек по ' + value}>
         <ellipse cx="60" cy={36 + count * 12} rx="59" ry="27" fill="#071e17"/>
@@ -82,33 +80,26 @@ const standard = MULTIPLIER_ITEMS.map(item=>({
   rate:item.coefficient,
 }));
 
-export function ChipPractice({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
-  const [payout,setPayout] = useState(false);
-  const [level,setLevel]=useState(1);
+export function ChipPractice({storageKey,payout,setPayout}:Props & {payout:boolean;setPayout:(value:boolean)=>void}) {
   return <>
     <div className={hub.tabs+' '+hub.chipTabs}>
       <button aria-pressed={!payout} onClick={()=>setPayout(false)}>Подсчёт стопок</button>
       <button aria-pressed={payout} onClick={()=>setPayout(true)}>Выплата фишками</button>
     </div>
-    <div className={s.levels} role="group" aria-label="Сложность">
-      {levels.map((label,i)=><button key={label} type="button" aria-pressed={level===i} onClick={()=>setLevel(i)}>{label}</button>)}
-    </div>
-    {payout ? <Payout key={level} level={level} storageKey={storageKey} rows={rows}/> : <CountStacks key={level} level={level} storageKey={storageKey}/>}
+    {payout ? <Payout storageKey={storageKey}/> : <CountStacks storageKey={storageKey}/>}
   </>;
 }
 
-function Payout({storageKey,rows,level}:Props) {
+function Payout({storageKey}:Props) {
   const stats=useTrainingStats(storageKey,'payout','Выплата фишками');
-  const hands = rows ? rows.map(row=>({name:row.name,rate:row.rates[0]})) : standard;
+  const hands = standard;
   const rates = [...new Set(hands.map(h=>h.rate).filter(n=>n>0 && Number.isInteger(n)))];
   const key = storageKey+'.chip-payout.'+JSON.stringify(hands);
   const [history,setHistory] = useState(()=>readAttempts(key,rates));
-  const [task,setTask] = useState(()=>nextTask(rates,history,level));
+  const [task,setTask] = useState(()=>nextTask(history));
   const [stack,setStack] = useState<Stack>({});
   const [checked,setChecked] = useState(false);
   const [warning,setWarning] = useState(false);
-  if(!rates.length) return <p>В таблице русского покера нет положительных целых коэффициентов BET.</p>;
-  if(!task) return <p>Для этих коэффициентов нет выплат в диапазоне уровня. Выберите другую сложность.</p>;
   const {count,dollars:given} = summary(stack);
   const compact = values.reduce((n,v)=>n+Math.ceil((stack[v]??0)/10),0)>8;
   const stacks = values.flatMap(value=>{
@@ -123,7 +114,7 @@ function Payout({storageKey,rows,level}:Props) {
   function submit() {
     let attempts=history;
     if(!checked) {
-      stats.record(levels[level]+' · '+rate+' × '+stake+' = '+total+' · Выложено '+given,payout?[]:['Коэффициент ×'+rate,given<total?'Недоплата':'Переплата']);
+      stats.record(rate+' × '+stake+' = '+total+' · Выложено '+given,payout?[]:['Коэффициент ×'+rate,given<total?'Недоплата':'Переплата']);
       attempts=[{rate,stake,payout},...history].slice(0,80);
       setHistory(attempts);
       try {localStorage.setItem(key,JSON.stringify(attempts));} catch {setWarning(true);}
@@ -133,22 +124,21 @@ function Payout({storageKey,rows,level}:Props) {
       }
     }
     stats.restart();
-    setTask(nextTask(rates,attempts,level));
+    setTask(nextTask(attempts));
     setStack({});
     setChecked(false);
   }
   return <section className={s.practice+' '+s.payout}>
-    <div className={s.caption}>Русский покер · BET · Выплата до ${limits[level]}</div>
-    <div className={s.score}><h1>{rate} × {stake}</h1><output className={s.total} aria-live="polite">Выложено <strong>${given.toLocaleString('en-US')}</strong></output></div>
+    <div className={s.score}><h1>{stake} × {rate}</h1><output className={s.total} aria-live="polite">Выложено <strong>${given.toLocaleString('en-US')}</strong></output></div>
 
-    <Table stacks={stacks}/>
     <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
       <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
     </fieldset>
     <button disabled={!checked && !count} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
     {checked && <div role="status" className={s.result}>
-      <p>✗ Выложено {given}. {given<total?'Не хватает ':'Переплата '}{Math.abs(total-given)}. {rate} × {stake} = {total}</p>
+      <p>✗ Выложено {given}. {given<total?'Не хватает ':'Переплата '}{Math.abs(total-given)}. {stake} × {rate} = {total}</p>
     </div>}
+    {!!count && <Table stacks={stacks}/>}
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
     {stats.panel}
   </section>;

@@ -14,3 +14,11 @@ it.each([
   });
   expect(lines.map(l => l.total)).toEqual(expected);
 });
+
+it('preserves the half unit on a 3:2 blind with an odd stake',()=>{
+  const {lines}=solution({
+    board:['2s','4s','7s','8h','Qh'],player:['As','Ks'],dealer:['Js','Td'],
+    ante:135,play:405,side:35,
+  });
+  expect(lines.find(line=>line.name==='Blind')?.total).toBe(337.5);
+});

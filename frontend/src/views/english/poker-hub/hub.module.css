@@ -60,14 +60,30 @@ nav.tabs button.settings[title] { flex:0 0 44px; }
 .expanded .screenBar { padding:0; margin:0 0 6px; width:48px; margin-left:auto; }
 .expanded > .screenBar + .tabs { margin-top:-50px; margin-right:54px; }
 .chipTabs { margin-bottom:8px; }
-@media(max-width:720px) {
-  .hub > nav.tabs { margin-bottom:6px; }
-  .hub > nav.tabs:has(+ .windowed > .screenBar) {
-    margin-right:0; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px;
-  }
-  .hub > nav.tabs:has(+ .windowed > .screenBar) button { grid-column:span 2; }
-  .hub > nav.tabs:has(+ .windowed > .screenBar) .settings { grid-column:5; }
-  .hub > .windowed > .screenBar { top:56px; width:calc((100% - 20px) / 6); }
-  .hub > .windowed > .screenBar button { width:100%; }
-  .chipTabs { gap:4px; margin-bottom:6px; }
+
+
+/* The phone already has an admin bar. Share its 48px row and keep both menus. */
+.hub:has(> [data-compact]) { padding-top:0; }
+.hub:has(> [data-compact]) > nav.tabs,
+.hub > [data-compact] > .tabs,
+.hub > [data-compact] > .desktopOnly { display:none; }
+:global(.adm-m):has(.mobileTools) { padding-inline:8px; }
+:global(.adm-m):has(.mobileTools) :global(.adm-m-btn) {
+  width:40px; min-width:40px; padding:0; gap:0; justify-content:center;
 }
+:global(.adm-m):has(.mobileTools) :global(.adm-m-btn) span {
+  position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%);
+}
+:global(.adm-m-slot):has(.mobileTools) {
+  display:flex; align-items:center; min-width:0; flex:1;
+}
+.mobileTools { order:-1; flex:1; min-width:0; display:flex; align-items:center; gap:4px; }
+.mobileGame {
+  flex:1; min-width:0; height:42px; padding:0 4px; text-overflow:ellipsis;
+  border:none; font:inherit; font-size:16px; color:var(--ink); background:var(--ground);
+}
+.mobileTools button {
+  display:grid; place-items:center; flex:0 0 42px; height:42px; padding:0;
+  color:var(--ink); background:none; border:0; cursor:pointer;
+}
+.mobileTools button span { display:none; }

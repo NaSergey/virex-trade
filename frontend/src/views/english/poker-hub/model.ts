@@ -1,3 +1,4 @@
+import { drawStake, mainAmounts } from './stakes';
 import { HANDS } from '../poker-dealer/model';
 import { HANDS as russianHands } from '../russian-poker/model';
 import { cardsForMultiplier, MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
@@ -81,6 +82,6 @@ export function question(rows:Row[], previous?:Row) {
     const j = Math.floor(Math.random()*(i+1));
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
-  return { row, cards, stake:5*(1+Math.floor(Math.random()*40)) };
+  return { row, cards, stake:drawStake(mainAmounts,'rates') };
 }
 export const payout = (stake:number, rate:number) => Math.round(stake*rate*100)/100;
