@@ -1,4 +1,6 @@
 'use client';
+import { ProfitChips } from './ProfitChips';
+import { splitAmount, summary, type Stack } from './profit-chips';
 import { useId, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, ChevronDown, Delete, Maximize, Minimize, X } from 'lucide-react';
@@ -31,7 +33,8 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
  const [entry,setEntry]=useState<'coefficient'|'payout'|'bonusCoefficient'|'bonus'|null>(null);
  const entryTrigger=useRef<HTMLButtonElement|null>(null);
  const [style,setStyle]=useState<'normal'|'traps'>(initialReplay?replay!.drill!.style:'normal');
- const started=useRef(Date.now()),saved=useRef(false);
+ const [initialStart]=useState(Date.now);
+ const started=useRef(initialStart),saved=useRef(false);
  const recent=useRef<{id:string;drill:DrillAttempt}[]>([]);
  const past=()=>{const ids=new Set(recent.current.map(r=>r.id));return [...recent.current.map(r=>r.drill),...history.filter(r=>r.drill&&!ids.has(r.id)).map(r=>r.drill!)];};
  const [hardBet,setHardBet]=useState(false),[hardBonus,setHardBonus]=useState(false);
@@ -42,6 +45,9 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
  const [q,setQ]=useState<MultiplierQuestion>(()=>initialReplay??nextMultiplierQuestion());
  const [seen,setSeen]=useState<string[]>(()=>[q.item.id]);
  const [hand,setHand]=useState('');
+ const [chipMode,setChipMode]=useState(false);
+ const [stacks,setStacks]=useState<{payout:Stack;bonus:Stack}>({payout:{},bonus:{}});
+ const chipField=chipMode&&(entry==='payout'||entry==='bonus')?entry:null;
  const [coefficient,setCoefficient]=useState(''),[payout,setPayout]=useState(''),[bonusInput,setBonusInput]=useState(''),[bonusCoefficient,setBonusCoefficient]=useState('');
  const [checked,setChecked]=useState(false),[show,setShow]=useState(true);
  const [attempts,setAttempts]=useState(0),[correct,setCorrect]=useState(0);
@@ -60,7 +66,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
  const allCorrect=handCorrect&&grade.coefficientCorrect&&grade.payoutCorrect&&sideBonus.correct&&bonusMultiplier.correct;
  const bonusExplanation=checked&&(!sideBonus.correct||!bonusMultiplier.correct)&&q.bonus?explainMultiplication(q.bonus.stake,q.bonus.coefficient,locale):null;
  function submit(){if(checked||saved.current)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const previous=replayRow.current;const now=Math.max(Date.now(),(previous?.date??0)+1);const drill:DrillAttempt={cards:q.cards,...(previous?{replayed:true as const}:{}),style,kind:betMode?'bet':'bonus',...(mode==='combined'?{combined:true}:{}),...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout),stake:q.bet,...(q.bonusMode?{bonusMode:q.bonusMode}:{}),...(q.bonus?{bonus:{...q.bonus,enteredProfit:sideBonus.required?Number(bonusInput):0,...(sideBonus.required?{enteredCoefficient:Number(bonusCoefficient)}:{})}}:{})};const id=previous?.id??(globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2));recent.current=[{id,drill},...recent.current.filter(r=>r.id!==id)].slice(0,150);const row:RussianRecord={id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill};lastRow.current=row;onSave(row);}
- function reset(fresh:MultiplierQuestion){replayRow.current=undefined;lastRow.current=undefined;setEntry(null);setQ(fresh);setHand('');setCoefficient('');setPayout('');setBonusInput('');setBonusCoefficient('');setChecked(false);started.current=Date.now();saved.current=false;}
+ function reset(fresh:MultiplierQuestion){replayRow.current=undefined;lastRow.current=undefined;setEntry(null);setQ(fresh);setStacks({payout:{},bonus:{}});setHand('');setCoefficient('');setPayout('');setBonusInput('');setBonusCoefficient('');setChecked(false);started.current=Date.now();saved.current=false;}
  function fresh(kind:'bet'|'bonus'|'combined',difficulty:'normal'|'traps',settings=numbers){return difficulty==='traps'?nextTrapQuestion(kind==='bonus'?'bonus':'bet',past(),undefined,Math.random,kind==='combined',settings):kind==='bonus'?nextBonusQuestion(undefined,Math.random,settings):nextMultiplierQuestion(undefined,undefined,Math.random,kind==='combined',settings);}
  function switchMode(value:'bet'|'bonus'|'combined'){if(mode===value)return;setMode(value);const question=fresh(value,style);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);}
  function switchStyle(value:'normal'|'traps'){if(style===value)return;setStyle(value);const question=fresh(mode,value);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);if(value==='traps')setShow(false);}
@@ -83,17 +89,21 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
  const numberPad=<Dialog.Root open={entry!==null} onOpenChange={open=>{if(!open)setEntry(null);}}>
   <Dialog.Portal>
    <Dialog.Overlay className={s.pickerOverlay}/>
-   <Dialog.Content lang={locale} className={s.pickerDialog+' '+s.numberDialog} onCloseAutoFocus={event=>{event.preventDefault();entryTrigger.current?.focus({preventScroll:true});}}>
+   <Dialog.Content lang={locale} className={s.pickerDialog+' '+s.numberDialog} data-chips={!!chipField} onCloseAutoFocus={event=>{event.preventDefault();entryTrigger.current?.focus({preventScroll:true});}}>
     <div className={s.pickerHeader}><Dialog.Title>{t("Multiplier & profit")}</Dialog.Title><Dialog.Close asChild><button type="button" className={s.iconButton} aria-label={t("Close keypad")}><X size={20}/></button></Dialog.Close></div>
-    <Dialog.Description className={s.visuallyHidden}>{t("Enter multiplier and payout in digits.")}</Dialog.Description>
+    <Dialog.Description className={s.visuallyHidden}>{chipField?t("Tap a chip to add one, minus to remove one."):t("Enter multiplier and payout in digits.")}</Dialog.Description>
     <div className={s.pickerBoard+' '+s.entryBoard}><div className={s.entryBet}><span>{betMode?'BET':'BONUS'}</span><strong>{q.bet}</strong>{bonusBadge}</div>{cards}</div>
     <div className={s.entryFields} data-bonus={betMode}>
      <button type="button" aria-pressed={entry==='coefficient'} onClick={()=>setEntry('coefficient')}><small>{t("Multiplier")}</small><strong>{coefficient||'0'} <span>: 1</span></strong></button>
-     <button type="button" aria-pressed={entry==='payout'} onClick={()=>setEntry('payout')}><small>{t("Profit")}</small><strong>{payout||'0'} <span>{t("chips")}</span></strong></button>
+     <button type="button" aria-pressed={entry==='payout'} onClick={()=>setEntry('payout')}><small>{t("Profit")}</small><strong>{payout||'0'} <span>{chipMode?"$":t("chips")}</span></strong></button>
      {betMode&&<button type="button" disabled={!sideBonus.required} aria-pressed={entry==='bonusCoefficient'} onClick={()=>setEntry('bonusCoefficient')}><small>{t("Bonus multiplier")}</small><strong>{bonusCoefficient||'0'} <span>: 1</span></strong></button>}
-     {betMode&&<button type="button" disabled={!sideBonus.required} aria-pressed={entry==='bonus'} onClick={()=>setEntry('bonus')}><small>{t("Bonus profit")}</small><strong>{bonusInput||'0'} <span>{t("chips")}</span></strong></button>}
+     {betMode&&<button type="button" disabled={!sideBonus.required} aria-pressed={entry==='bonus'} onClick={()=>setEntry('bonus')}><small>{t("Bonus profit")}</small><strong>{bonusInput||'0'} <span>{chipMode?"$":t("chips")}</span></strong></button>}
     </div>
-    <div className={s.numberKeys}>{['1','2','3','4','5','6','7','8','9','clear','0','delete'].map(key=><button key={key} type="button" aria-label={key==='delete'?t("Delete digit"):key==='clear'?t("Clear field"):key} onClick={()=>enterDigit(key)}>{key==='delete'?<Delete size={22}/>:key==='clear'?'C':key}</button>)}</div>
+    {chipField?<ProfitChips locale={locale} stack={stacks[chipField]} onChange={stack=>{
+      setStacks({...stacks,[chipField]:stack});
+      const amount=String(summary(stack).dollars);
+      if(chipField==='bonus')setBonusInput(amount);else setPayout(amount);
+    }}/>:<div className={s.numberKeys}>{['1','2','3','4','5','6','7','8','9','clear','0','delete'].map(key=><button key={key} type="button" aria-label={key==='delete'?t("Delete digit"):key==='clear'?t("Clear field"):key} onClick={()=>enterDigit(key)}>{key==='delete'?<Delete size={22}/>:key==='clear'?'C':key}</button>)}</div>}
     <div className={s.entryActions}>{entry==='coefficient'&&<button type="button" className={s.secondary} onClick={()=>setEntry('payout')}>{t('Profit')} →</button>}{entry==='payout'&&sideBonus.required&&!bonusCoefficient&&<button type="button" className={s.secondary} onClick={()=>setEntry('bonusCoefficient')}>{t('Bonus multiplier')} →</button>}{entry==='bonusCoefficient'&&<button type="button" className={s.secondary} onClick={()=>setEntry('bonus')}>{t('Bonus profit')} →</button>}{entry==='payout'&&sideBonus.required&&bonusCoefficient&&!bonusInput&&<button type="button" className={s.secondary} onClick={()=>setEntry('bonus')}>{t('Bonus profit')} →</button>}<Dialog.Close asChild><button type="button" className={picker.primary} onClick={()=>{if(autoReady)submit();}}>{t("Done")}</button></Dialog.Close></div>
    </Dialog.Content>
   </Dialog.Portal>
@@ -126,8 +136,15 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
     <div className={s.numberDifficulty} aria-label={t("Number difficulty")}>
      <label><input type="checkbox" checked={hardBet} onChange={e=>{const value=e.target.checked;setHardBet(value);const question=fresh(mode,style,{hardBet:value,hardBonus});reset(question);setSeen([question.item.id]);}}/> {t("Hard BET")}</label>
      <label><input type="checkbox" checked={hardBonus} onChange={e=>{const value=e.target.checked;setHardBonus(value);const question=fresh(mode,style,{hardBet,hardBonus:value});reset(question);setSeen([question.item.id]);}}/> {t("Hard BONUS")}</label>
+     <label className={s.chipToggle}><input type="checkbox" checked={chipMode} onChange={e=>{
+       setChipMode(e.target.checked);
+       if(e.target.checked)setStacks({
+         payout:summary(stacks.payout).dollars===Number(payout)?stacks.payout:splitAmount(Number(payout)),
+         bonus:summary(stacks.bonus).dollars===Number(bonusInput)?stacks.bonus:splitAmount(Number(bonusInput)),
+       });
+     }}/> {t("Profit in chips")}</label>
     </div>
-    {initialReplay&&!replay?.drill?.cards&&replayRow.current&&<small>{t("Original cards not saved: equivalent hand.")}</small>}
+    {initialReplay===q&&!replay?.drill?.cards&&<small>{t("Original cards not saved: equivalent hand.")}</small>}
     {replay&&!initialReplay&&<small>{t("This old deal cannot be restored.")}</small>}
     <div className={s.board}>
      <div className={s.boardHead}><span>{mode==='bonus'?t("BEST HAND · BONUS"):t("PLAYER HAND")}</span><span className={s.bet}><span aria-hidden="true">◉</span> {betMode?'BET':'BONUS'} <b>{q.bet}</b></span>{bonusBadge}</div>
@@ -136,7 +153,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
      {checked&&<div className={s.boardResult}><strong>{name(q.item.id)}</strong>{q.item.detail&&<small>{detail(q.item.detail)}</small>}</div>}
      {mode==='bonus'&&<small className={s.boardNote}>{q.bonusMode==='exchange'?t("Cards exchanged"):q.bonusMode==='reduced'?t("Sixth card purchased"):t("No exchange")}</small>}
     </div>
-    <div className={s.inputs}>
+    <div className={s.inputs} data-chips={chipMode}>
      <div className={s.handField}><span className={s.fieldLabel}>{t("Combination")}</span>
       <Dialog.Root>
        <Dialog.Trigger asChild><button type="button" className={s.comboTrigger} data-correct={checked?handCorrect:undefined} disabled={checked} aria-label={t('Combination')+': '+(chosenHand?handLabel(chosenHand):checked?t("No answer"):t("Select combination"))}><span data-placeholder={!chosenHand}>{chosenHand?handLabel(chosenHand):checked?t("No answer"):t("Select combination")}</span><ChevronDown size={16} aria-hidden="true"/></button></Dialog.Trigger>
@@ -156,9 +173,9 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
       {checked&&!handCorrect&&<small className={s.correction}>{name(q.item.id)}{q.item.detail?' · '+detail(q.item.detail):''}</small>}
      </div>
      <div className={s.numericField}><span className={s.fieldLabel}>{t("Multiplier")} <small>{t("Ratio")}</small></span><div className={s.field} data-correct={checked?grade.coefficientCorrect:undefined}><input aria-label={t("Multiplier")} inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={coefficient} disabled={checked} onChange={e=>setCoefficient(e.target.value.replace(/\D/g,'').slice(0,4))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked} data-empty={!coefficient} aria-label={t('Multiplier')+': '+(coefficient||'0')} onClick={e=>openEntry('coefficient',e.currentTarget)}>{coefficient||'0'}</button><span>: 1</span></div></div>
-     <div className={s.numericField}><span className={s.fieldLabel}>{t("Profit")} <small>{betMode?t("BET only"):t("BONUS only")}</small></span><div className={s.field} data-correct={checked?grade.payoutCorrect:undefined}><input aria-label={t("Profit")} inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={payout} disabled={checked} onChange={e=>setPayout(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked} data-empty={!payout} aria-label={t('Profit')+': '+(payout||'0')} onClick={e=>openEntry('payout',e.currentTarget)}>{payout||'0'}</button><span>{t("chips")}</span></div></div>
+     <div className={s.numericField}><span className={s.fieldLabel}>{t("Profit")} <small>{betMode?t("BET only"):t("BONUS only")}</small></span><div className={s.field} data-profit data-correct={checked?grade.payoutCorrect:undefined}><input aria-label={t("Profit")} inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={payout} disabled={checked} onChange={e=>setPayout(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked} data-empty={!payout} aria-label={t('Profit')+': '+(payout||'0')} onClick={e=>openEntry('payout',e.currentTarget)}>{payout||'0'}</button><span>{chipMode?"$":t("chips")}</span></div></div>
      {betMode&&<div className={s.bonusField+' '+s.numericField}><span className={s.fieldLabel}>{t("Bonus multiplier")} <small>{sideBonus.required?t("Ratio"):inactiveBonusLabel}</small></span><div className={s.field} data-correct={checked&&sideBonus.required?bonusMultiplier.correct:undefined}><input aria-label={t("Bonus multiplier")} inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={sideBonus.required?bonusCoefficient:'0'} disabled={checked||!sideBonus.required} onChange={e=>setBonusCoefficient(e.target.value.replace(/\D/g,'').slice(0,4))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked||!sideBonus.required} data-empty={!bonusCoefficient} aria-label={t('Bonus multiplier')+': '+(bonusCoefficient||'0')} onClick={e=>openEntry('bonusCoefficient',e.currentTarget)}>{bonusCoefficient||'0'}</button><span>: 1</span></div></div>}
-     {betMode&&<div className={s.bonusField+' '+s.numericField}><span className={s.fieldLabel}>{t("Bonus profit")} <small>{sideBonus.required?t("BONUS only"):inactiveBonusLabel}</small></span><div className={s.field} data-correct={checked&&sideBonus.required?sideBonus.correct:undefined}><input aria-label={t("Bonus profit")} inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={sideBonus.required?bonusInput:'0'} disabled={checked||!sideBonus.required} onChange={e=>setBonusInput(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked||!sideBonus.required} data-empty={!bonusInput} aria-label={t('Bonus profit')+': '+(bonusInput||'0')} onClick={e=>openEntry('bonus',e.currentTarget)}>{bonusInput||'0'}</button><span>{t("chips")}</span></div></div>}
+     {betMode&&<div className={s.bonusField+' '+s.numericField}><span className={s.fieldLabel}>{t("Bonus profit")} <small>{sideBonus.required?t("BONUS only"):inactiveBonusLabel}</small></span><div className={s.field} data-profit data-correct={checked&&sideBonus.required?sideBonus.correct:undefined}><input aria-label={t("Bonus profit")} inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={sideBonus.required?bonusInput:'0'} disabled={checked||!sideBonus.required} onChange={e=>setBonusInput(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked||!sideBonus.required} data-empty={!bonusInput} aria-label={t('Bonus profit')+': '+(bonusInput||'0')} onClick={e=>openEntry('bonus',e.currentTarget)}>{bonusInput||'0'}</button><span>{chipMode?"$":t("chips")}</span></div></div>}
     </div>
     {numberPad}
     {!fullscreen&&<div className={s.actions}>{actionButton}</div>}

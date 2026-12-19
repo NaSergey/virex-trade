@@ -72,6 +72,10 @@ const copy:Record<string,readonly [string,string]>={
     "Сложные BET",
     "რთული BET"
   ],
+  "Profit in chips": ["Профит фишками","მოგება ჟეტონებით"],
+  "Add chip": ["Добавить фишку","ჟეტონის დამატება"],
+  "Remove chip": ["Убрать фишку","ჟეტონის ამოღება"],
+  "Tap a chip to add one, minus to remove one.": ["Нажмите на фишку, чтобы добавить одну, на минус — чтобы убрать.","დააჭირეთ ჟეტონს დასამატებლად, მინუსს მოსაკლებად."],
   "Hard BONUS": [
     "Сложные BONUS",
     "რთული BONUS"
