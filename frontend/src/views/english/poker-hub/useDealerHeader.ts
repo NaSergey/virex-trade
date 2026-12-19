@@ -5,7 +5,7 @@ export function useDealerHeader(active:boolean) {
   useLayoutEffect(()=>{
     if (!active) return;
     const root=document.documentElement;
-    const headers=document.querySelectorAll<HTMLElement>('.adm-top,.adm-m,[data-public-dealer-header]');
+    const headers=document.querySelectorAll<HTMLElement>('[data-admin-header],[data-public-dealer-header]');
     root.setAttribute('data-dealer-expanded','');
     const measure=()=>{
       const height=Math.max(0,...Array.from(headers,h=>h.offsetHeight));
