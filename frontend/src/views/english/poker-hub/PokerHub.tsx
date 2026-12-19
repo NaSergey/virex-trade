@@ -7,6 +7,7 @@ import { PokerDealerPage } from '../poker-dealer/PokerDealerPage';
 import { RussianPokerPage } from '../russian-poker/RussianPokerPage';
 import { UltimatePokerPage, Cards } from '../ultimate-poker/UltimatePokerPage';
 import { columns, defaults, games, payout, question, readTables, validate, type Game, type Row } from './model';
+import { ChipPractice } from './ChipPractice';
 import s from './hub.module.css';
 import r from '../russian-poker/russian-poker.module.css';
 
@@ -18,6 +19,7 @@ export function PokerHub({initial}:{initial:Game}) {
 function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
   const [tables,setTables] = useState(() => readTables(storageKey));
   const [game,setGame] = useState(initial);
+  const [chips,setChips] = useState(false);
   const [editing,setEditing] = useState(false);
   const [drill,setDrill] = useState(!!tables[initial]);
   const [warning,setWarning] = useState('');
@@ -29,7 +31,8 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
     return true;
   }
   function select(value:Game) {
-    if (value===game || !canLeave()) return;
+    if ((!chips && value===game) || !canLeave()) return;
+    setChips(false);
     setGame(value);
     setDrill(!!tables[value]);
   }
@@ -48,13 +51,18 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
   return <div className={s.hub}>
     <nav className={s.tabs} aria-label="Покер · дилер">
       {(Object.keys(games) as Game[]).map(id =>
-        <button key={id} aria-pressed={game===id} onClick={() => select(id)}>{games[id]}</button>)}
-      <button aria-label="Настройки" title="Настройки" aria-pressed={editing} onClick={() => canLeave() && setEditing(!editing)}>
+        <button key={id} aria-pressed={!chips && game===id} onClick={() => select(id)}>{games[id]}</button>)}
+      <button aria-pressed={chips} onClick={() => {
+        if (!canLeave()) return;
+        setEditing(false);
+        setChips(true);
+      }}>Фишки</button>
+      <button aria-label="Настройки" title="Настройки" aria-pressed={editing} onClick={() => { if (canLeave()) { setChips(false); setEditing(!editing); } }}>
         <Settings2 size={19}/><span>Настройки</span>
       </button>
     </nav>
     {warning && <p role="alert">{warning}</p>}
-    {editing ? <Editor key={game} game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/> : <>
+    {chips ? <ChipPractice/> : editing ? <Editor key={game} game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/> : <>
       {game!=='nova' && <div className={s.tabs}>
         <button aria-pressed={!drill} onClick={() => setDrill(false)}>{original}</button>
         <button aria-pressed={drill} onClick={() => setDrill(true)}>Коэффициенты</button>

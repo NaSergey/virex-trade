@@ -1,0 +1,16 @@
+.practice { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); padding-bottom:32px; }
+.practice h1 { font:600 clamp(26px,4vw,42px)/1.15 var(--font-serif); }
+.felt { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:22px 32px; background:#16362b; border:1px solid #365b47; padding:24px 10px; }
+.group { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; width:min(100%,314px); }
+.chip { display:grid; place-items:center; aspect-ratio:1; border-radius:50%; border:4px dashed #fff; box-shadow:0 2px 0 #071e17,inset 0 0 0 2px #ffffff70; color:white; font:700 clamp(14px,4vw,18px)/1 system-ui; }
+.chip[data-value="5"] { background:#ad263a; }
+.chip[data-value="10"] { background:#2258a2; }
+.chip[data-value="25"] { background:#087843; }
+.chip[data-value="50"] { background:#743993; }
+.chip[data-value="100"] { background:#171719; }
+.practice form { display:flex; flex-wrap:wrap; gap:8px; }
+.practice label { width:100%; }
+.practice input,.practice button { padding:10px 14px; font:inherit; border:1px solid var(--hair-2); min-height:46px; }
+.practice input { min-width:0; flex:1 1 140px; color:var(--ink); background:var(--ground); }
+.practice button { flex:1 1 160px; background:var(--ink); color:var(--ground); cursor:pointer; }
+.practice p { line-height:1.65; }
