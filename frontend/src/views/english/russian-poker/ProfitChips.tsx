@@ -16,12 +16,12 @@ export function ProfitChips({stack,onChange,locale}:{stack:Stack;onChange:(stack
       <button type="button" disabled={!count} onClick={()=>onChange({})}>{t('Clear field')}</button>
     </div>
     <div className={s.chipGrid}>
-      {values.map(value=>{
+      {[...values].reverse().map(value=>{
         const n=stack[value]??0;
         return <div className={s.chipRow} key={value} data-active={n>0}>
           <button type="button" aria-label={t('Add chip')+' $'+value} disabled={dollars+value>9999999}
             onClick={()=>onChange(adjust(stack,value,1))}>
-            <span><ChipStack amount={value*Math.max(1,n)} width={32} denominations={[value]}/>{money(value)}</span>
+            <span><ChipStack amount={value} width={34} denominations={[value]}/>{money(value)}</span>
             <span>× {n}<b>{money(n*value)}</b></span>
           </button>
           <button type="button" aria-label={t('Remove chip')+' $'+value} disabled={!n}

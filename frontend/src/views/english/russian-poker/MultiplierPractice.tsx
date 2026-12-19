@@ -136,13 +136,16 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
     <div className={s.numberDifficulty} aria-label={t("Number difficulty")}>
      <label><input type="checkbox" checked={hardBet} onChange={e=>{const value=e.target.checked;setHardBet(value);const question=fresh(mode,style,{hardBet:value,hardBonus});reset(question);setSeen([question.item.id]);}}/> {t("Hard BET")}</label>
      <label><input type="checkbox" checked={hardBonus} onChange={e=>{const value=e.target.checked;setHardBonus(value);const question=fresh(mode,style,{hardBet,hardBonus:value});reset(question);setSeen([question.item.id]);}}/> {t("Hard BONUS")}</label>
-     <label className={s.chipToggle}><input type="checkbox" checked={chipMode} onChange={e=>{
+     <label><input type="checkbox" aria-label={t("Profit in chips")} checked={chipMode} onChange={e=>{
        setChipMode(e.target.checked);
-       if(e.target.checked)setStacks({
+       if(!e.target.checked)return;
+       if(Number(payout)%5)setPayout('');
+       if(Number(bonusInput)%5)setBonusInput('');
+       setStacks({
          payout:summary(stacks.payout).dollars===Number(payout)?stacks.payout:splitAmount(Number(payout)),
          bonus:summary(stacks.bonus).dollars===Number(bonusInput)?stacks.bonus:splitAmount(Number(bonusInput)),
        });
-     }}/> {t("Profit in chips")}</label>
+     }}/> {t("chips")}</label>
     </div>
     {initialReplay===q&&!replay?.drill?.cards&&<small>{t("Original cards not saved: equivalent hand.")}</small>}
     {replay&&!initialReplay&&<small>{t("This old deal cannot be restored.")}</small>}
