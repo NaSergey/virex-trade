@@ -83,11 +83,11 @@
 .refRow b,.bonusTableHead b { font:600 .78rem/1.3 var(--font-mono); white-space:nowrap; }
 .bonusTableHead { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:8px; padding:6px 0; border-top:1px solid var(--hair); font-size:.75rem; }
 .refList > small { font-size:.75rem; color:var(--ink-2); }
-.actions { margin-top:10px; }
+.actions { display:flex; gap:6px; align-items:stretch; min-width:0; }
 .actionButton:disabled { opacity:.5; cursor:default; }
 @container multiplier-layout (min-width:900px) {
   .layout { grid-template-columns:minmax(0,1fr) minmax(260px,30%); }
-  .actions { width:calc(70% - 12px); }
+
 }
 @container multiplier-game (min-width:720px) {
   .modes { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); }
@@ -101,10 +101,10 @@
   .fieldLabel { gap:2px 4px; }
   .fieldLabel small { font-size:.68rem; }
 }
-@media(max-width:350px) {
+@media(max-width:420px) {
   .expand span { display:none; }
   .expand { width:44px; padding:0; }
-  .card { font-size:19px; }
+  .heading h2 { overflow-wrap:anywhere; letter-spacing:.04em; }
 }
 
 /* App fullscreen (works on iOS Safari, no native Fullscreen API). */
@@ -206,23 +206,10 @@
 .mathHelp li { font:600 .85rem/1.35 var(--font-mono); overflow-wrap:anywhere; }
 .mathHelp li:last-child { color:var(--ink); }
 
-/* Same stable bottom action as regular Poker Dealer. Portal avoids the
-   training container's fixed-position containing block on mobile. */
-.mobileDock { display:none; }
 .actionButton { flex-direction:column; gap:2px; min-height:56px; line-height:1.2; }
 .actionResult { font-size:.85rem; font-weight:700; }
 .actionResult[data-correct=true] { color:#166534; }
 .actionResult[data-correct=false] { color:#a52530; }
-@media(max-width:767px) {
-  .inlineTraining { padding-bottom:calc(76px + env(safe-area-inset-bottom,0px)); }
-  .inlineActions { display:none; }
-  .mobileDock {
-    display:flex; position:fixed; inset-inline:0; bottom:0; z-index:30;
-    background:var(--ground); border-top:1px solid var(--hair-2);
-    padding:6px max(6px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));
-  }
-}
-
 /* Independent BET/BONUS amounts and the real Otium purchase markers. */
 .bonusBadge { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font:600 .75rem/1.2 var(--font-mono); }
 .bonusBadge > b { font-size:1rem; font-variant-numeric:tabular-nums; }
@@ -256,11 +243,8 @@
 .entryBoard { margin:0; gap:4px; padding:5px 6px; }
 .entryBoard .entryBet { padding:2px 4px; border:0; background:transparent; }
 .entryBoard .card { flex-basis:34px; font-size:19px; }
-.actions,.mobileDock { gap:6px; }
-.actions:has(>button+button),.mobileDock:has(>button+button) { display:flex; align-items:stretch; }
-.actions > .actionButton,.mobileDock > .actionButton { flex:1; min-width:0; }
-.actions > .secondary,.mobileDock > .secondary { flex:none; width:auto; padding-inline:10px; }
-@media(max-width:767px){ .inlineActions:has(>button+button){display:none;} }
+.actions > .actionButton { flex:1; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.actions > .secondary { flex:none; width:auto; padding-inline:10px; }
 @media(max-height:480px){ .entryBoard .card{flex-basis:26px;font-size:15px;} .entryBoard{padding:2px 4px;gap:2px;} .entryFields button{min-height:37px;padding-block:2px;gap:1px;} }
 
 .numberDifficulty { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }

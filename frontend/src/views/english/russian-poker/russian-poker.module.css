@@ -89,16 +89,6 @@
 .player summary {cursor:pointer;font-weight:600;}
 @container poker (max-width:550px) { .tabs {grid-template-columns:repeat(2,minmax(0,1fr));} }
 
-/* English admin Wrap has 16px horizontal padding on phones. Only this
-   trainer uses a tighter 6px column; keep safe areas on notched displays. */
-@media(max-width:720px) {
-  .page.page {
-    width:auto; max-width:none;
-    margin-left:calc(max(6px,env(safe-area-inset-left,0px)) - var(--s3,16px));
-    margin-right:calc(max(6px,env(safe-area-inset-right,0px)) - var(--s3,16px));
-  }
-}
-
 .weaknesses{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--hair-2);background:var(--band)}
 .weaknesses .skill>span{overflow-wrap:anywhere}
 .weaknesses .skill>small{text-align:right}

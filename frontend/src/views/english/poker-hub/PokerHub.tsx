@@ -45,7 +45,7 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
     setDrill(true);
   }
   const original = game==='poker-dealer' ? 'Делёж банка' : game==='russian-poker' ? 'Практика Otium' : 'Вскрытие';
-  return <div className={r.page}>
+  return <div className={s.hub}>
     <nav className={s.tabs} aria-label="Покер · дилер">
       {(Object.keys(games) as Game[]).map(id =>
         <button key={id} aria-pressed={game===id} onClick={() => select(id)}>{games[id]}</button>)}

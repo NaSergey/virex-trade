@@ -1,6 +1,5 @@
 'use client';
-import { useId, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, ChevronDown, Delete, Maximize, Minimize, X } from 'lucide-react';
 import picker from '../poker-dealer/poker-dealer.module.css';
@@ -10,7 +9,6 @@ import { BONUS_ROWS } from './otium';
 import type { RussianRecord } from './stats';
 import { russianCopy, type Locale } from './copy';
 
-const subscribeToBody=()=>()=>{};
 const SUITS:Record<string,string>={s:'♠',h:'♥',d:'♦',c:'♣'};
 function BonusMarker({ red,locale }: { red:boolean;locale:Locale }) {
  const {t}=russianCopy(locale);
@@ -30,7 +28,6 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
  const lastRow=useRef<RussianRecord|undefined>(undefined);
  const [fullscreen,setFullscreen]=useState(false);
  const formId=useId();
- const body=useSyncExternalStore(subscribeToBody,()=>document.body,()=>null);
  const [entry,setEntry]=useState<'coefficient'|'payout'|'bonusCoefficient'|'bonus'|null>(null);
  const entryTrigger=useRef<HTMLButtonElement|null>(null);
  const [style,setStyle]=useState<'normal'|'traps'>(initialReplay?replay!.drill!.style:'normal');
@@ -119,7 +116,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
   {checked&&<strong className={s.actionResult} data-correct={allCorrect}>{allCorrect?t("Correct"):!grade.payoutCorrect?t('Profit')+': '+grade.expected+' · '+t('Review'):!bonusMultiplier.correct?t('Bonus multiplier')+' '+bonusMultiplier.expected+' · '+t('Review'):!sideBonus.correct?t('Bonus profit')+': '+sideBonus.expected+' · '+t('Review'):t("Review your answers")}</strong>}
   <span>{checked?t("Next question"):t("Check")}</span>
  </button>{checked&&<button type="button" className={s.secondary} onClick={()=>{const previous=lastRow.current;if(!previous)return;reset(q);replayRow.current=previous;setAttempts(n=>Math.max(0,n-1));if(allCorrect)setCorrect(n=>Math.max(0,n-1));}}>{t("Replay")}</button>}</>;
- const exercise=<form id={formId} className={s.training+(fullscreen?'':' '+s.inlineTraining)} onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
+ const exercise=<form id={formId} className={s.training} onSubmit={e=>{e.preventDefault();if(checked)next();else submit();}}>
   <div className={s.layout}>
    <section className={s.game}>
     <div className={s.modes}>
@@ -164,6 +161,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
      {betMode&&<div className={s.bonusField+' '+s.numericField}><span className={s.fieldLabel}>{t("Bonus profit")} <small>{sideBonus.required?t("BONUS only"):inactiveBonusLabel}</small></span><div className={s.field} data-correct={checked&&sideBonus.required?sideBonus.correct:undefined}><input aria-label={t("Bonus profit")} inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={sideBonus.required?bonusInput:'0'} disabled={checked||!sideBonus.required} onChange={e=>setBonusInput(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked||!sideBonus.required} data-empty={!bonusInput} aria-label={t('Bonus profit')+': '+(bonusInput||'0')} onClick={e=>openEntry('bonus',e.currentTarget)}>{bonusInput||'0'}</button><span>{t("chips")}</span></div></div>}
     </div>
     {numberPad}
+    {!fullscreen&&<div className={s.actions}>{actionButton}</div>}
     {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?t("Correct"):t("Review your answers")}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span>{betMode&&q.bonus&&q.bonus.stake>0&&!bonusMultiplier.correct&&<small className={s.bonusFeedback} data-correct={false}>{t("Bonus multiplier")}: {bonusCoefficient} → {bonusMultiplier.expected}</small>}{betMode&&q.bonus&&q.bonus.stake>0&&<small className={s.bonusFeedback} data-correct={sideBonus.correct}>BONUS: {q.bonus.stake} × {q.bonus.coefficient} = {sideBonus.expected}{q.bonus.mode==='exchange'?' · '+t('Exchange · cancelled'):''}</small>}{q.trap&&<small>{t("Trap type:")} {trap(q.trap)}{!handCorrect?' · '+t('Your answer:')+' '+name(hand||'unanswered'):''}</small>}</div>}
     {explanation&&<div className={s.mathHelp}><strong>{t("Mental calculation")}</strong><p>{explanation.method}</p><ol>{explanation.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}
     {bonusExplanation&&<div className={s.mathHelp}><strong>{t("Calculate BONUS")}</strong><p>{bonusExplanation.method}</p><ol>{bonusExplanation.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}
@@ -171,10 +169,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en'}:{history:
    </section>
    <aside className={s.guide}>{reference}</aside>
   </div>
-  {fullscreen?<div className={s.actions}>{actionButton}</div>:<>
-   <div className={s.actions+' '+s.inlineActions}>{actionButton}</div>
-   {body&&createPortal(<div lang={locale} className={s.mobileDock}>{actionButton}</div>,body)}
-  </>}
+  {fullscreen&&<div className={s.actions}>{actionButton}</div>}
  </form>;
  const title=<><div className={s.eyebrow}>OTIUM · {modeTitle} {t('PRACTICE')} <span>{correct}/{attempts}</span></div><h2>{t("Multiplier & payout")}</h2></>;
  return <Dialog.Root open={fullscreen} onOpenChange={setFullscreen}>
