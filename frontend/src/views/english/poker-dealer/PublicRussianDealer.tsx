@@ -18,7 +18,7 @@ const translations={
  ka:{stats:'სტატისტიკა',local:'ინახება მხოლოდ ამ მოწყობილობაზე.',storageError:'ბრაუზერში შენახვა ვერ მოხერხდა. ახალი შედეგები ამ სესიაშია ხელმისაწვდომი.',rounds:'დარიგებები',perfect:'უშეცდომოდ',errors:'შეცდომები',duration:'მედიანური დრო',history:'ბოლო დარიგებები',empty:'დასრულებული დარიგებები ჯერ არ არის.',accuracy:'სიზუსტე',hand:'კომბინაციები',coefficient:'BET კოეფიციენტები',bonusCoefficient:'BONUS კოეფიციენტები',payout:'BET გადახდები',bonus:'BONUS გადახდები',review:'განხილვა',weak:'სუსტი კომბინაციები',normal:'ჩვეულებრივი',traps:'ადაპტიური ხაფანგები'},
 } as const;
 
-export function PublicRussianDealer({locale}:{locale:PublicLocale}){
+export function PublicRussianDealer({locale,allowChips}:{locale:PublicLocale;allowChips:boolean}){
  const [history,setHistory]=useState<RussianRecord[]>([]);
  const current=useRef<RussianRecord[]>([]);
  const [warning,setWarning]=useState(false);
@@ -72,6 +72,6 @@ export function PublicRussianDealer({locale}:{locale:PublicLocale}){
     </>}
    </div>
   </details>
-  <MultiplierPractice history={history} onSave={save} locale={locale}/>
+  <MultiplierPractice allowChips={allowChips} history={history} onSave={save} locale={locale}/>
  </section>;
 }

@@ -23,7 +23,7 @@ function BonusMarker({ red,locale }: { red:boolean;locale:Locale }) {
   <text x="16" y="16.5" textAnchor="middle" dominantBaseline="central" fill={red?'#fff':'#303030'} fontSize={red?9:14} fontWeight="700" fontFamily="system-ui,sans-serif">{red?'30%':'×'}</text>
  </svg>;
 }
-export function MultiplierPractice({history,onSave,replay,locale='en',combinedOnly=false}:{combinedOnly?:boolean;history:RussianRecord[];onSave:(row:RussianRecord)=>void;replay?:RussianRecord;locale?:Locale}){
+export function MultiplierPractice({history,onSave,replay,locale='en',combinedOnly=false,allowChips=true}:{allowChips?:boolean;combinedOnly?:boolean;history:RussianRecord[];onSave:(row:RussianRecord)=>void;replay?:RussianRecord;locale?:Locale}){
  const {t,name,detail,trap}=russianCopy(locale);
  const [initialReplay]=useState(()=>replay?.drill?replayQuestion(replay.drill):null);
  const replayRow=useRef(initialReplay?replay:undefined);
@@ -45,7 +45,8 @@ export function MultiplierPractice({history,onSave,replay,locale='en',combinedOn
  const [q,setQ]=useState<MultiplierQuestion>(()=>initialReplay??(combinedOnly?nextTrapQuestion('bet',history.flatMap(row=>row.drill?[row.drill]:[]),undefined,Math.random,true):nextMultiplierQuestion()));
  const [seen,setSeen]=useState<string[]>(()=>[q.item.id]);
  const [hand,setHand]=useState('');
- const [chipMode,setChipMode]=useState(false);
+ const [chipsSelected,setChipMode]=useState(false);
+ const chipMode=allowChips && chipsSelected;
  const [stacks,setStacks]=useState<{payout:Stack;bonus:Stack}>({payout:{},bonus:{}});
  const chipField=chipMode&&(entry==='payout'||entry==='bonus')?entry:null;
  const [coefficient,setCoefficient]=useState(''),[payout,setPayout]=useState(''),[bonusInput,setBonusInput]=useState(''),[bonusCoefficient,setBonusCoefficient]=useState('');
@@ -136,7 +137,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en',combinedOn
     <div className={s.numberDifficulty} aria-label={t("Number difficulty")}>
      <label><input type="checkbox" checked={hardBet} onChange={e=>{const value=e.target.checked;setHardBet(value);if(combinedOnly)setMode('combined');const question=fresh(combinedOnly?'combined':mode,style,{hardBet:value,hardBonus});reset(question);setSeen([question.item.id]);}}/> {t("Hard BET")}</label>
      <label><input type="checkbox" checked={hardBonus} onChange={e=>{const value=e.target.checked;setHardBonus(value);if(combinedOnly)setMode('combined');const question=fresh(combinedOnly?'combined':mode,style,{hardBet,hardBonus:value});reset(question);setSeen([question.item.id]);}}/> {t("Hard BONUS")}</label>
-     <label><input type="checkbox" aria-label={t("Profit in chips")} checked={chipMode} onChange={e=>{
+     {allowChips && <label><input type="checkbox" aria-label={t("Profit in chips")} checked={chipMode} onChange={e=>{
        setChipMode(e.target.checked);
        if(!e.target.checked)return;
        if(Number(payout)%5)setPayout('');
@@ -145,7 +146,7 @@ export function MultiplierPractice({history,onSave,replay,locale='en',combinedOn
          payout:summary(stacks.payout).dollars===Number(payout)?stacks.payout:splitAmount(Number(payout)),
          bonus:summary(stacks.bonus).dollars===Number(bonusInput)?stacks.bonus:splitAmount(Number(bonusInput)),
        });
-     }}/> {t("chips")}</label>
+     }}/> {t("chips")}</label>}
     </div>
     {initialReplay===q&&!replay?.drill?.cards&&<small>{t("Original cards not saved: equivalent hand.")}</small>}
     {replay&&!initialReplay&&<small>{t("This old deal cannot be restored.")}</small>}

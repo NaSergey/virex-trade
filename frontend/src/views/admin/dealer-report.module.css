@@ -80,3 +80,5 @@
   text-align: left;
   padding: 8px;
 }
+.actions { display:flex; flex-wrap:wrap; gap:0 12px; }
+.actions button:last-child { color:#ffaca5; }

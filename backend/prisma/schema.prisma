@@ -1856,3 +1856,14 @@ model DealerVisit {
 
   @@index([started])
 }
+
+model DealerChipAccess {
+  visitor String @id @db.Uuid
+}
+
+// Prevent open tabs from restoring deleted cumulative snapshots.
+model DealerDiscardedVisit {
+  id String @id @db.Uuid
+  expires DateTime @db.Timestamptz(3)
+  @@index([expires])
+}

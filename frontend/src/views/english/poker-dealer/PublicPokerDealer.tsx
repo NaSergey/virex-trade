@@ -92,7 +92,7 @@ function Stats({ c, locale, history, warning, onTrain }: { c: Copy; locale: Publ
 }
 
 export function PublicPokerDealer() {
-  useDealerVisits();
+  const allowChips = useDealerVisits();
   const [loaded, setLoaded] = useState(false);
   const [game, setGame] = useState<PublicGame>('holdem');
   const [locale, setLocale] = useState<PublicLocale>('en');
@@ -152,7 +152,7 @@ export function PublicPokerDealer() {
       </nav>
       <h1>{game==='holdem'?c.t('title'):gameText.title}</h1><p>{game==='holdem'?c.t('intro'):gameText.intro}</p>
     </header>
-    {game==='russian'?<PublicRussianDealer locale={locale}/>:<section className={s.page}>
+    {game==='russian'?<PublicRussianDealer locale={locale} allowChips={allowChips}/>:<section className={s.page}>
       <div className={s.gameLayout} data-guide-open={guide}>
         <div className={s.game}>
           <div className={s.top}>

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 const key = 'dealer.analytics.v1';
 type Game = 'holdem' | 'russian';
 export function countRound(game: Game, ok: boolean) {
@@ -8,7 +8,8 @@ export function countRound(game: Game, ok: boolean) {
   );
 }
 
-function track(visitor: string) {
+function track(visitor: string, access: (allowed: boolean) => void) {
+  let active = true, sequence = 0, discarded = false;
   const fresh = () => ({
     visitor,
     id: crypto.randomUUID(),
@@ -23,6 +24,8 @@ function track(visitor: string) {
     last = Date.now(),
     ms = 0;
   function send() {
+    if (discarded) return;
+    const request = ++sequence;
     data.seconds = Math.floor(ms / 1000);
     void fetch('/api/dealer-visits', {
       method: 'POST',
@@ -31,12 +34,21 @@ function track(visitor: string) {
       keepalive: true,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
-    }).catch(() => {});
+    }).then(async response => {
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (!active || request !== sequence) return;
+      discarded = result.reset === true;
+      access(result.chips === true);
+    }).catch(() => {
+      if (active && request === sequence) access(false);
+    });
   }
   function tick(show: boolean) {
     const now = Date.now(),
       gap = Math.max(0, now - last);
     if (show && (gap >= 1800000 || ms >= 86300000)) {
+      discarded = false;
       data = fresh();
       ms = 0;
     } else if (visible) ms += Math.min(gap, 30000);
@@ -50,6 +62,11 @@ function track(visitor: string) {
     const { game, ok } = (event as CustomEvent<{ game: Game; ok: boolean }>)
       .detail;
     if (!visible || (game !== 'holdem' && game !== 'russian')) return;
+    if (discarded) {
+      discarded = false;
+      data = fresh();
+      ms = 0;
+    }
     data[game]++;
     if (ok) data[game === 'holdem' ? 'holdemOk' : 'russianOk']++;
   };
@@ -62,6 +79,7 @@ function track(visitor: string) {
   window.addEventListener('pagehide', hide);
   window.addEventListener('dealer:round', round);
   return () => {
+    active = false;
     clearTimeout(start);
     clearInterval(timer);
     document.removeEventListener('visibilitychange', sync);
@@ -73,6 +91,7 @@ function track(visitor: string) {
 }
 
 export function useDealerVisits() {
+  const [chips, setChips] = useState(false);
   useEffect(() => {
     if (typeof crypto.randomUUID !== 'function') return;
     const visitor = crypto.randomUUID();
@@ -85,12 +104,13 @@ export function useDealerVisits() {
           saved,
         )
       ) {
-        return track(saved);
+        return track(saved, setChips);
       }
       localStorage.setItem(key, visitor);
     } catch {
       // Storage unavailable: use an ID for this page load only.
     }
-    return track(visitor);
+    return track(visitor, setChips);
   }, []);
+  return chips;
 }

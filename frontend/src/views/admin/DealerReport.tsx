@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiJson } from '@/shared/api/http';
 import s from './dealer-report.module.css';
 
@@ -38,11 +38,28 @@ export function DealerReport({ days }: { days: number }) {
   );
 }
 function Report({ days }: { days: number }) {
+  const client = useQueryClient();
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState('');
+  async function change(id:string, action:'grant'|'clear') {
+    const label = '#'+id.slice(0,8);
+    if (action==='clear' && !confirm('Удалить все посещения и результаты '+label+' на сервере за всё время? Доступ к фишкам сохранится. Отменить удаление нельзя.')) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const url = '/api/admin/analytics/dealer-visits/'+id;
+      if (action==='clear') await apiJson(url,{method:'DELETE'});
+      else await apiJson(url+'/chips',{method:'POST'});
+      await client.invalidateQueries({queryKey:['admin','dealer-visits']});
+      setMessage(label+' · '+(action==='clear'?'История удалена':'Доступ к фишкам выдан'));
+    } catch { setMessage('Не удалось изменить данные. Обновите отчёт и повторите попытку.'); }
+    finally { setBusy(false); }
+  }
   const [limit, setLimit] = useState(25);
   const { data, error, refetch, isFetching } = useQuery({
     queryKey: ['admin', 'dealer-visits', days],
     queryFn: () =>
-      apiJson<{ rows: Visit[]; limited: boolean }>(
+      apiJson<{ rows: Visit[]; limited: boolean; chips?: string[] }>(
         '/api/admin/analytics/dealer-visits?days=' + days,
       ),
     refetchInterval: 60000,
@@ -74,6 +91,7 @@ function Report({ days }: { days: number }) {
         отсутствия. Время — видимость вкладки, включая простой. Часовой пояс —{' '}
         {Intl.DateTimeFormat().resolvedOptions().timeZone}.
       </p>
+      <div role="status">{message}</div>
       {data.limited && (
         <strong>
           Показатели рассчитаны только по последним 10 000 визитов.
@@ -120,17 +138,22 @@ function Report({ days }: { days: number }) {
           </p>
           {entries.slice(0, limit).map(([id, visits]) => {
             const t = totals(visits);
+            const allowed = data.chips?.includes(id) ?? false;
             return (
               <details key={id}>
                 <summary>
                   #{id.slice(0, 8)} · {visits.length} виз. · {t.time} ·
-                  последний вход {stamp(visits[0].started)}
+                  последний вход {stamp(visits[0].started)}{allowed && ' · Фишки доступны'}
                 </summary>
                 <p>
                   Первый вход за период{' '}
                   {stamp(visits[visits.length - 1].started)} · Холдем {t.holdem}{' '}
                   · Русский {t.russian}
                 </p>
+                <div className={s.actions}>
+                  {!allowed && <button disabled={busy} onClick={()=>void change(id,'grant')}>Дать доступ к фишкам</button>}
+                  <button disabled={busy} onClick={()=>void change(id,'clear')}>Удалить статистику за всё время</button>
+                </div>
                 <div className={s.scroll}>
                   <table>
                     <thead>
