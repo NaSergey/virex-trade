@@ -48,11 +48,11 @@ function CountStacks() {
 }
 
 
-function Table({stacks}:{stacks:{value:number;count:number}[]}) {
+function Table({stacks}:{stacks:{value:number;count:number;quantity?:number}[]}) {
   return <div className={s.felt}>
     {!stacks.length && <span>Нажмите на фишки, чтобы выложить выигрыш</span>}
-    {stacks.map(({value,count},index)=><svg key={index} className={s.stack} data-value={value}
-        viewBox={'0 0 120 ' + (64 + count * 12)} role="img" aria-label={count + ' фишек по ' + value}>
+    {stacks.map(({value,count,quantity},index)=><div key={index} className={s.pile}><svg className={s.stack} data-value={value}
+        viewBox={'0 0 120 ' + (64 + count * 12)} role="img" aria-label={(quantity ?? count) + ' фишек по ' + value}>
         <ellipse cx="60" cy={36 + count * 12} rx="59" ry="27" fill="#071e17"/>
         {Array.from({length: count}, (_, i) =>
           <g key={i} transform={'translate(0 ' + ((count - i - 1) * 12) + ')'}>
@@ -66,6 +66,8 @@ function Table({stacks}:{stacks:{value:number;count:number}[]}) {
         <ellipse cx="60" cy="30" rx="39" ry="16" fill="#0002" stroke="#fffb"/>
         <text x="60" y="37" textAnchor="middle" fill="white" fontSize="22" fontWeight="bold">{value}</text>
       </svg>
+      {quantity && <b>×{quantity}</b>}
+      </div>
     )}
   </div>;
 }
@@ -97,8 +99,10 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
   const [warning,setWarning] = useState(false);
   if(!rates.length) return <p>В таблице русского покера нет положительных целых коэффициентов BET.</p>;
   const {count,dollars:given} = summary(stack);
+  const compact = values.reduce((n,v)=>n+Math.ceil((stack[v]??0)/10),0)>8;
   const stacks = values.flatMap(value=>{
     const n = stack[value] ?? 0;
+    if (compact && n) return [{value,count:Math.min(n,10),quantity:n}];
     return Array.from({length:Math.ceil(n/10)},(_,i)=>({value,count:Math.min(10,n-i*10)}));
   });
   const {rate,stake} = task;
