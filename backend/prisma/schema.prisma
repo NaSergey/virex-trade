@@ -1842,3 +1842,17 @@ model ProbabilityStat {
 
   @@map("probability_stats")
 }
+
+model DealerVisit {
+  id String @id @db.Uuid
+  visitor String @db.Uuid
+  started DateTime @default(now()) @db.Timestamptz(3)
+  seen DateTime @default(now()) @db.Timestamptz(3)
+  seconds Int
+  holdem Int
+  holdemOk Int
+  russian Int
+  russianOk Int
+
+  @@index([started])
+}

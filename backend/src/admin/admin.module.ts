@@ -1,3 +1,4 @@
+import { DealerVisitsController } from './dealer-visits.controller';
 import { Module } from '@nestjs/common';
 import { AdminAnalyticsController } from './admin-analytics.controller';
 import { AdminAnalyticsService } from './admin-analytics.service';
@@ -12,7 +13,7 @@ import { UsageModule } from './usage/usage.module';
  */
 @Module({
   imports: [UsageModule],
-  controllers: [AdminAnalyticsController],
+  controllers: [AdminAnalyticsController, DealerVisitsController],
   providers: [AdminAnalyticsService, AdminGuard, UsageCleanupService],
 })
 export class AdminModule {}
