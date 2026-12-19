@@ -7,24 +7,16 @@
  .practice [data-value="100"] { color:#171719; }
 .practice form { display:flex; flex-wrap:wrap; gap:8px; }
 .practice label { width:100%; }
-.practice input,.practice button { padding:10px 14px; font:inherit; border:1px solid var(--hair-2); min-height:46px; }
+.practice input,.practice :is(form > button, .practice > button) { padding:10px 14px; font:inherit; border:1px solid var(--hair-2); min-height:46px; }
 .practice input { min-width:0; flex:1 1 140px; color:var(--ink); background:var(--ground); }
-.practice button { flex:1 1 160px; background:var(--ink); color:var(--ground); cursor:pointer; }
+.practice :is(form > button, .practice > button) { flex:1 1 160px; background:var(--ink); color:var(--ground); cursor:pointer; }
 .practice p { line-height:1.65; }
 .felt { min-height:145px; align-content:center; color:white; }
-.palette { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; }
-.palette button[data-value] { background:currentColor; border:4px dashed white; border-radius:50%; width:62px; height:62px; padding:0; font-weight:bold; }
-.palette button[data-value] span { color:white; }
 .practice [data-value="500"] { color:#743993; }
 .practice [data-value="1000"] { color:#a14a0c; }
-.practice button:disabled { opacity:.55; cursor:default; }
-.choice { display:grid; justify-items:center; gap:4px; }
-.choice button:not([data-value]) { background:var(--band); color:var(--ink); font-size:14px; padding:4px 8px; }
-@media(max-width:420px) {
-  .palette { gap:5px; }
-  .palette button[data-value] { width:52px; height:52px; font-size:15px; }
-  .choice button:not([data-value]) { padding:3px; }
-}
+.practice :is(form > button, .practice > button):disabled { opacity:.55; cursor:default; }
+
 .practice input[type="checkbox"] { flex:none; padding:0; }
 .practice select { display:block; width:100%; margin-top:8px; padding:12px; font:inherit; color:var(--ink); background:var(--ground); border:1px solid var(--hair-2); }
 .result { padding:12px; border:1px solid var(--hair-2); }
+.pad { margin:0 auto; padding:0; border:0; width:min(100%,460px); min-width:0; }

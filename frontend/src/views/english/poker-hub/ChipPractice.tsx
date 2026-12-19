@@ -3,6 +3,8 @@ import { handName } from '../russian-poker/model';
 import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { denominations, nextTask, readAttempts } from './chip-training';
 import type { Row } from './model';
+import { ProfitChips } from '../russian-poker/ProfitChips';
+import { summary, values, type Stack } from '../russian-poker/profit-chips';
 import hub from './hub.module.css';
 import s from './chips.module.css';
 
@@ -91,18 +93,18 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
   const [history,setHistory] = useState(()=>readAttempts(key,rates));
   const [task,setTask] = useState(()=>nextTask(rates,history));
   const [selected,setSelected] = useState('');
-  const [moves,setMoves] = useState<number[][]>([]);
+  const [stack,setStack] = useState<Stack>({});
   const [checked,setChecked] = useState(false);
   const [warning,setWarning] = useState(false);
   if(!rates.length) return <p>В таблице русского покера нет положительных целых коэффициентов BET.</p>;
-  const placed = moves.flat();
-  const stacks = [...denominations].reverse().flatMap(value=>{
-    const n = placed.filter(v=>v===value).length;
+  const {count,dollars:given} = summary(stack);
+  const stacks = values.flatMap(value=>{
+    const n = stack[value] ?? 0;
     return Array.from({length:Math.ceil(n/10)},(_,i)=>({value,count:Math.min(10,n-i*10)}));
   });
   const {rate,stake} = task;
   const total = rate*stake;
-  const given = placed.reduce((a,b)=>a+b,0);
+
   const chosen = hands[Number(selected)]?.rate;
   const hand = chosen===rate;
   const payout = given===total;
@@ -110,7 +112,7 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
     if(checked) {
       setTask(nextTask(rates,history));
       setSelected('');
-      setMoves([]);
+      setStack({});
       setChecked(false);
       return;
     }
@@ -129,19 +131,14 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
       </select>
     </label>
     <Table stacks={stacks}/>
-<div className={s.palette}>
-      {denominations.map(value=><div className={s.choice} key={value}><button disabled={checked} data-value={value}
-        aria-label={'Добавить '+value} onClick={()=>setMoves([...moves,[value]])}><span>{value}</span></button>
-        <button disabled={checked} aria-label={'Добавить пять фишек по '+value}
-          onClick={()=>setMoves([...moves,Array(5).fill(value)])}>+5 шт.</button></div>)}
-      <button disabled={checked || !placed.length} onClick={()=>setMoves(moves.slice(0,-1))}>Отменить</button>
-      <button disabled={checked || !placed.length} onClick={()=>setMoves([])}>Очистить</button>
-    </div>
+    <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
+      <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
+    </fieldset>
     {checked && <div role="status" className={s.result}>
       <p>{hand?'✓ Комбинация верна.':'✗ У выбранной комбинации коэффициент '+chosen+'.'} Для ×{rate} подходит: {hands.filter(h=>h.rate===rate).map(h=>h.name).join(', ')}.</p>
       <p>{payout?'✓ Выплата верна.':'✗ Выложено '+given+'. '+(given<total?'Не хватает ':'Переплата ')+Math.abs(given)+'.'} {rate} × {stake} = {total}</p>
     </div>}
-    <button disabled={!checked && (!placed.length || selected==='')} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
+    <button disabled={!checked && (!count || selected==='')} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
   </section>;
 }

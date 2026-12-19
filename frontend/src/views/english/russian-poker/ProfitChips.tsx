@@ -6,15 +6,15 @@ import s from './multiplier.module.css';
 
 const money=(amount:number)=>'$'+amount.toLocaleString('en-US');
 
-export function ProfitChips({stack,onChange,locale}:{stack:Stack;onChange:(stack:Stack)=>void;locale:Locale}) {
+export function ProfitChips({stack,onChange,locale,showTotal=true}:{showTotal?:boolean;stack:Stack;onChange:(stack:Stack)=>void;locale:Locale}) {
   const {t}=russianCopy(locale);
   const {count,dollars}=summary(stack);
   return <div className={s.chipPad}>
     <TableDefs/>
-    <div className={s.chipTotal}>
+    {showTotal && <div className={s.chipTotal}>
       <output aria-live="polite">{t('chips')} × {count} · {money(dollars)}</output>
       <button type="button" disabled={!count} onClick={()=>onChange({})}>{t('Clear field')}</button>
-    </div>
+    </div>}
     <div className={s.chipGrid}>
       {[...values].reverse().map(value=>{
         const n=stack[value]??0;
