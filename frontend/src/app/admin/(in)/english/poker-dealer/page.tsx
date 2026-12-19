@@ -1,5 +1,5 @@
 import { PokerHub } from '@/views/english/poker-hub/PokerHub';
 
 export default function Page() {
-  return <PokerHub initial="poker-dealer"/>;
+  return <PokerHub initial="russian-poker"/>;
 }

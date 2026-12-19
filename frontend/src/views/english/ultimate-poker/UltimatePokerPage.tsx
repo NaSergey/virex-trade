@@ -1,5 +1,6 @@
 'use client';
 
+import { useReview } from '../poker-hub/useReview';
 import { useState } from 'react';
 import { Spade } from 'lucide-react';
 import { useAuth } from '@/features/auth';
@@ -35,8 +36,9 @@ function Guide({rows}:Props) {
   </details>;
 }
 
-function Trainer({rows}:Props) {
-  const [round, setRound] = useState(deal);
+function Trainer({rows,account}:Props & {account:string}) {
+  const review = useReview('ultimate.review.'+account+JSON.stringify(rows),deal);
+  const round = review.task;
   const [answers, setAnswers] = useState<Record<string,string>>({});
   const [checked, setChecked] = useState(false);
   const [stats, setStats] = useState({ total:0, correct:0 });
@@ -51,18 +53,20 @@ function Trainer({rows}:Props) {
     && lines.every(l => Number(answers[l.name]?.replace(',','.')) === l.total);
   const update = (name:string, value:string) => setAnswers(old => ({...old, [name]:value}));
   function next(repeat:boolean) {
-    if (!repeat) setRound(deal());
+    if (!repeat) review.next();
     setChecked(false);
     setAnswers({});
   }
   return <form className={css.practice} onSubmit={e => {
     e.preventDefault();
     if (checked) return;
+    review.grade(correct);
     setStats({ total:stats.total+1, correct:stats.correct+Number(correct) });
     setChecked(true);
   }}>
     <div className={r.lessonTop}><span>Вскрытие · раздача {stats.total + Number(!checked)}</span>
       <span>Без ошибок за сессию {stats.correct}/{stats.total}</span></div>
+    {review.controls}
     <div className={css.felt}>
       <div className={css.holes}>
         <div>Дилер<Cards cards={round.dealer}/></div>
@@ -110,6 +114,6 @@ export function UltimatePokerPage({rows}:Props) {
       <h1>Ультимейт покер · дилер</h1>
       <p>Сравните руки и рассчитайте ставки в учебных фишках.</p>
     </header>
-    {user ? <Trainer rows={rows} key={user.id}/> : 'Загрузка тренировки…'}
+    {user ? <Trainer account={String(user.id)} rows={rows} key={user.id}/> : 'Загрузка тренировки…'}
   </section>;
 }

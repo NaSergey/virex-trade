@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Settings2, Trash2 } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { PokerDealerPage } from '../poker-dealer/PokerDealerPage';
-import { RussianPokerPage } from '../russian-poker/RussianPokerPage';
+import { useReview } from './useReview';
 import { UltimatePokerPage, Cards } from '../ultimate-poker/UltimatePokerPage';
 import { columns, defaults, games, payout, question, readTables, validate, type Game, type Row } from './model';
 import { ChipPractice } from './ChipPractice';
@@ -47,7 +47,7 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
     setEditing(false);
     setDrill(true);
   }
-  const original = game==='poker-dealer' ? 'Делёж банка' : game==='russian-poker' ? 'Практика Otium' : 'Вскрытие';
+  const original = game==='poker-dealer' ? 'Делёж банка' : 'Вскрытие';
   return <div className={s.hub}>
     <nav className={s.tabs} aria-label="Покер · дилер">
       {(Object.keys(games) as Game[]).map(id =>
@@ -62,14 +62,14 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
       </button>
     </nav>
     {warning && <p role="alert">{warning}</p>}
-    {chips ? <ChipPractice/> : editing ? <Editor key={game} game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/> : <>
+    {chips ? <ChipPractice storageKey={storageKey}/> : editing ? <Editor key={game} game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/> :
+      game=== 'russian-poker' ? <ChipPractice key="payout" storageKey={storageKey} rows={rows}/> : <>
       {game!=='nova' && <div className={s.tabs}>
         <button aria-pressed={!drill} onClick={() => setDrill(false)}>{original}</button>
         <button aria-pressed={drill} onClick={() => setDrill(true)}>Коэффициенты</button>
       </div>}
-      {game==='nova' || drill ? <Practice key={game} game={game} rows={rows} custom={!!tables[game]}/>
+      {game==='nova' || drill ? <Practice storageKey={storageKey} key={game} game={game} rows={rows} custom={!!tables[game]}/>
         : game==='poker-dealer' ? <PokerDealerPage/>
-        : game==='russian-poker' ? <RussianPokerPage/>
         : <UltimatePokerPage rows={tables[game]}/>}
     </>}
   </div>;
@@ -114,8 +114,9 @@ function Editor({game,rows,save,markDirty}:{markDirty:()=>void;game:Game;rows:Ro
   </form>;
 }
 
-function Practice({game,rows,custom}:{game:Game;rows:Row[];custom:boolean}) {
-  const [q,setQ] = useState(()=>question(rows));
+function Practice({game,rows,custom,storageKey}:{storageKey:string;game:Game;rows:Row[];custom:boolean}) {
+  const review = useReview(storageKey+'.review.'+game+JSON.stringify(rows),()=>question(rows));
+  const q = review.task;
   const [checked,setChecked] = useState(false);
   const [stats,setStats] = useState({total:0,perfect:0});
   const [hand,setHand] = useState('');
@@ -130,9 +131,11 @@ function Practice({game,rows,custom}:{game:Game;rows:Row[];custom:boolean}) {
     e.preventDefault();
     if (checked) return;
     setChecked(true);
+    review.grade(perfect);
     setStats({total:stats.total+1,perfect:stats.perfect+Number(perfect)});
   }}>
     <h2>{games[game]} · коэффициенты</h2>
+    {review.controls}
     {!custom && game!=='ultimate-poker' && game!=='russian-poker' &&
       <p>Учебный шаблон по русскому покеру. Укажите коэффициенты своего стола в настройках.</p>}
     <div className={s.felt}>Ставка на каждую позицию · {q.stake}<Cards cards={q.cards}/></div>
@@ -150,7 +153,7 @@ function Practice({game,rows,custom}:{game:Game;rows:Row[];custom:boolean}) {
     {checked ? <>
       <strong role="status">{perfect?'Всё верно':'Есть ошибки'} · {q.row.name}</strong>
       <button type="button" onClick={()=>{
-        setQ(question(rows,q.row));setHand('');setInputs({});setChecked(false);
+        review.next(()=>question(rows,q.row));setHand('');setInputs({});setChecked(false);
       }}>Следующая раздача</button>
     </> : <button>Проверить</button>}
     <p>Без ошибок за сессию · {stats.perfect}/{stats.total}</p>
