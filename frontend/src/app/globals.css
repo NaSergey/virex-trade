@@ -10150,3 +10150,17 @@
 @layer base {
   .slsc :is(.slsc-lamps span, .slsc-coins span) { border-radius: 50% !important; }
 }
+
+/* Keep site navigation available during dealer practice, including iOS. */
+html[data-dealer-expanded] body { overflow:hidden; }
+html[data-dealer-expanded] :is(.adm-top,.adm-m,[data-public-dealer-header]) {
+  position:fixed;
+  inset:0 0 auto;
+  z-index:920;
+  background:var(--ground);
+}
+html[data-dealer-expanded] [data-public-dealer-header] {
+  margin:0;
+  padding:max(4px,env(safe-area-inset-top)) 12px 4px;
+}
+html[data-dealer-expanded] [data-public-dealer-header] > :is(h1,p) { display:none; }

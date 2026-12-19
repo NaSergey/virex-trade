@@ -1,3 +1,4 @@
+import { useTrainingStats } from './useTrainingStats';
 import { useRef, useState } from 'react';
 import { handName } from '../russian-poker/model';
 import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
@@ -17,7 +18,8 @@ function deal() {
   })).sort((a,b) => b.value - a.value);
 }
 
-function CountStacks() {
+function CountStacks({storageKey}:{storageKey:string}) {
+  const stats=useTrainingStats(storageKey,'count','Подсчёт стопок');
   const [groups, setGroups] = useState(deal);
   const [answer, setAnswer] = useState('');
   const [checked, setChecked] = useState(false);
@@ -29,11 +31,16 @@ function CountStacks() {
     <form onSubmit={event => {
       event.preventDefault();
       if (checked) {
+        stats.restart();
         setGroups(deal());
         setAnswer('');
         setChecked(false);
         input.current?.focus();
-      } else setChecked(true);
+      } else {
+        const expression=groups.map(g=>g.count+' × '+g.value).join(' + ');
+        stats.record(expression+' = '+total+' · Ответ '+answer,Number(answer)===total?[]:[Number(answer)<total?'Сумма занижена':'Сумма завышена']);
+        setChecked(true);
+      }
     }}>
       <label htmlFor="chip-total">Общая сумма фишек</label>
       <input id="chip-total" ref={input} inputMode="numeric" required pattern="[0-9]+"
@@ -44,6 +51,7 @@ function CountStacks() {
       <strong>{Number(answer) === total ? 'Верно!' : 'Ошибка. Правильная сумма — ' + total + '.'}</strong>
       <br/>{groups.map(g => g.count + ' × ' + g.value).join(' + ')} = {total}
     </>}</p>
+    {stats.panel}
   </section>;
 }
 
@@ -84,11 +92,12 @@ export function ChipPractice({storageKey,rows}:{storageKey:string;rows?:Row[]}) 
       <button aria-pressed={!payout} onClick={()=>setPayout(false)}>Подсчёт стопок</button>
       <button aria-pressed={payout} onClick={()=>setPayout(true)}>Выплата фишками</button>
     </div>
-    {payout ? <Payout storageKey={storageKey} rows={rows}/> : <CountStacks/>}
+    {payout ? <Payout storageKey={storageKey} rows={rows}/> : <CountStacks storageKey={storageKey}/>}
   </>;
 }
 
 function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
+  const stats=useTrainingStats(storageKey,'payout','Выплата фишками');
   const hands = rows ? rows.map(row=>({name:row.name,rate:row.rates[0]})) : standard;
   const rates = [...new Set(hands.map(h=>h.rate).filter(n=>n>0 && Number.isInteger(n)))];
   const key = storageKey+'.chip-payout.'+JSON.stringify(hands);
@@ -111,11 +120,13 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
   const payout = given===total;
   function submit() {
     if(checked) {
+      stats.restart();
       setTask(nextTask(rates,history));
       setStack({});
       setChecked(false);
       return;
     }
+    stats.record(rate+' × '+stake+' = '+total+' · Выложено '+given,payout?[]:['Коэффициент ×'+rate,given<total?'Недоплата':'Переплата']);
     const updated = [{rate,stake,payout},...history].slice(0,80);
     setHistory(updated);
     setChecked(true);
@@ -134,5 +145,6 @@ function Payout({storageKey,rows}:{storageKey:string;rows?:Row[]}) {
       <p>{payout?'✓ Выплата верна.':'✗ Выложено '+given+'. '+(given<total?'Не хватает ':'Переплата ')+Math.abs(given)+'.'} {rate} × {stake} = {total}</p>
     </div>}
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
+    {stats.panel}
   </section>;
 }

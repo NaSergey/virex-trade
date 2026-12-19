@@ -51,12 +51,12 @@ nav.tabs button.settings[title] { flex:0 0 44px; }
 .hub > .windowed > .screenBar button,
 .expanded .screenBar button {
   justify-content:center; padding:0; width:48px; height:44px;
-  background:var(--ink); color:var(--ground); border-color:var(--ink);
+  background:var(--band); color:var(--ink); border-color:var(--hair-2);
 }
 .hub .screenBar button span,.expanded .screenBar button span { display:none; }
 .screenBar button:focus-visible { outline:2px solid currentColor; outline-offset:-5px; }
 .screenBar button:active { opacity:.72; }
-.expanded { padding-top:max(6px,env(safe-area-inset-top)); }
+.expanded { top:var(--dealer-header-height,0px); padding-top:6px; }
 .expanded .screenBar { padding:0; margin:0 0 6px; width:48px; margin-left:auto; }
 .expanded > .screenBar + .tabs { margin-top:-50px; margin-right:54px; }
 .chipTabs { margin-bottom:8px; }

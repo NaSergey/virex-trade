@@ -1,3 +1,4 @@
+import { useDealerHeader } from './useDealerHeader';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import s from './hub.module.css';
@@ -6,6 +7,7 @@ export function GameScreen({children,enabled=true,locale='ru'}:{
   children:ReactNode; enabled?:boolean; locale?:'ru'|'en'|'ka';
 }) {
   const [expanded,setExpanded] = useState(false);
+  useDealerHeader(expanded);
   useEffect(()=>{
     if (!expanded) return;
     const close = () => {

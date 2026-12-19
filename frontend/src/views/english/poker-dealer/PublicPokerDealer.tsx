@@ -143,7 +143,7 @@ export function PublicPokerDealer() {
     setRound(null);
   }
   return <main className={p.shell} lang={locale}>
-    <header className={s.header}>
+    <header data-public-dealer-header="" className={s.header}>
       <div className={p.headerLine}><div className={s.eyebrow}><Spade size={15}/> {({en:'DEALER PRACTICE',ru:'ТРЕНИРОВКА ДИЛЕРА',ka:'დილერის ვარჯიში'})[locale]} / {game==='holdem'?'TEXAS HOLD’EM':gameText.russian}</div>
         <div className={p.languages} aria-label={c.t('language')}>{(['en','ru','ka'] as const).map(lang => <button key={lang} lang={lang} type="button" aria-pressed={locale === lang} onClick={() => chooseLanguage(lang)}>{({en:'EN',ru:'RU',ka:'ქართული'})[lang]}</button>)}</div>
       </div>

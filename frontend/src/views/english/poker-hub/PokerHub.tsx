@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTrainingStats } from './useTrainingStats';
 import { GameScreen } from './GameScreen';
 import { Settings2, Trash2 } from 'lucide-react';
 import { useAuth } from '@/features/auth';
@@ -75,7 +76,7 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
         <button aria-pressed={!drill} onClick={() => setDrill(false)}>{original}</button>
         <button aria-pressed={drill} onClick={() => setDrill(true)}>Коэффициенты</button>
       </div>}
-      {game==='nova' || drill ? <Practice key={game} game={game} rows={rows} custom={!!tables[game]}/>
+      {game==='nova' || drill ? <Practice storageKey={storageKey} key={game} game={game} rows={rows} custom={!!tables[game]}/>
         : game==='poker-dealer' ? <PokerDealerPage/>
         : game==='russian-poker' ? <RussianPokerPage/>
         : <UltimatePokerPage rows={tables[game]}/>}
@@ -123,7 +124,8 @@ function Editor({game,rows,save,markDirty}:{markDirty:()=>void;game:Game;rows:Ro
   </form>;
 }
 
-function Practice({game,rows,custom}:{game:Game;rows:Row[];custom:boolean}) {
+function Practice({game,rows,custom,storageKey}:{storageKey:string;game:Game;rows:Row[];custom:boolean}) {
+  const results=useTrainingStats(storageKey,game+'.rates',games[game]+' · коэффициенты');
   const [q,setQ] = useState(()=>question(rows));
   const [checked,setChecked] = useState(false);
   const [stats,setStats] = useState({total:0,perfect:0});
@@ -139,9 +141,11 @@ function Practice({game,rows,custom}:{game:Game;rows:Row[];custom:boolean}) {
     e.preventDefault();
     if (checked) return;
     setChecked(true);
+    if(game==='nova'||game==='ultimate-poker') results.record(q.row.name+' · Ставка '+q.stake,[...(hand===q.row.id?[]:['Комбинация']),...fields.filter(f=>!matches(f.label,f.value)).map(f=>f.label)]);
     setStats({total:stats.total+1,perfect:stats.perfect+Number(perfect)});
   }}>
     <h2>{games[game]} · коэффициенты</h2>
+    {(game==='nova'||game==='ultimate-poker') && results.panel}
     {!custom && game!=='ultimate-poker' && game!=='russian-poker' &&
       <p>Учебный шаблон по русскому покеру. Укажите коэффициенты своего стола в настройках.</p>}
     <div className={s.felt}>Ставка на каждую позицию · {q.stake}<Cards cards={q.cards}/></div>
@@ -159,7 +163,7 @@ function Practice({game,rows,custom}:{game:Game;rows:Row[];custom:boolean}) {
     {checked ? <>
       <strong role="status">{perfect?'Всё верно':'Есть ошибки'} · {q.row.name}</strong>
       <button type="button" onClick={()=>{
-        setQ(question(rows,q.row));setHand('');setInputs({});setChecked(false);
+        results.restart();setQ(question(rows,q.row));setHand('');setInputs({});setChecked(false);
       }}>Следующая раздача</button>
     </> : <button>Проверить</button>}
     <p>Без ошибок за сессию · {stats.perfect}/{stats.total}</p>
