@@ -1,6 +1,10 @@
 .hub { max-width:1120px; min-width:0; margin-inline:auto; padding-top:12px; }
-@media(max-width:760px) {
-  .hub { padding-block:16px; }
+@media(max-width:720px) {
+  .hub {
+    padding-block:8px;
+    margin-left:calc(max(8px,env(safe-area-inset-left)) - var(--s3,16px));
+    margin-right:calc(max(8px,env(safe-area-inset-right)) - var(--s3,16px));
+  }
   .hub h1 { text-wrap:balance; }
 }
 .tabs,.line { display:flex; gap:6px; align-items:center; }
