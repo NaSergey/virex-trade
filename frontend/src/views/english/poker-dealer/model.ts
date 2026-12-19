@@ -1,3 +1,4 @@
+import { drawStake } from '../poker-hub/stakes';
 import { bestHand, rankOf, scoreRanks } from '../dealer/rank';
 
 export const HANDS = [
@@ -21,6 +22,7 @@ export type Pot = { amount: number; eligible: number[]; winners: number[]; payou
 
 const CHIP_STEP = 5;
 const MAX_STAKE_UNITS = 200; // 5–1000 in steps of 5
+const contributions=Array.from({length:MAX_STAKE_UNITS},(_,i)=>(i+1)*CHIP_STEP);
 export function dealRound(sidePots = false, random = Math.random): Deal {
   const pick = (n: number) => Math.floor(random() * n);
   const count = 3 + pick(5);
@@ -29,8 +31,8 @@ export function dealRound(sidePots = false, random = Math.random): Deal {
     const j = pick(i + 1);
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
-  const stake = (1 + pick(MAX_STAKE_UNITS)) * CHIP_STEP;
-  const cap = 2 + pick(MAX_STAKE_UNITS - 1);
+  const stake = drawStake(sidePots?contributions.slice(1):contributions,'holdem',[],random);
+  const cap = stake / CHIP_STEP;
   const bets = Array.from({ length: count }, (_, i) => {
     if (!sidePots) return stake;
     // Two matched contributions and one guaranteed shorter all-in.

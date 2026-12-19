@@ -21,6 +21,7 @@ export function PokerHub({initial}:{initial:Game}) {
 function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
   const [tables,setTables] = useState(() => readTables(storageKey));
   const [game,setGame] = useState(initial);
+  const [payoutMode,setPayoutMode] = useState(false);
   const [chips,setChips] = useState(false);
   const [editing,setEditing] = useState(false);
   const [drill,setDrill] = useState(initial!=='russian-poker' && !!tables[initial]);
@@ -50,6 +51,39 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
     setDrill(game!=='russian-poker');
   }
   const original = game==='poker-dealer' ? 'Делёж банка' : 'Вскрытие';
+  const mobileTools = <select className={s.mobileGame} aria-label="Игра и упражнение"
+    value={editing?'settings':chips?(payoutMode?'pay':'count'):drill&&game!=='nova'?game+'-rates':game}
+    onChange={event=>{
+      const id=event.target.value;
+      if(!canLeave())return;
+      if(id==='settings'){
+        setEditing(true);
+        return;
+      }
+      setEditing(false);
+      const isChip=id==='pay'||id==='count';
+      setChips(isChip);
+      if(isChip){setPayoutMode(id==='pay');return;}
+      setGame(id.replace(/-rates$/,'') as Game);
+      setDrill(id.endsWith('-rates'));
+    }}>
+    <optgroup label="Фишки">
+      <option value="pay">Выплата фишками</option>
+      <option value="count">Подсчёт стопок</option>
+    </optgroup>
+    <optgroup label="Игры">
+      <option value="poker-dealer">Делёж банка</option>
+      <option value="russian-poker">Русский покер</option>
+      <option value="ultimate-poker">Ультимейт</option>
+      <option value="nova">Нова</option>
+    </optgroup>
+    <optgroup label="Коэффициенты">
+      <option value="poker-dealer-rates">Покер · выплаты</option>
+      <option value="russian-poker-rates">Русский · таблица</option>
+      <option value="ultimate-poker-rates">Ультимейт · выплаты</option>
+      {!chips && <option value="settings">Настройки · {games[game]}</option>}
+    </optgroup>
+  </select>;
   return <div className={s.hub}>
     <nav className={s.tabs} aria-label="Покер · дилер">
       {(Object.keys(games) as Game[]).map(id =>
@@ -59,19 +93,19 @@ function Hub({initial,storageKey}:{initial:Game;storageKey:string}) {
         setEditing(false);
         setChips(true);
       }}>Фишки</button>
-      <button className={s.settings} aria-label="Настройки коэффициентов" title="Настройки коэффициентов" aria-pressed={editing} onClick={() => { if (canLeave()) { setChips(false); setEditing(!editing); } }}>
+      {!chips && <button className={s.settings} aria-label="Настройки коэффициентов" title="Настройки коэффициентов" aria-pressed={editing} onClick={() => { if (canLeave()) { setChips(false); setEditing(!editing); } }}>
         <Settings2 size={20}/>
-      </button>
+      </button>}
     </nav>
-    <GameScreen enabled={!editing}>
+    <GameScreen enabled={!editing} mobileTools={mobileTools}>
     {warning && <p role="alert">{warning}</p>}
-    {chips ? <ChipPractice storageKey={storageKey} rows={tables['russian-poker']}/> : editing ? <>
+    {chips ? <ChipPractice payout={payoutMode} setPayout={setPayoutMode} storageKey={storageKey}/> : editing ? <>
       {game==='russian-poker' && <button className={r.secondary} onClick={()=>{
         if (canLeave()) { setEditing(false); setDrill(true); }
       }}>Тренироваться по сохранённой таблице</button>}
       <Editor key={game} game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/>
     </> : <>
-      {game==='russian-poker' && drill && <button className={r.secondary} onClick={()=>setDrill(false)}>Вернуться к практике Otium</button>}
+      {game==='russian-poker' && drill && <button className={r.secondary+' '+s.desktopOnly} onClick={()=>setDrill(false)}>Вернуться к практике Otium</button>}
       {game!=='nova' && game!=='russian-poker' && <div className={s.tabs}>
         <button aria-pressed={!drill} onClick={() => setDrill(false)}>{original}</button>
         <button aria-pressed={drill} onClick={() => setDrill(true)}>Коэффициенты</button>

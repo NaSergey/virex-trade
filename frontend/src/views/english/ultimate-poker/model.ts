@@ -1,3 +1,4 @@
+import { amounts, drawStake, sideAmounts } from '../poker-hub/stakes';
 import rules from '../dealer/practice/rules.js';
 import { dealRound, rankPlayers, type HandId } from '../poker-dealer/model';
 
@@ -6,11 +7,11 @@ export const rateKey = (hand: HandId) => hand === 'fullHouse' ? 'full' : hand;
 
 export function deal() {
   const { board, players } = dealRound();
-  const ante = 10 * (1 + Math.floor(Math.random() * 10));
+  const ante = drawStake(amounts(35,395),'ultimate');
   return {
     board, player: players[0].cards, dealer: players[1].cards,
     ante, play: ante * (1 + Math.floor(Math.random() * 4)),
-    side: [0, 5, 10, 25][Math.floor(Math.random() * 4)],
+    side: Math.random()<0.2?0:drawStake(sideAmounts,'trips'),
   };
 }
 
@@ -25,6 +26,12 @@ export function solution(round: ReturnType<typeof deal>, rows?: {id:string; rate
   const lines = rules.settle('texas', {
     ante, play, side, qualifies, hand: rateKey(player.hand), result, bet: 0, odds: '',
   });
+  if (!rows) {
+    for (const line of lines) {
+      line.profit = Math.max(0,line.rate)*line.stake;
+      line.total = line.returned + line.profit;
+    }
+  }
   if (rows) {
     const rates = rows.find(row => row.id === player.hand)?.rates ?? [0,0];
     for (const line of lines) {
