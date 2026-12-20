@@ -22,7 +22,7 @@ export function deal(level:Level='medium') {
 
 const available=[...new Set(MULTIPLIER_ITEMS.map(item=>item.coefficient))];
 const pools = {
-  easy: mainAmounts.filter(n=>n>=55 && n<=295),
+  easy: [5,10,15,20,25,30,35,40,45,50],
   medium: [15,25,...mainAmounts.filter(n=>n<=685)],
   hard: mainAmounts.filter(n=>n>=315 && n%25!==0 && hardRates(n).length>0),
 };
@@ -42,11 +42,13 @@ export function nextTask(history:Attempt[],level:Level='medium'):Task {
   const pool=pools[level];
   const recent=history.slice(0,60);
   const start=recent.length===0;
-  const stake=drawStake(start?pool.filter(n=>n>=135 && n%25!==0):pool,'chips',recent.map(a=>({stake:a.stake,wrong:!a.payout})));
-  const possible=level==='hard'?hardRates(stake):available.filter(r=>r*stake<=OTIUM.maxPayout);
-  // Reserve small stakes for hands that otherwise exceed the table cap.
-  if(stake<35)return {stake,rate:Math.max(...possible)};
-  if(stake<50)return {stake,rate:pick(possible.filter(r=>r>=50))};
+  const candidates=start && level!=='easy'?pool.filter(n=>n>=135 && n%25!==0):pool;
+  const stake=drawStake(candidates,'chips',recent.map(a=>({stake:a.stake,wrong:!a.payout})));
+  const possible=level==='hard'?hardRates(stake):available.filter(r=>
+    r*stake<=OTIUM.maxPayout && (level!=='easy' || (r>=2 && r<=9)));
+  // Only the mixed (medium) drill reserves small bets for high-paying hands.
+  if(level==='medium' && stake<35)return {stake,rate:Math.max(...possible)};
+  if(level==='medium' && stake<50)return {stake,rate:pick(possible.filter(r=>r>=50))};
   const different=possible.filter(r=>r!==recent[0]?.rate);
   const options=different.length?different:possible;
   const weak=options.filter(r=>{
