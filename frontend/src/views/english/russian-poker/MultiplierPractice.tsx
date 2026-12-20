@@ -6,7 +6,7 @@ import { useId, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, ChevronDown, Delete, Maximize, Minimize, X } from 'lucide-react';
 import picker from '../poker-dealer/poker-dealer.module.css';
-import { MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, gradeBetBonus, gradeBonusMultiplier, multiplierAutoReady, recordedHandAnswer, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, replayQuestion, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
+import { changeStake, type NumberDifficulty, MULTIPLIER_ITEMS, nextMultiplierQuestion, nextBonusQuestion, gradeMultiplier, gradeBetBonus, gradeBonusMultiplier, multiplierAutoReady, recordedHandAnswer, explainMultiplication, nextTrapQuestion, TRAP_ITEMS, replayQuestion, type MultiplierQuestion, type DrillAttempt } from './multiplier-model';
 import s from './multiplier.module.css';
 import { BONUS_ROWS } from './otium';
 import type { RussianRecord } from './stats';
@@ -42,7 +42,8 @@ export function MultiplierPractice({history,onSave,replay,locale='en',combinedOn
  const [mode,setMode]=useState<'bet'|'bonus'|'combined'>(initialReplay?(replay!.drill!.combined?'combined':replay!.drill!.kind):combinedOnly?'combined':'bet');
  const betMode=mode!=='bonus';
  const modeTitle=mode==='combined'?'BET + BONUS':mode==='bet'?'BET':'BONUS';
- const [q,setQ]=useState<MultiplierQuestion>(()=>initialReplay??(combinedOnly?nextTrapQuestion('bet',history.flatMap(row=>row.drill?[row.drill]:[]),undefined,Math.random,true):nextMultiplierQuestion()));
+ const [numbers,setNumbers]=useState<NumberDifficulty>({});
+ const [q,setQ]=useState<MultiplierQuestion>(()=>initialReplay??(combinedOnly?nextTrapQuestion('bet',history.flatMap(row=>row.drill?[row.drill]:[]),undefined,Math.random,true,numbers):nextMultiplierQuestion(undefined,undefined,Math.random,false,numbers)));
  const [seen,setSeen]=useState<string[]>(()=>[q.item.id]);
  const [hand,setHand]=useState('');
  const [chipsSelected,setChipMode]=useState(false);
@@ -68,10 +69,34 @@ export function MultiplierPractice({history,onSave,replay,locale='en',combinedOn
  const bonusExplanation=checked&&(!sideBonus.correct||!bonusMultiplier.correct)&&q.bonus?explainMultiplication(q.bonus.stake,q.bonus.coefficient,locale):null;
  function submit(){if(checked||saved.current)return;saved.current=true;setChecked(true);setAttempts(n=>n+1);if(allCorrect)setCorrect(n=>n+1);const previous=replayRow.current;const now=Math.max(Date.now(),(previous?.date??0)+1);const drill:DrillAttempt={cards:q.cards,...(previous?{replayed:true as const}:{}),style,kind:betMode?'bet':'bonus',...(mode==='combined'?{combined:true}:{}),...(q.trap?{trap:q.trap}:{}),expected:q.item.id,answer,coefficient:q.item.coefficient,enteredCoefficient:Number(coefficient),profit:grade.expected,enteredProfit:Number(payout),stake:q.bet,...(q.bonusMode?{bonusMode:q.bonusMode}:{}),...(q.bonus?{bonus:{...q.bonus,enteredProfit:sideBonus.required?Number(bonusInput):0,...(sideBonus.required?{enteredCoefficient:Number(bonusCoefficient)}:{})}}:{})};const id=previous?.id??(globalThis.crypto?.randomUUID?.()??now+'-'+Math.random().toString(36).slice(2));recent.current=[{id,drill},...recent.current.filter(r=>r.id!==id)].slice(0,150);const row:RussianRecord={id,date:now,durationMs:now-started.current,mode:'multiplier',dealerCorrect:true,boxes:[{hand:handCorrect,outcome:true,payout:grade.payoutCorrect}],drill};lastRow.current=row;onSave(row);}
  function reset(fresh:MultiplierQuestion){replayRow.current=undefined;lastRow.current=undefined;setEntry(null);setQ(fresh);setStacks({payout:{},bonus:{}});setHand('');setCoefficient('');setPayout('');setBonusInput('');setBonusCoefficient('');setChecked(false);started.current=Date.now();saved.current=false;}
- function fresh(kind:'bet'|'bonus'|'combined',difficulty:'normal'|'traps'){return difficulty==='traps'?nextTrapQuestion(kind==='bonus'?'bonus':'bet',past(),undefined,Math.random,kind==='combined'):kind==='bonus'?nextBonusQuestion(undefined,Math.random):nextMultiplierQuestion(undefined,undefined,Math.random,kind==='combined');}
+ function fresh(kind:'bet'|'bonus'|'combined',difficulty:'normal'|'traps',settings=numbers){
+  if(difficulty==='traps')return nextTrapQuestion(kind==='bonus'?'bonus':'bet',past(),undefined,Math.random,kind==='combined',settings);
+  return kind==='bonus'?nextBonusQuestion(undefined,Math.random,settings):nextMultiplierQuestion(undefined,undefined,Math.random,kind==='combined',settings);
+ }
+ function switchStake(kind:'bet'|'bonus',hard:boolean){
+  const settings={...numbers,[kind==='bet'?'hardBet':'hardBonus']:hard};
+  setNumbers(settings);
+  if(checked || replayRow.current){
+   const question=fresh(combinedOnly?'combined':mode,style,settings);
+   if(combinedOnly)setMode('combined');
+   reset(question);
+   setSeen([question.item.id]);
+   return;
+  }
+  const updated=changeStake(q,kind,settings,past());
+  if(updated===q)return;
+  setQ(updated);
+  if(kind==='bonus' && betMode){
+   setBonusInput('');
+   setStacks(old=>({...old,bonus:{}}));
+  }else{
+   setPayout('');
+   setStacks(old=>({...old,payout:{}}));
+  }
+ }
  function switchMode(value:'bet'|'bonus'|'combined'){if(mode===value)return;setMode(value);const question=fresh(value,style);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);}
  function switchStyle(value:'normal'|'traps'){if(style===value)return;setStyle(value);const question=fresh(mode,value);reset(question);setSeen([question.item.id]);setAttempts(0);setCorrect(0);if(value==='traps')setShow(false);}
- function next(){if(combinedOnly){setMode('combined');reset(nextTrapQuestion('bet',past(),q,Math.random,true));return;}if(style==='traps'){reset(nextTrapQuestion(betMode?'bet':'bonus',past(),q,Math.random,mode==='combined'));return;}if(mode==='bonus'){reset(nextBonusQuestion(q,Math.random));return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const question=nextMultiplierQuestion(q,remaining,Math.random,mode==='combined');setSeen(remaining.length?[...seen,question.item.id]:[question.item.id]);reset(question);}
+ function next(){if(combinedOnly){setMode('combined');reset(nextTrapQuestion('bet',past(),q,Math.random,true,numbers));return;}if(style==='traps'){reset(nextTrapQuestion(betMode?'bet':'bonus',past(),q,Math.random,mode==='combined',numbers));return;}if(mode==='bonus'){reset(nextBonusQuestion(q,Math.random,numbers));return;}const remaining=MULTIPLIER_ITEMS.map(x=>x.id).filter(id=>!seen.includes(id));const question=nextMultiplierQuestion(q,remaining,Math.random,mode==='combined',numbers);setSeen(remaining.length?[...seen,question.item.id]:[question.item.id]);reset(question);}
  // Touch devices use a numeric pad in the game instead of opening the iOS
  // keyboard, which otherwise resizes and pans the fullscreen dialog.
  function openEntry(field:'coefficient'|'payout'|'bonusCoefficient'|'bonus',trigger:HTMLButtonElement){
@@ -134,7 +159,9 @@ export function MultiplierPractice({history,onSave,replay,locale='en',combinedOn
      <div className={s.modeTabs+' '+s.payoutModes} aria-label={t("Payout type")}><button type="button" aria-pressed={mode==='bet'} onClick={()=>switchMode('bet')}>BET</button><button type="button" aria-pressed={mode==='bonus'} onClick={()=>switchMode('bonus')}>BONUS</button><button type="button" aria-pressed={mode==='combined'} onClick={()=>switchMode('combined')}>BET + BONUS</button></div>
      <div className={s.modeTabs} aria-label={t("Difficulty")}><button type="button" aria-pressed={style==='normal'} onClick={()=>switchStyle('normal')}>{t("Normal")}</button><button type="button" aria-pressed={style==='traps'} onClick={()=>switchStyle('traps')}>{t("Adaptive traps")}</button></div>
     </div>}
-    <div className={s.numberDifficulty} aria-label={t("Profit in chips")}>
+    <div className={s.numberDifficulty} role="group" aria-label={t("Number difficulty")}>
+     {betMode && <label><input type="checkbox" checked={!!numbers.hardBet} onChange={e=>switchStake('bet',e.target.checked)}/> {t("Hard BET")}</label>}
+     <label><input type="checkbox" checked={!!numbers.hardBonus} onChange={e=>switchStake('bonus',e.target.checked)}/> {t("Hard BONUS")}</label>
      {allowChips && <label><input type="checkbox" aria-label={t("Profit in chips")} checked={chipMode} onChange={e=>{
        setChipMode(e.target.checked);
        if(!e.target.checked)return;

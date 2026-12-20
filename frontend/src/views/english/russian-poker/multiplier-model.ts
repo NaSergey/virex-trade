@@ -1,6 +1,6 @@
 import { HANDS, handName, rankHand, multiplier, type HandId } from './model';
 import { BONUS_ROWS } from './otium';
-import { drawStake, mainAmounts, sideAmounts } from '../poker-hub/stakes';
+import { drawStake } from '../poker-hub/stakes';
 
 export type MultiplierItem = { id:string; label:string; detail?:string; coefficient:number; example:string; first:HandId; second?:HandId };
 const combined = (id:string,label:string,detail:string,first:HandId,second:HandId,example:string):MultiplierItem=>({
@@ -59,24 +59,40 @@ function maybeSixth(cards:string[],item:MultiplierItem,rng:()=>number):string[]{
 }
 
 // Arithmetic drills use training stakes. Table odds and recorded replays stay intact.
-function practiceStake(kind:'bet'|'bonus',history:readonly DrillAttempt[],rng:()=>number,previous?:number) {
+export type NumberDifficulty={hardBet?:boolean;hardBonus?:boolean};
+const range=(low:number,high:number)=>Array.from({length:(high-low)/5+1},(_,i)=>low+i*5);
+const betPools={normal:range(15,100),hard:range(105,985)};
+const bonusPools={normal:range(5,25),hard:range(30,95)};
+
+function practiceStake(kind:'bet'|'bonus',history:readonly DrillAttempt[],rng:()=>number,numbers:NumberDifficulty,previous?:number) {
  const samples=history.slice(0,80).flatMap(a=>{
    if(kind==='bet' && a.kind!=='bet')return [];
    const stake=a.kind===kind?attemptStake(a):a.bonus?.stake;
    return stake?[{stake,wrong:kind==='bet'?arithmeticWrong(a):drillBonusCorrect(a)===false}]:[];
  });
- const pool=kind==='bet'?mainAmounts:sideAmounts;
- return drawStake(pool.filter(n=>n!==previous),'russian-'+kind,samples,rng);
+ const pool=kind==='bet'?betPools[numbers.hardBet?'hard':'normal']:bonusPools[numbers.hardBonus?'hard':'normal'];
+ // Keep the full range in rotation, but favour bets like 35, 65 and 85.
+ const preferUneven=kind==='bet' && rng()<0.6;
+ const choices=pool.filter(n=>n!==previous && (!preferUneven || (n%10===5 && n%25!==0)));
+ return drawStake(choices,'russian-'+kind,samples,rng);
 }
-export function nextMultiplierQuestion(previous?:MultiplierQuestion, remainingIds?:readonly string[], rng=Math.random,forceBonus=false):MultiplierQuestion {
+// Redraw only the selected amount, keeping the hand, markers and other stake.
+export function changeStake(q:MultiplierQuestion,kind:'bet'|'bonus',numbers:NumberDifficulty,history:readonly DrillAttempt[],rng=Math.random):MultiplierQuestion {
+ if(kind===(q.kind??'bet'))return {...q,bet:practiceStake(kind,history,rng,numbers,q.bet)};
+ if(kind!=='bonus'||!q.bonus?.stake)return q;
+ const stake=practiceStake('bonus',history,rng,numbers,q.bonus.stake);
+ return {...q,bonus:{...q.bonus,stake,profit:stake*q.bonus.coefficient}};
+}
+
+export function nextMultiplierQuestion(previous?:MultiplierQuestion, remainingIds?:readonly string[], rng=Math.random,forceBonus=false,numbers:NumberDifficulty={}):MultiplierQuestion {
  const all=MULTIPLIER_ITEMS.filter(item=>item.id!==previous?.item.id);
  const unused=remainingIds?.length?all.filter(item=>remainingIds.includes(item.id)):all;
  const choices=unused.length?unused:all;
  const item=choices[Math.floor(rng()*choices.length)];
- const bet=practiceStake('bet',[],rng,previous?.bet);
- return withBetBonus({item,bet,cards:maybeSixth(cardsForMultiplier(item,rng),item,rng),kind:'bet'},[],rng,forceBonus);
+ const bet=practiceStake('bet',[],rng,numbers,previous?.bet);
+ return withBetBonus({item,bet,cards:maybeSixth(cardsForMultiplier(item,rng),item,rng),kind:'bet'},[],rng,forceBonus,numbers);
 }
-export function nextBonusQuestion(previous?:MultiplierQuestion,rng=Math.random):MultiplierQuestion{
+export function nextBonusQuestion(previous?:MultiplierQuestion,rng=Math.random,numbers:NumberDifficulty={}):MultiplierQuestion{
  const items=BONUS_ROWS.filter(row=>row.hand!==previous?.item.id);
  const row=items[Math.floor(rng()*items.length)];
  const mode=(['full','reduced','exchange'] as const)[Math.floor(rng()*3)];
@@ -88,7 +104,7 @@ export function nextBonusQuestion(previous?:MultiplierQuestion,rng=Math.random):
   if(!extra)throw new Error('No valid sixth card');
   cards.push(extra);
  }
- const bet=practiceStake('bonus',[],rng,previous?.bet);
+ const bet=practiceStake('bonus',[],rng,numbers,previous?.bet);
  return {kind:'bonus',bonusMode:mode,item:{...base,coefficient:mode==='full'?row.full:mode==='reduced'?row.reduced:0},bet,cards:shuffle(cards,rng)};
 }
 export function gradeMultiplier(q:MultiplierQuestion,coefficient:string,payout:string) {
@@ -257,14 +273,14 @@ function bonusPressure(attempts:readonly DrillAttempt[],matches:(a:DrillAttempt)
 
 /** Optional side BONUS, using the best main combination only. The six-card
  * marker uses the exact Otium reduced table; an exchange cancels the bonus. */
-export function withBetBonus(q:MultiplierQuestion,history:readonly DrillAttempt[]=[],rng=Math.random,forceBonus=false):MultiplierQuestion{
+export function withBetBonus(q:MultiplierQuestion,history:readonly DrillAttempt[]=[],rng=Math.random,forceBonus=false,numbers:NumberDifficulty={}):MultiplierQuestion{
  const recent=history.slice(0,80);
  const pressure=bonusPressure(recent);
  const presence=.65+.22*pressure;
  if(!forceBonus&&rng()>=presence)return {...q,bonus:{stake:0,mode:'none',coefficient:0,profit:0}};
  const modes:BonusMode[]=q.cards.length===6?['reduced']:['full','exchange'];
  const mode=weightedChoice(modes,m=>(m==='full'?3:1)*(1+5*bonusPressure(recent,a=>bonusModeOf(a)===m)),rng);
- const stake=practiceStake('bonus',recent,rng);
+ const stake=practiceStake('bonus',recent,rng,numbers);
  const row=BONUS_ROWS.find(r=>r.hand===q.item.first);
  const coefficient=mode==='exchange'||!row?0:mode==='reduced'?row.reduced:row.full;
  return {...q,bonus:{stake,mode,coefficient,profit:stake*coefficient}};
@@ -284,7 +300,7 @@ function weightedChoice<T>(items:readonly T[],weight:(item:T)=>number,rng:()=>nu
  return items[items.length-1];
 }
 
-export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttempt[]=[],previous?:MultiplierQuestion,rng=Math.random,forceBonus=false):MultiplierQuestion{
+export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttempt[]=[],previous?:MultiplierQuestion,rng=Math.random,forceBonus=false,numbers:NumberDifficulty={}):MultiplierQuestion{
  const candidates:MultiplierQuestion[]=[];
  function addCandidate(cards:string[],trap:string){
   const ranked=rankHand(cards);
@@ -364,7 +380,7 @@ export function nextTrapQuestion(kind:'bet'|'bonus',history:readonly DrillAttemp
   const mode=q.cards.length===6?'reduced':'full';
   return 1+3*bonusPressure(history.slice(0,80),a=>bonusModeOf(a)===mode);
  },rng);
- const bet=practiceStake(kind,history,rng,previous?.bet);
+ const bet=practiceStake(kind,history,rng,numbers,previous?.bet);
  if(kind==='bonus')return {...selected,bet};
- return withBetBonus({...selected,bet},history,rng,forceBonus);
+ return withBetBonus({...selected,bet},history,rng,forceBonus,numbers);
 }
