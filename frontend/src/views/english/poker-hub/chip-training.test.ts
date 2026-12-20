@@ -33,12 +33,18 @@ for(const level of ['easy','medium','hard'] as const) {
     const stakes=new Set<number>();
     for(let i=0;i<500;i++) {
       const {stake,rate}=nextTask(history,level);
-      expect(stake%10).toBe(5);
+      if(level!=='easy') expect(stake%10).toBe(5);
       expect(rates.has(rate)).toBe(true);
       expect(stake*rate).toBeLessThanOrEqual(5000);
       expect(summary(splitAmount(stake*rate)).dollars).toBe(stake*rate);
-      expect(history.slice(0,level==='easy'?14:24).some(a=>a.stake===stake)).toBe(false);
-      if(level==='easy') expect(stake).toBeLessThanOrEqual(295);
+      expect(history.slice(0,level==='easy'?7:24).some(a=>a.stake===stake)).toBe(false);
+      if(level==='easy') {
+        expect(stake%5).toBe(0);
+        expect(stake).toBeGreaterThanOrEqual(5);
+        expect(stake).toBeLessThanOrEqual(50);
+        expect(rate).toBeGreaterThanOrEqual(2);
+        expect(rate).toBeLessThanOrEqual(9);
+      }
       if(level==='hard') {
         expect(stake).toBeGreaterThanOrEqual(315);
         expect(stake%25).not.toBe(0);
@@ -48,7 +54,8 @@ for(const level of ['easy','medium','hard'] as const) {
       stakes.add(stake);
       history.unshift({stake,rate,payout:i%2===0});
     }
-    expect(stakes.size).toBeGreaterThanOrEqual(level==='easy'?15:25);
+    if(level==='easy') expect(stakes).toEqual(new Set([5,10,15,20,25,30,35,40,45,50]));
+    else expect(stakes.size).toBeGreaterThanOrEqual(25);
   });
 
   it('varies the number of stacks on '+level,()=>{
@@ -66,3 +73,12 @@ for(const level of ['easy','medium','hard'] as const) {
     }
   });
 }
+
+it('keeps easy tasks small when switching from high payouts',()=>{
+  const history=[{stake:15,rate:150,payout:false},{stake:45,rate:100,payout:false}];
+  for(let i=0;i<50;i++){
+    const {stake,rate}=nextTask(history,'easy');
+    expect(stake).toBeLessThanOrEqual(50);
+    expect(rate).toBeLessThanOrEqual(9);
+  }
+});
