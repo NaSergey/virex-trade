@@ -15,12 +15,12 @@ function subscribe(notify:()=>void) {
 }
 const adminSlot=()=>document.getElementById('adm-m-slot');
 
-export function GameScreen({children,enabled=true,locale='ru',adminTools}:{
-  adminTools?:ReactNode; children:ReactNode; enabled?:boolean; locale?:'ru'|'en'|'ka';
+export function GameScreen({children,enabled=true,locale='ru',adminTools,immersive=false}:{
+  immersive?:boolean; adminTools?:ReactNode; children:ReactNode; enabled?:boolean; locale?:'ru'|'en'|'ka';
 }) {
   const slot=useSyncExternalStore(adminTools===undefined?noop:subscribe,adminSlot,()=>null);
   const [expanded,setExpanded] = useState(false);
-  useDealerHeader(expanded);
+  useDealerHeader(expanded,immersive);
   useEffect(()=>{
     if (!expanded) return;
     const close = () => {
@@ -50,7 +50,7 @@ export function GameScreen({children,enabled=true,locale='ru',adminTools}:{
         <span>{labels[Number(expanded)]}</span>
       </button>
   );
-  const compact=adminTools!==undefined?slot:null;
+  const compact=adminTools!==undefined && !(expanded && immersive)?slot:null;
   return <div className={expanded?s.expanded:s.windowed} data-compact={compact?'true':undefined}>
     {compact?createPortal(<>{adminTools}{toggle}</>,compact):
       enabled && <div className={s.screenBar}>{toggle}</div>}

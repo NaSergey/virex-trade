@@ -83,6 +83,7 @@
   gap: var(--s2);
   flex: none;
 }
+:global(html[data-dealer-expanded="immersive"]) .bar,
 :global(html[data-dealer-expanded]) .pins {
   display: none;
 }
