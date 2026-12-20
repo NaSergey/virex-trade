@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { HANDS,rankHand,multiplier } from './model';
 import { BONUS_ROWS } from './otium';
-import { MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,recordedHandAnswer,UNANSWERED_HAND,explainMultiplication,gradeBetBonus,gradeBonusMultiplier,multiplierAutoReady,withBetBonus,drillBonusCorrect,drillBonusCoefficientCorrect,drillPerfect,gradeHandName,nextTrapQuestion,replayQuestion,TRAP_ITEMS } from './multiplier-model';
+import { changeStake,MULTIPLIER_ITEMS,cardsForMultiplier,nextMultiplierQuestion,nextBonusQuestion,gradeMultiplier,recordedHandAnswer,UNANSWERED_HAND,explainMultiplication,gradeBetBonus,gradeBonusMultiplier,multiplierAutoReady,withBetBonus,drillBonusCorrect,drillBonusCoefficientCorrect,drillPerfect,gradeHandName,nextTrapQuestion,replayQuestion,TRAP_ITEMS } from './multiplier-model';
 describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
@@ -10,7 +10,7 @@ describe('Otium multiplier drills',()=>{
  });
  it('cycles through all hands without repeating a stake immediately',()=>{
   let q=nextMultiplierQuestion(), seen=[q.item.id];
-  while(seen.length<MULTIPLIER_ITEMS.length){const old=q;q=nextMultiplierQuestion(q,MULTIPLIER_ITEMS.map(i=>i.id).filter(id=>!seen.includes(id)));expect(seen).not.toContain(q.item.id);expect(q.bet).not.toBe(old.bet);expect(q.bet).toBeGreaterThanOrEqual(30);expect(q.bet).toBeLessThanOrEqual(985);expect(q.bet%10).toBe(5);seen.push(q.item.id);}
+  while(seen.length<MULTIPLIER_ITEMS.length){const old=q;q=nextMultiplierQuestion(q,MULTIPLIER_ITEMS.map(i=>i.id).filter(id=>!seen.includes(id)));expect(seen).not.toContain(q.item.id);expect(q.bet).not.toBe(old.bet);expect(q.bet).toBeGreaterThanOrEqual(15);expect(q.bet).toBeLessThanOrEqual(100);expect(q.bet%5).toBe(0);seen.push(q.item.id);}
  });
  it('shows genuinely matching random hands for every single and compound combination',()=>{
   for(const item of MULTIPLIER_ITEMS)for(let i=0;i<100;i++){
@@ -84,6 +84,17 @@ describe('Adaptive trap mode',()=>{
   }}
  });
  function seeded(seed:number){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+ it('favours uneven bets while retaining the full range',()=>{
+  for(const hardBet of [false,true]){
+   const q=nextMultiplierQuestion();
+   const draw=(rng:()=>number)=>changeStake({...q,bet:0},'bet',{hardBet},[],rng).bet;
+   expect(draw(()=>0)).toBe(hardBet?105:15);
+   expect(draw(()=>1-Number.EPSILON)).toBe(hardBet?985:100);
+   const rng=seeded(271);
+   const bets=Array.from({length:1000},()=>draw(rng));
+   expect(bets.filter(bet=>bet%10===5 && bet%25!==0).length).toBeGreaterThan(600);
+  }
+ });
  function attempt(expected:string,answer=expected,trap='mixed',kind:'bet'|'bonus'='bet'){
   return {style:'traps' as const,kind,trap,expected,answer,coefficient:5,enteredCoefficient:5,profit:100,enteredProfit:100};
  }
@@ -172,19 +183,19 @@ describe('Independent BET and side BONUS variations',()=>{
  });
  it('uses the best hand only and the 30% six-card table',()=>{
   const q=withBetBonus(question,[],()=>0);
-  expect(q.bonus).toEqual({stake:15,mode:'reduced',coefficient:300,profit:4500});
+  expect(q.bonus).toEqual({stake:5,mode:'reduced',coefficient:300,profit:1500});
   expect(gradeMultiplier(q,'150','7500').payoutCorrect).toBe(true);
   expect(gradeBetBonus(q,'').correct).toBe(false);
   expect(gradeBetBonus(q,'5000').correct).toBe(false);
-  expect(gradeBetBonus(q,'4500')).toEqual({expected:4500,required:true,correct:true});
+  expect(gradeBetBonus(q,'1500')).toEqual({expected:1500,required:true,correct:true});
  });
  it('generates no bonus, full bonus and exchanged/cancelled bonus',()=>{
   const straight=MULTIPLIER_ITEMS.find(i=>i.id==='straight')!;
   const q={item:straight,bet:50,cards:straight.example.split(' ')};
   expect(withBetBonus(q,[],()=>.99).bonus).toEqual({stake:0,mode:'none',coefficient:0,profit:0});
-  expect(withBetBonus(q,[],()=>0).bonus).toEqual({stake:15,mode:'full',coefficient:25,profit:375});
+  expect(withBetBonus(q,[],()=>0).bonus).toEqual({stake:5,mode:'full',coefficient:25,profit:125});
   const values=[0,.99,0];const exchanged=withBetBonus(q,[],()=>values.shift()??0);
-  expect(exchanged.bonus).toEqual({stake:15,mode:'exchange',coefficient:0,profit:0});
+  expect(exchanged.bonus).toEqual({stake:5,mode:'exchange',coefficient:0,profit:0});
   expect(gradeBetBonus(exchanged,'')).toEqual({expected:0,required:false,correct:true});
   expect(gradeBonusMultiplier(exchanged,'')).toEqual({expected:0,required:false,correct:true});
   expect(gradeBetBonus(exchanged,'0').correct).toBe(true);
@@ -210,12 +221,39 @@ describe('Independent BET and side BONUS variations',()=>{
 });
 
 describe('Combined BET + BONUS with independent bonus multiplier',()=>{
- it('always attaches a positive bonus in combined normal and adaptive rounds',()=>{
-  for(let i=0;i<100;i++){
-   const a=nextMultiplierQuestion(undefined,undefined,Math.random,true);
-   const b=nextTrapQuestion('bet',[],undefined,Math.random,true);
-   for(const q of [a,b]){expect(q.bonus!.stake%10).toBe(5);expect(q.bonus!.stake).toBeLessThanOrEqual(95);expect(q.bonus!.profit%5).toBe(0);}
-  }
+ for(const hardBet of [false,true])for(const hardBonus of [false,true]){
+  it('keeps stakes independent in normal and adaptive rounds, hard BET '+hardBet+', hard BONUS '+hardBonus,()=>{
+   const settings={hardBet,hardBonus};
+   const checkBonus=(value:number)=>{
+    expect(value%5).toBe(0);
+    expect(value).toBeGreaterThanOrEqual(hardBonus?30:5);
+    expect(value).toBeLessThanOrEqual(hardBonus?95:25);
+   };
+   for(let i=0;i<50;i++){
+    const a=nextMultiplierQuestion(undefined,undefined,Math.random,true,settings);
+    const b=nextTrapQuestion('bet',[],undefined,Math.random,true,settings);
+    for(const q of [a,b]){
+     expect(q.bet%5).toBe(0);
+     expect(q.bet).toBeGreaterThanOrEqual(hardBet?105:15);
+     expect(q.bet).toBeLessThanOrEqual(hardBet?985:100);
+     checkBonus(q.bonus!.stake);
+     expect(q.bonus!.profit).toBe(q.bonus!.stake*q.bonus!.coefficient);
+    }
+    checkBonus(nextBonusQuestion(undefined,Math.random,settings).bet);
+    checkBonus(nextTrapQuestion('bonus',[],undefined,Math.random,false,settings).bet);
+   }
+  });
+ }
+ it('changes only the selected amount, preserving cards, bonus rules and original record',()=>{
+  const item=MULTIPLIER_ITEMS.find(i=>i.id==='royal-straight-flush')!;
+  const q=withBetBonus({item,bet:50,cards:item.example.split(' ')},[],()=>0,true);
+  const highBet=changeStake(q,'bet',{hardBet:true},[],()=>0);
+  expect(highBet).toEqual({...q,bet:105});
+  const highBoth=changeStake(highBet,'bonus',{hardBonus:true},[],()=>0);
+  expect(highBoth).toEqual({...highBet,bonus:{...q.bonus,stake:30,profit:9000}});
+  expect(changeStake(highBoth,'bet',{},[],()=>0).bet).toBe(15);
+  expect(changeStake(highBoth,'bonus',{},[],()=>0).bonus).toEqual(q.bonus);
+  expect(q.bonus?.profit).toBe(1500);
  });
  it('checks the bonus coefficient separately from the payout and legacy records',()=>{
   const item=MULTIPLIER_ITEMS.find(i=>i.id==='royal-straight-flush')!;
