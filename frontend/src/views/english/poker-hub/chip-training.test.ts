@@ -1,21 +1,12 @@
-import { expect,it } from 'vitest';
+import { expect,it,vi } from 'vitest';
 import { deal, nextTask, type Attempt } from './chip-training';
 import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { splitAmount,summary,values } from '../russian-poker/profit-chips';
 
-it('only uses Russian poker hands and real chips, including after repeated errors',()=>{
-  const rates=new Set(MULTIPLIER_ITEMS.map(item=>item.coefficient));
-  const history:Attempt[]=[];
-  for(let i=0;i<500;i++){
-    const task=nextTask(history);
-    expect(rates.has(task.rate)).toBe(true);
-    expect(task.stake%10).toBe(5);
-    expect(history.slice(0,24).some(a=>a.stake===task.stake)).toBe(false);
-    const total=task.rate*task.stake;
-    expect(total).toBeLessThanOrEqual(5000);
-    expect(summary(splitAmount(total)).dollars).toBe(total);
-    history.unshift({...task,payout:i%3===0});
-  }
+it('defaults to medium even with an empty history',()=>{
+  const {stake}=nextTask([]);
+  expect(stake).toBeGreaterThanOrEqual(50);
+  expect(stake).toBeLessThanOrEqual(150);
 });
 
 it('counts only table denominations, up to 20 chips per stack',()=>{
@@ -27,35 +18,50 @@ it('counts only table denominations, up to 20 chips per stack',()=>{
 });
 
 for(const level of ['easy','medium','hard'] as const) {
+  const [min,max,cooldown]={easy:[5,50,7],medium:[50,150,14],hard:[150,500,24]}[level];
+
+  it('includes both ends of the '+level+' range',()=>{
+    const rng=vi.spyOn(Math,'random');
+    try {
+      rng.mockReturnValue(0);
+      expect(nextTask([],level).stake).toBe(min);
+      rng.mockReturnValue(1-Number.EPSILON);
+      expect(nextTask([],level).stake).toBe(max);
+    } finally {
+      rng.mockRestore();
+    }
+  });
+
   it('keeps varied $5 stakes, table odds and valid payouts on '+level,()=>{
     const history:Attempt[]=[];
     const rates=new Set(MULTIPLIER_ITEMS.map(item=>item.coefficient));
     const stakes=new Set<number>();
     for(let i=0;i<500;i++) {
       const {stake,rate}=nextTask(history,level);
-      if(level!=='easy') expect(stake%10).toBe(5);
+      expect(stake%5).toBe(0);
+      expect(stake).toBeGreaterThanOrEqual(min);
+      expect(stake).toBeLessThanOrEqual(max);
       expect(rates.has(rate)).toBe(true);
       expect(stake*rate).toBeLessThanOrEqual(5000);
       expect(summary(splitAmount(stake*rate)).dollars).toBe(stake*rate);
-      expect(history.slice(0,level==='easy'?7:24).some(a=>a.stake===stake)).toBe(false);
+      expect(history.slice(0,cooldown).some(a=>a.stake===stake)).toBe(false);
       if(level==='easy') {
-        expect(stake%5).toBe(0);
-        expect(stake).toBeGreaterThanOrEqual(5);
-        expect(stake).toBeLessThanOrEqual(50);
         expect(rate).toBeGreaterThanOrEqual(2);
         expect(rate).toBeLessThanOrEqual(9);
       }
       if(level==='hard') {
-        expect(stake).toBeGreaterThanOrEqual(315);
-        expect(stake%25).not.toBe(0);
-        expect((stake%10)*rate).toBeGreaterThanOrEqual(10);
-        expect((stake%100)*rate).toBeGreaterThanOrEqual(100);
+        expect(rate).toBeGreaterThan(1);
+        expect(rate%10).not.toBe(0);
+        if(stake%10===5 && stake%100>=15) {
+          expect((stake%10)*rate).toBeGreaterThanOrEqual(10);
+          expect((stake%100)*rate).toBeGreaterThanOrEqual(100);
+        }
       }
       stakes.add(stake);
       history.unshift({stake,rate,payout:i%2===0});
     }
-    if(level==='easy') expect(stakes).toEqual(new Set([5,10,15,20,25,30,35,40,45,50]));
-    else expect(stakes.size).toBeGreaterThanOrEqual(25);
+    expect(stakes.size).toBeGreaterThan(cooldown);
+    expect([...stakes].some(n=>n%10===5)).toBe(true);
   });
 
   it('varies the number of stacks on '+level,()=>{

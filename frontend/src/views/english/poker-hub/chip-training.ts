@@ -1,6 +1,6 @@
 import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { OTIUM } from '../russian-poker/otium';
-import { drawStake, mainAmounts } from './stakes';
+import { drawStake } from './stakes';
 
 export const levels = { easy: 'Лёгкий', medium: 'Средний', hard: 'Сложный' };
 export type Level = keyof typeof levels;
@@ -21,13 +21,16 @@ export function deal(level:Level='medium') {
 }
 
 const available=[...new Set(MULTIPLIER_ITEMS.map(item=>item.coefficient))];
+function stakes(min:number,max:number) {
+  return Array.from({length:(max-min)/5+1},(_,i)=>min+i*5);
+}
+
 const pools = {
-  easy: [5,10,15,20,25,30,35,40,45,50],
-  medium: [15,25,...mainAmounts.filter(n=>n<=685)],
-  hard: mainAmounts.filter(n=>n>=315 && n%25!==0 && hardRates(n).length>0),
+  easy: stakes(5,50),
+  medium: stakes(50,150),
+  hard: stakes(150,500),
 };
 
-// Both the units and tens must carry, with the same table odds and payout cap.
 function twoCarries(stake:number,rate:number) {
   const units=(stake%10)*rate;
   const tens=(Math.floor(stake/10)%10)*rate+Math.floor(units/10);
@@ -35,20 +38,19 @@ function twoCarries(stake:number,rate:number) {
 }
 
 function hardRates(stake:number) {
-  return available.filter(r=>r*stake<=OTIUM.maxPayout && r%10!==0 && twoCarries(stake,r));
+  const legal=available.filter(r=>r*stake<=OTIUM.maxPayout && r>1 && r%10!==0);
+  const carries=legal.filter(r=>twoCarries(stake,r));
+  // Some bets (e.g. 150 or 205) cannot carry in both columns.
+  return carries.length?carries:legal;
 }
 
 export function nextTask(history:Attempt[],level:Level='medium'):Task {
   const pool=pools[level];
   const recent=history.slice(0,60);
   const start=recent.length===0;
-  const candidates=start && level!=='easy'?pool.filter(n=>n>=135 && n%25!==0):pool;
-  const stake=drawStake(candidates,'chips',recent.map(a=>({stake:a.stake,wrong:!a.payout})));
+  const stake=drawStake(pool,'chips',recent.map(a=>({stake:a.stake,wrong:!a.payout})));
   const possible=level==='hard'?hardRates(stake):available.filter(r=>
     r*stake<=OTIUM.maxPayout && (level!=='easy' || (r>=2 && r<=9)));
-  // Only the mixed (medium) drill reserves small bets for high-paying hands.
-  if(level==='medium' && stake<35)return {stake,rate:Math.max(...possible)};
-  if(level==='medium' && stake<50)return {stake,rate:pick(possible.filter(r=>r>=50))};
   const different=possible.filter(r=>r!==recent[0]?.rate);
   const options=different.length?different:possible;
   const weak=options.filter(r=>{
