@@ -1,4 +1,5 @@
 'use client';
+import { TrainingActions } from '../poker-dealer/TrainingActions';
 import { useDealerHeader } from '../poker-hub/useDealerHeader';
 import { ProfitChips } from './ProfitChips';
 import { splitAmount, summary, type Stack } from './profit-chips';
@@ -207,7 +208,6 @@ export function MultiplierPractice({history,onSave,replay,locale='en',combinedOn
      {betMode&&<div className={s.bonusField+' '+s.numericField}><span className={s.fieldLabel}>{t("Bonus profit")} <small>{sideBonus.required?t("BONUS only"):inactiveBonusLabel}</small></span><div className={s.field} data-profit data-correct={checked&&sideBonus.required?sideBonus.correct:undefined}><input aria-label={t("Bonus profit")} inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={sideBonus.required?bonusInput:'0'} disabled={checked||!sideBonus.required} onChange={e=>setBonusInput(e.target.value.replace(/\D/g,'').slice(0,7))} placeholder="0"/><button type="button" className={s.fieldTap} disabled={checked||!sideBonus.required} data-empty={!bonusInput} aria-label={t('Bonus profit')+': '+(bonusInput||'0')} onClick={e=>openEntry('bonus',e.currentTarget)}>{bonusInput||'0'}</button><span>{chipMode?"$":t("chips")}</span></div></div>}
     </div>
     {numberPad}
-    {!fullscreen&&<div className={s.actions}>{actionButton}</div>}
     {checked&&<div className={s.feedback} data-correct={allCorrect} aria-live="polite"><strong>{allCorrect?t("Correct"):t("Review your answers")}</strong><span>{q.bet} × {q.item.coefficient} = {grade.expected}</span>{betMode&&q.bonus&&q.bonus.stake>0&&!bonusMultiplier.correct&&<small className={s.bonusFeedback} data-correct={false}>{t("Bonus multiplier")}: {bonusCoefficient} → {bonusMultiplier.expected}</small>}{betMode&&q.bonus&&q.bonus.stake>0&&<small className={s.bonusFeedback} data-correct={sideBonus.correct}>BONUS: {q.bonus.stake} × {q.bonus.coefficient} = {sideBonus.expected}{q.bonus.mode==='exchange'?' · '+t('Exchange · cancelled'):''}</small>}{q.trap&&<small>{t("Trap type:")} {trap(q.trap)}{!handCorrect?' · '+t('Your answer:')+' '+name(hand||'unanswered'):''}</small>}</div>}
     {explanation&&<div className={s.mathHelp}><strong>{t("Mental calculation")}</strong><p>{explanation.method}</p><ol>{explanation.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}
     {bonusExplanation&&<div className={s.mathHelp}><strong>{t("Calculate BONUS")}</strong><p>{bonusExplanation.method}</p><ol>{bonusExplanation.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}
@@ -215,7 +215,8 @@ export function MultiplierPractice({history,onSave,replay,locale='en',combinedOn
    </section>
    <aside className={s.guide}>{reference}</aside>
   </div>
-  {fullscreen&&<div className={s.actions}>{actionButton}</div>}
+  {fullscreen ? <div className={s.actions}>{actionButton}</div> :
+    <TrainingActions className={s.actions}>{actionButton}</TrainingActions>}
  </form>;
  const title=<><div className={s.eyebrow}><span className={s.modeCaption}>OTIUM · {modeTitle} {t('PRACTICE')}{combinedOnly && ' · '+t('Adaptive traps')}</span> <span>{correct}/{attempts}</span></div><h2>{t("Multiplier & payout")}</h2></>;
  if(embedded) return <div className={s.inline}>

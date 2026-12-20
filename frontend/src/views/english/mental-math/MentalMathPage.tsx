@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { TrainingActions } from '../poker-dealer/TrainingActions';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, AudioLines, Check, Clock3, Mic, RotateCcw, Square, Target, Volume2, X } from 'lucide-react';
 import { canUseWhisper, WhisperRecognition } from '../dealer/practice/whisper';
 import { checkAnswer, englishNumber, LEVELS, makeRound, MODES, summarize, type Difficulty, type Mode, type Result, type RoundSummary, type Task } from './model';
@@ -120,6 +121,7 @@ function Round({ session, onFinish, onExit, onRetry }: {
   onExit: () => void;
   onRetry: (tasks?: Task[]) => void;
 }) {
+  const formId = useId();
   const { tasks, settings } = session;
   const [results, setResults] = useState<Result[]>([]);
   const [index, setIndex] = useState(0);
@@ -300,9 +302,9 @@ function Round({ session, onFinish, onExit, onRetry }: {
         <div className={styles.solution}>{task.answer} <span>· {englishNumber(task.answer)}</span></div>
         {task.expression !== String(task.answer) && <p>{task.expression} = {task.answer}</p>}
         {!feedback.correct && feedback.input && <p>Твой ответ: {feedback.input}</p>}
-        <div className={styles.actions}><button className={styles.secondary} onClick={() => play(englishNumber(task.answer))}><Volume2 size={18} /> Озвучить ответ</button>
-          <button ref={nextRef} className={styles.primary} onClick={next}>{index + 1 === tasks.length ? 'Результат' : 'Далее'} <ArrowRight size={18} /></button></div>
-      </div> : <form className={styles.response} onSubmit={submit}>
+        <TrainingActions><button className={styles.secondary} onClick={() => play(englishNumber(task.answer))}><Volume2 size={18} /> Озвучить ответ</button>
+          <button ref={nextRef} className={styles.primary} onClick={next}>{index + 1 === tasks.length ? 'Результат' : 'Далее'} <ArrowRight size={18} /></button></TrainingActions>
+      </div> : <form id={formId} className={styles.response} onSubmit={submit}>
         <label htmlFor="mental-answer">Твой ответ {englishAnswer ? 'на английском' : ''}</label>
         <div className={styles.answerRow}>
           <input id="mental-answer" ref={inputRef} value={answer} autoComplete="off" autoCapitalize="off" spellCheck={false}
@@ -311,10 +313,10 @@ function Round({ session, onFinish, onExit, onRetry }: {
           {micAvailable && <button className={styles.secondary} type="button" onClick={record} aria-label={recording === 'idle' ? 'Ответить голосом' : 'Остановить запись'}
             aria-pressed={recording !== 'idle'}>{recording === 'idle' ? <Mic size={20} /> : <Square size={18} />} {recording === 'idle' ? 'Голос' : recording === 'processing' ? 'Отмена' : 'Стоп'}</button>}
         </div>
-        <div className={styles.actions}>
+        <TrainingActions>
           <button className={styles.secondary} type="button" onClick={() => submit(undefined, true)}>Пропустить</button>
-          <button className={styles.primary} type="submit" disabled={!answer.trim() || recording !== 'idle'}>Проверить <ArrowRight size={18} /></button>
-        </div>
+          <button className={styles.primary} type="submit" form={formId} disabled={!answer.trim() || recording !== 'idle'}>Проверить <ArrowRight size={18} /></button>
+        </TrainingActions>
       </form>}
       <p className={styles.notice} role="status">{notice}</p>
     </div>

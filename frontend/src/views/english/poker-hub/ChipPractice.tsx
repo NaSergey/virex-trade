@@ -1,5 +1,7 @@
 import { useTrainingStats } from './useTrainingStats';
-import { useRef, useState } from 'react';
+import { TrainingActions } from '../poker-dealer/TrainingActions';
+import action from '../poker-dealer/poker-dealer.module.css';
+import { useId, useRef, useState } from 'react';
 import { handName } from '../russian-poker/model';
 import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { deal, levels, nextTask, readAttempts, type Level } from './chip-training';
@@ -21,6 +23,7 @@ function CountStacks({storageKey,level,onLevel}:Props) {
   const [groups, setGroups] = useState(()=>deal(level));
   const [answer, setAnswer] = useState('');
   const [checked, setChecked] = useState(false);
+  const formId=useId();
   const input = useRef<HTMLInputElement>(null);
   const total = groups.reduce((sum, group) => sum + group.value * group.count, 0);
   return <section className={s.practice}>
@@ -30,7 +33,7 @@ function CountStacks({storageKey,level,onLevel}:Props) {
       <LevelSelect level={level} onLevel={onLevel}/>
     </div>
     <Table stacks={groups}/>
-    <form onSubmit={event => {
+    <form id={formId} onSubmit={event => {
       event.preventDefault();
       if (!checked) {
         const expression=groups.map(g=>g.count+' × '+g.value).join(' + ');
@@ -50,13 +53,14 @@ function CountStacks({storageKey,level,onLevel}:Props) {
       <label htmlFor="chip-total">Общая сумма фишек</label>
       <input id="chip-total" ref={input} inputMode="numeric" required pattern="[0-9]+"
         readOnly={checked} value={answer} onChange={event => setAnswer(event.target.value)}/>
-      <button type="submit">{checked ? 'Следующее задание' : 'Проверить'}</button>
     </form>
     <p role="status">{checked && <>
       <strong>{Number(answer)<total?'Сумма занижена на ':'Сумма завышена на '}{Math.abs(total-Number(answer))}. Правильная сумма — {total}.</strong>
       <br/>{groups.map(g => g.count + ' × ' + g.value).join(' + ')} = {total}
     </>}</p>
-
+    <TrainingActions>
+      <button className={action.primary} type="submit" form={formId}>{checked ? 'Следующее задание' : 'Проверить'}</button>
+    </TrainingActions>
   </section>;
 }
 
@@ -154,12 +158,14 @@ function Payout({storageKey,level,onLevel}:Props) {
     <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
       <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
     </fieldset>
-    <button disabled={!checked && !count} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
     {checked && <div role="status" className={s.result}>
       <p>✗ Выложено {given}. {given<total?'Не хватает ':'Переплата '}{Math.abs(total-given)}. {stake} × {rate} = {total}</p>
     </div>}
     {!!count && <Table stacks={stacks}/>}
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
     {stats.panel}
+    <TrainingActions>
+      <button className={action.primary} type="button" disabled={!checked && !count} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
+    </TrainingActions>
   </section>;
 }

@@ -186,7 +186,11 @@ button.winnerCheck[data-selected=true] { border-color: #429f70; background: rgba
   background: var(--ground); color: var(--ink); border-top: 1px solid var(--hair-2);
   padding: 6px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
-.dockInner { display: grid; gap: 4px; width: 100%; max-width: 640px; margin-inline: auto; }
+.actionDock[data-raised] { padding-bottom: 6px; }
+.dockInner > button { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.dockInner > .primary:not(:only-child) { width: auto; }
+.dockInner > button:disabled { opacity: .5; cursor: default; }
+.dockInner { display: flex; gap: 6px; width: 100%; max-width: 640px; margin-inline: auto; }
 .dockButton { display: flex; flex-direction: column; gap: 2px; min-height: 56px; line-height: 1.2; text-align: center; }
 .dockResult { font-size: 1rem; font-weight: 700; }
 .dockResult[data-result=success] { color: #166534; }
