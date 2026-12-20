@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { sections, currentSection, findItems } from './admin-sections';
+import {
+  sections,
+  currentSection,
+  findItems,
+  quickLinks,
+} from './admin-sections';
 
 it('has a unique destination and a matching heading for every menu item', () => {
   const entries = sections.flatMap((section) => section.items);
@@ -20,4 +25,13 @@ it('finds exercises and reports across groups without requiring ё', () => {
   expect(currentSection('/english/test', null).section.title).toBe(
     'Английский',
   );
+});
+
+it('shows up to four distinct shortcuts, placing saved choices first', () => {
+  const items = sections.flatMap((section) => section.items);
+  const choice = items.find((d) => d.href === '/users')!;
+  const links = quickLinks([choice, choice]);
+  expect(links[0].item).toBe(choice);
+  expect(new Set(links.map((link) => link.item.href)).size).toBe(4);
+  expect(quickLinks(items).map((link) => link.item)).toEqual(items.slice(0, 4));
 });
