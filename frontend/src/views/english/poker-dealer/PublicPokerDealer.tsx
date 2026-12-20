@@ -1,5 +1,6 @@
 'use client';
 
+import { TrainingActions } from './TrainingActions';
 import { GameScreen } from '../poker-hub/GameScreen';
 import { useDealerVisits, countRound } from './useDealerVisits';
 import { useEffect, useRef, useState } from 'react';
@@ -251,9 +252,9 @@ function Round({ deal, startedAt, focus, c, showTimer, onToggleTimer, onSave, on
     {!checked && (voice || voiceFailed) && <p className={s.muted} role="status">{c.t(voice ? 'listening' : 'voiceError')}</p>}
     {checked && <details className={s.announcement}><summary>{c.t('announce')}</summary>{pots.map((pot,i)=><p key={i} lang="en">{i ? 'Side pot '+i : 'Main pot'}: {pot.winners.length === 1 ? 'Player '+pot.winners[0]+' wins with '+HANDS.find(h=>h.id===ranked.find(r=>r.id===pot.winners[0])!.hand)!.en.toLowerCase()+'.' : 'Players '+pot.winners.join(', ')+' split the pot.'}</p>)}</details>}
     {attempted && !checked && missing.length > 0 && <div className={s.submitProblems} role="alert">{missing.map(message=><p key={String(message)}>{message}</p>)}</div>}
-    <div className={s.dockSpace}/><div className={s.actionDock}><div className={s.dockInner}><button type="button" className={s.primary+' '+s.dockButton} onClick={submit} disabled={!!voice}>
+    <TrainingActions><button type="button" className={s.primary+' '+s.dockButton} onClick={submit} disabled={!!voice}>
       {checked && <strong className={s.dockResult} data-result={perfect ? 'success' : 'error'}>{c.t(perfect ? 'perfect' : 'wrong')}</strong>}{c.t(checked ? 'next' : 'check')}
       {!checked && <small>{c.t('winners')}: {(winners[0] ?? []).join(', ') || '—'}</small>}
-    </button></div></div>
+    </button></TrainingActions>
   </>;
 }

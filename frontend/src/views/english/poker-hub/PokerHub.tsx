@@ -1,6 +1,8 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { TrainingActions } from '../poker-dealer/TrainingActions';
+import action from '../poker-dealer/poker-dealer.module.css';
+import { Suspense, useId, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTrainingStats } from './useTrainingStats';
 import { GameScreen } from './GameScreen';
@@ -108,6 +110,7 @@ function Editor({game,rows,save,markDirty}:{markDirty:()=>void;game:Game;rows:Ro
 }
 
 function Practice({game,rows,custom,storageKey}:{storageKey:string;game:Game;rows:Row[];custom:boolean}) {
+  const formId=useId();
   const results=useTrainingStats(storageKey,game+'.rates',games[game]+' · коэффициенты');
   const [q,setQ] = useState(()=>question(rows));
   const [checked,setChecked] = useState(false);
@@ -120,7 +123,7 @@ function Practice({game,rows,custom,storageKey}:{storageKey:string;game:Game;row
   ]);
   const matches = (label:string,value:number)=>Number(inputs[label]?.replace(',','.'))===value;
   const perfect = hand===q.row.id && fields.every(f=>matches(f.label,f.value));
-  return <form className={s.editor} onSubmit={e=>{
+  return <form id={formId} className={s.editor} onSubmit={e=>{
     e.preventDefault();
     if (checked) return;
     setChecked(true);
@@ -143,12 +146,13 @@ function Practice({game,rows,custom,storageKey}:{storageKey:string;game:Game;row
           onChange={e=>setInputs({...inputs,[label]:e.target.value})}/>
         {checked && <strong data-error={!matches(label,value)}>{matches(label,value)?'✓':'✗'} {value}</strong>}
       </label>)}</div>
-    {checked ? <>
-      <strong role="status">{perfect?'Всё верно':'Есть ошибки'} · {q.row.name}</strong>
-      <button type="button" onClick={()=>{
-        results.restart();setQ(question(rows,q.row));setHand('');setInputs({});setChecked(false);
-      }}>Следующая раздача</button>
-    </> : <button>Проверить</button>}
+    {checked && <strong role="status">{perfect?'Всё верно':'Есть ошибки'} · {q.row.name}</strong>}
     <p>Без ошибок за сессию · {stats.perfect}/{stats.total}</p>
+    <TrainingActions>
+      {checked ? <button className={action.primary} type="button" onClick={()=>{
+        results.restart();setQ(question(rows,q.row));setHand('');setInputs({});setChecked(false);
+      }}>Следующая раздача</button> :
+        <button className={action.primary} type="submit" form={formId}>Проверить</button>}
+    </TrainingActions>
   </form>;
 }

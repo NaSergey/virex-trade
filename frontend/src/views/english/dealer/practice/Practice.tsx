@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { TrainingActions } from '../../poker-dealer/TrainingActions';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Mic, Square, Volume2 } from 'lucide-react';
 import { announcement, calculation, chipColors, course, courseTask, display, displayAnswer, displayNumber, parseAnswer, questions } from './model';
 import { canUseWhisper, WhisperRecognition } from './whisper';
@@ -73,6 +74,7 @@ function speechRecognition() {
 }
 
 export function DealerPractice() {
+  const formId = useId();
   const [task, setTask] = useState<Task | null>(null);
   const [position, setPosition] = useState<Position>(firstPosition);
   const [progress, setProgress] = useState<Progress>(emptyProgress);
@@ -345,7 +347,7 @@ export function DealerPractice() {
                   {feedback.lines.map((line: string) => <li key={line}>{line}</li>)}
                 </ul>}
                 {blockFinished && <p className={styles.blockDone}>Блок завершён</p>}
-                <div className={styles.actions}>
+                <TrainingActions>
                   <button
                     type="button"
                     className={styles.primary}
@@ -361,10 +363,10 @@ export function DealerPractice() {
                       Повторить блок
                     </button>
                   )}
-                </div>
+                </TrainingActions>
               </section>
             ) : (
-              <form onSubmit={submit}>
+              <form id={formId} onSubmit={submit}>
                 <label className={styles.label} htmlFor="dealer-answer">Ответ по-английски</label>
                 <div className={styles.inputRow}>
                   <input
@@ -407,10 +409,10 @@ export function DealerPractice() {
                   </div>
                 )}
                 {!canRecord && <p className={styles.notice}>В этом браузере доступен ввод с клавиатуры.</p>}
-                <div className={styles.actions}>
-                  <button className={styles.primary} type="submit" disabled={listening}>Проверить</button>
+                <TrainingActions>
+                  <button className={styles.primary} form={formId} type="submit" disabled={listening}>Проверить</button>
                   <button className={styles.secondary} type="button" onClick={() => finish(true)}>Показать ответ</button>
-                </div>
+                </TrainingActions>
               </form>
             )}
             <p id="dealer-notice" className={styles.notice} role="status">{notice}</p>

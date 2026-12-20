@@ -1,7 +1,8 @@
 'use client';
 
 import { useTrainingStats } from '../poker-hub/useTrainingStats';
-import { useState } from 'react';
+import { TrainingActions } from '../poker-dealer/TrainingActions';
+import { useId, useState } from 'react';
 import { Spade } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import rules from '../dealer/practice/rules.js';
@@ -37,6 +38,7 @@ function Guide({rows}:Props) {
 }
 
 function Trainer({rows,account}:Props & {account:string}) {
+  const formId=useId();
   const results=useTrainingStats(account,'ultimate.showdown','Ультимейт · вскрытие');
   const [round, setRound] = useState(deal);
   const [answers, setAnswers] = useState<Record<string,string>>({});
@@ -58,7 +60,7 @@ function Trainer({rows,account}:Props & {account:string}) {
     setChecked(false);
     setAnswers({});
   }
-  return <form className={css.practice} onSubmit={e => {
+  return <form id={formId} className={css.practice} onSubmit={e => {
     e.preventDefault();
     if (checked) return;
     results.record(handName(player.hand).ru+' · '+(result==='win'?outcomes.win:result==='lose'?outcomes.lose:outcomes.tie),[
@@ -97,16 +99,20 @@ function Trainer({rows,account}:Props & {account:string}) {
         </small>}
       </label>)}
     </fieldset>
-    {!checked ? <button className={r.secondary}>Проверить</button> :
+    {checked &&
       <section className={r.panel} role="status">
         <h2>{correct ? 'Всё верно' : 'Есть ошибки'} · Выдать {lines.reduce((sum,l) => sum+l.total,0)}</h2>
         <p>Дилер · {handName(dealer.hand).ru} · {qualifies ? 'есть игра' : 'нет игры'}</p>
         <Cards cards={dealer.best}/>
         <p>Игрок · {handName(player.hand).ru}</p><Cards cards={player.best}/>
-        <button type="button" className={r.secondary} onClick={() => next(false)}>Следующая раздача</button>
-        <button type="button" className={r.secondary} onClick={() => next(true)}>Повторить раздачу</button>
       </section>}
     <Guide rows={rows}/>
+    <TrainingActions>
+      {checked ? <>
+        <button type="button" className={s.primary} onClick={() => next(false)}>Следующая раздача</button>
+        <button type="button" className={r.secondary} onClick={() => next(true)}>Повторить раздачу</button>
+      </> : <button className={s.primary} type="submit" form={formId}>Проверить</button>}
+    </TrainingActions>
   </form>;
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { TrainingActions } from './TrainingActions';
 import { useAuth } from '@/features/auth';
 import { usePokerHistory } from './use-poker-history';
 import * as Popover from '@radix-ui/react-popover';
@@ -103,42 +103,16 @@ function HandPicker({ playerId, value, disabled, onChange }: {
   </>;
 }
 
-const subscribeToBody = () => () => {};
-
 function ActionDock({ label, result, notice, onAction }: {
   label: string; result?: 'success' | 'error'; notice?: string; onAction: () => void;
 }) {
-  const body = useSyncExternalStore(subscribeToBody, () => document.body, () => null);
-  const panel = useRef<HTMLDivElement>(null);
-  const spacer = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const el = panel.current;
-    const space = spacer.current;
-    if (!el || !space) return;
-    const resize = () => { space.style.height = el.getBoundingClientRect().height + 'px'; };
-    resize();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(resize);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [body]);
-
-  return <>
-    <div ref={spacer} className={s.dockSpace} aria-hidden="true"/>
-    {body && createPortal(
-      <div ref={panel} className={s.actionDock}>
-        <div className={s.dockInner}>
-          <button type="button" className={s.primary + ' ' + s.dockButton} onClick={onAction}>
-            {result && <strong className={s.dockResult} data-result={result}>{result === 'success' ? 'Без ошибок' : 'Ошибка'}</strong>}
-            <span className={result ? s.dockNext : undefined}>{result && <RotateCcw size={13} aria-hidden="true"/>}{label}</span>
-            {!result && notice && <small className={s.dockNotice}>{notice}</small>}
-          </button>
-        </div>
-      </div>,
-      body,
-    )}
-  </>;
+  return <TrainingActions>
+    <button type="button" className={s.primary + ' ' + s.dockButton} onClick={onAction}>
+      {result && <strong className={s.dockResult} data-result={result}>{result === 'success' ? 'Без ошибок' : 'Ошибка'}</strong>}
+      <span className={result ? s.dockNext : undefined}>{result && <RotateCcw size={13} aria-hidden="true"/>}{label}</span>
+      {!result && notice && <small className={s.dockNotice}>{notice}</small>}
+    </button>
+  </TrainingActions>;
 }
 
 type VoiceTarget = { id: string; apply: (text: string) => boolean };
