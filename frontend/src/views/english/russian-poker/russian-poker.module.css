@@ -106,3 +106,8 @@
 .statsReset:disabled{opacity:.45;cursor:not-allowed}
 .statsFooter p{margin:0;font-size:.75rem;overflow-wrap:anywhere}
 @media(pointer:coarse){.statsReset{min-height:44px}}
+
+:global(html[data-dealer-expanded="immersive"]) .page > header,
+:global(html[data-dealer-expanded="immersive"]) .page > details {
+  display:none;
+}

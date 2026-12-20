@@ -39,3 +39,14 @@
 .screenBar button:active { opacity:.72; }
 .expanded { top:var(--dealer-header-height,0px); padding-top:6px; }
 .expanded .screenBar { padding:0; margin:0 0 6px; width:48px; margin-left:auto; }
+
+:global(html[data-dealer-expanded="immersive"]) .expanded {
+  top:0;
+  padding-top:max(4px,env(safe-area-inset-top));
+}
+:global(html[data-dealer-expanded="immersive"]) .screenBar {
+  position:absolute;
+  top:max(4px,env(safe-area-inset-top));
+  right:max(12px,env(safe-area-inset-right));
+  margin:0;
+}

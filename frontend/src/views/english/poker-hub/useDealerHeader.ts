@@ -1,12 +1,13 @@
 import { useLayoutEffect } from 'react';
 
-// All dealer fullscreen views must keep the site header visible and usable.
-export function useDealerHeader(active:boolean) {
+// Immersive games provide their exit control inside the game instead.
+export function useDealerHeader(active:boolean,immersive=false) {
   useLayoutEffect(()=>{
     if (!active) return;
     const root=document.documentElement;
+    root.setAttribute('data-dealer-expanded',immersive?'immersive':'');
+    if (immersive) return ()=>root.removeAttribute('data-dealer-expanded');
     const headers=document.querySelectorAll<HTMLElement>('[data-admin-header],[data-public-dealer-header]');
-    root.setAttribute('data-dealer-expanded','');
     const measure=()=>{
       const height=Math.max(0,...Array.from(headers,h=>h.offsetHeight));
       root.style.setProperty('--dealer-header-height',height+'px');
@@ -19,5 +20,5 @@ export function useDealerHeader(active:boolean) {
       root.removeAttribute('data-dealer-expanded');
       root.style.removeProperty('--dealer-header-height');
     };
-  },[active]);
+  },[active,immersive]);
 }

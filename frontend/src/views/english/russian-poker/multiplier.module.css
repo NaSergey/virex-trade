@@ -316,3 +316,17 @@
   .numberDifficulty label { min-height:32px; }
   .game { row-gap:5px; }
 }
+
+:global(html[data-dealer-expanded="immersive"]) .heading,
+:global(html[data-dealer-expanded="immersive"]) .instructions,
+:global(html[data-dealer-expanded="immersive"]) .guide {
+  display:none;
+}
+:global(html[data-dealer-expanded="immersive"]) .layout {
+  grid-template-columns:minmax(0,1fr);
+}
+:global(html[data-dealer-expanded="immersive"]) .numberDifficulty {
+  justify-content:flex-start;
+  min-height:44px;
+  padding-right:52px;
+}
