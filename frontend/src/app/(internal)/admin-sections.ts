@@ -138,3 +138,59 @@ export function findItems(section: Section, search: string) {
     return words.every((word) => text.includes(word));
   });
 }
+
+export const overview: Record<string, string> = {
+  Фишки: 'Выплата и подсчёт стопок',
+  Дилер: 'Покер, устный счёт и коэффициенты',
+  План: 'Сегодня, шаблон и отчёт',
+  Английский: 'Уроки, речь, карточки и тесты',
+  Аналитика: 'Пользователи и посещения дилера',
+  Трейдинг: 'Кошельки, стратегия и терминал',
+};
+
+const captions: Record<string, string> = {
+  '/english/insights': 'Разбор',
+  '/plan': 'План',
+  '/plan/template': 'Шаблон',
+  '/plan/settings': 'Настройки',
+  '/english': 'English',
+  '/english/mental-math': 'Счёт',
+  '/english/game': 'Дилер',
+  '/english/poker-dealer': 'Покер',
+  '/english/russian-poker': 'Русский',
+  '/english/ultimate-poker': 'Ультимейт',
+  '/english/poker-dealer?mode=pay': 'Выплата',
+  '/english/poker-dealer?mode=count': 'Стопки',
+  '/users': 'Люди',
+  '/users?mode=dealer': 'Визиты',
+  '/english/poker-dealer?mode=rates': 'Кф. покер',
+  '/english/russian-poker?mode=rates': 'Кф. рус.',
+  '/english/ultimate-poker?mode=rates': 'Кф. ульт.',
+  '/saved': 'Избранное',
+  '/english/test': 'Тест',
+  '/english/words': 'Словарь',
+};
+export function quickLinks(pinned: Destination[]) {
+  const defaults = [
+    '/plan',
+    '/english',
+    '/english/russian-poker',
+    '/english/poker-dealer?mode=pay',
+  ];
+  const order = Array.from(
+    new Set([...pinned.map((d) => d.href), ...defaults]),
+  );
+  return order
+    .flatMap((href) =>
+      sections.flatMap((group) =>
+        group.items
+          .filter((d) => d.href === href)
+          .map((item) => ({
+            item,
+            icon: group.icon,
+            caption: captions[href] ?? item.label,
+          })),
+      ),
+    )
+    .slice(0, 4);
+}

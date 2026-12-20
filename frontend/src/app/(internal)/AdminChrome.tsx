@@ -4,6 +4,9 @@ import { Suspense, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
+  ArrowLeft,
+  ChevronRight,
+  LayoutGrid,
   Bookmark,
   CircleUserRound,
   Menu,
@@ -22,7 +25,14 @@ import { Wrap } from '@/shared/ui/Wrap';
 import { usePersistentValue } from '@/shared/lib/storage/usePersistentValue';
 import { adminPath } from '@/shared/lib/utils/admin-host';
 import { setSoundOn, soundOn } from '@/views/english/game/sound';
-import { currentSection, findItems, sections } from './admin-sections';
+import {
+  currentSection,
+  findItems,
+  sections,
+  quickLinks,
+  overview,
+  type Section,
+} from './admin-sections';
 import s from './admin-chrome.module.css';
 
 const toLogin = (path: string) =>
@@ -59,6 +69,11 @@ const destinations = sections.flatMap((group) => group.items);
 const decode = (raw: string | null) => raw ?? '';
 const encode = (raw: string) => raw || null;
 
+function shortcutLabel(entry: (typeof destinations)[number]) {
+  if (entry.label !== 'Сегодня') return entry.label;
+  return entry.href === '/plan' ? 'План' : 'Английский';
+}
+
 function Navigation({ terminalHref }: { terminalHref: string }) {
   const path = adminPath(usePathname());
   const mode = useSearchParams().get('mode');
@@ -77,24 +92,40 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
     );
   const active = pinned.includes(item);
   const pinTitle = active ? 'Открепить страницу' : 'Закрепить страницу';
-  function pin() {
+  function pin(target: typeof item) {
     setStored(
-      (active ? pinned.filter((d) => d !== item) : [item, ...pinned])
+      (pinned.includes(target)
+        ? pinned.filter((d) => d !== target)
+        : [target, ...pinned]
+      )
         .map((d) => d.href)
         .join('|'),
     );
   }
+  const [chosen, choose] = useState<Section | null>(null);
+  const favorites: Section = {
+    title: 'Закреплённые',
+    icon: Bookmark,
+    items: pinned,
+  };
+  const selected = chosen?.title === favorites.title ? favorites : chosen;
   const [search, setSearch] = useState('');
   const [account, setAccount] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const matches = sections
+  const matches = (search.trim() ? sections : selected ? [selected] : [])
     .map((group) => ({
       group,
       items: findItems(group, search),
     }))
     .filter((row) => row.items.length);
-  function open(profile: boolean) {
+  function selectPage(group: Section | null) {
+    choose(group);
+    setSearch('');
+    if (list.current) list.current.scrollTop = 0;
+  }
+  function open(profile: boolean, group: Section | null = null) {
+    choose(group);
     setSearch('');
     setAccount(profile);
     dialog.current?.showModal();
@@ -120,12 +151,20 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
         <div className={'top-in ' + s.row}>
           <Button
             variant="none"
-            className={s.trigger}
+            className={s.icon}
             onClick={() => open(false)}
+            aria-label="Все разделы"
             aria-haspopup="dialog"
-            aria-label={'Все разделы. ' + section.title + ' · ' + item.label}
           >
             <Menu size={22} />
+          </Button>
+          <Button
+            variant="none"
+            className={s.trigger}
+            onClick={() => open(false, section)}
+            aria-haspopup="dialog"
+            aria-label={'Меню. ' + section.title + ' · ' + item.label}
+          >
             <span className={s.location}>
               <small className="lbl">{section.title}</small>
               <strong>{item.label}</strong>
@@ -135,7 +174,7 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
           <Button
             variant="none"
             className={s.icon}
-            onClick={pin}
+            onClick={() => pin(item)}
             title={pinTitle}
             aria-label={pinTitle}
             aria-pressed={active}
@@ -165,16 +204,35 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
                 onClick={leave}
                 aria-current={d === item ? 'page' : undefined}
               >
-                {d.label === 'Сегодня'
-                  ? d.href === '/plan'
-                    ? 'План'
-                    : 'Английский'
-                  : d.label}
+                {shortcutLabel(d)}
               </Link>
             ))}
           </nav>
         )}
       </header>
+      <nav className={'tabbar ' + s.quick} aria-label="Быстрый доступ">
+        {quickLinks(pinned).map(({ item: target, icon: Icon, caption }) => (
+          <Link
+            key={target.href}
+            href={target.href}
+            aria-label={target.label === 'Сегодня' ? caption : target.label}
+            prefetch={false}
+            onClick={leave}
+            aria-current={target === item ? 'page' : undefined}
+          >
+            <Icon size={19} />
+            <span>{caption}</span>
+          </Link>
+        ))}
+        <Button
+          variant="none"
+          onClick={() => open(false)}
+          aria-haspopup="dialog"
+        >
+          <LayoutGrid size={19} />
+          Все
+        </Button>
+      </nav>
       <dialog
         ref={dialog}
         className={s.dialog}
@@ -207,6 +265,18 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
                   placeholder="Найти раздел или упражнение"
                   aria-label="Поиск по меню"
                   value={search}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      matches.length === 1 &&
+                      matches[0].items.length === 1 &&
+                      search.trim() &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      list.current?.querySelector('a')?.click();
+                    }
+                  }}
                   onChange={(e) => {
                     setSearch(e.target.value);
                     if (list.current) list.current.scrollTop = 0;
@@ -219,7 +289,46 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
             <Account close={close} />
           ) : (
             <div className={s.items} ref={list}>
-              {!matches.length && <p role="status">Ничего не найдено</p>}
+              {!search.trim() &&
+                (selected ? (
+                  <Button
+                    variant="none"
+                    className={s.back}
+                    onClick={() => selectPage(null)}
+                  >
+                    <ArrowLeft size={17} />
+                    Все разделы
+                  </Button>
+                ) : (
+                  <nav aria-label="Все разделы">
+                    {[...(pinned.length ? [favorites] : []), ...sections].map(
+                      (group) => (
+                        <Button
+                          variant="none"
+                          key={group.title}
+                          className={s.section}
+                          onClick={() => selectPage(group)}
+                        >
+                          <group.icon size={19} />
+                          <span>
+                            {group.title}
+                            <span className="muted">
+                              {overview[group.title] ??
+                                pinned.map(shortcutLabel).join(' · ')}
+                            </span>
+                          </span>
+                          <ChevronRight size={16} />
+                        </Button>
+                      ),
+                    )}
+                  </nav>
+                ))}
+              {search.trim() && !matches.length && (
+                <p role="status">Ничего не найдено</p>
+              )}
+              {!search.trim() && selected === favorites && !pinned.length && (
+                <p>Нет закреплённых страниц</p>
+              )}
               {matches.map(({ group, items }) => (
                 <nav key={group.title} aria-label={group.title}>
                   <small className="lbl">
@@ -233,15 +342,37 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
                         <ArrowUpRight size={16} />
                       </a>
                     ) : (
-                      <Link
-                        key={entry.href}
-                        href={entry.href}
-                        prefetch={false}
-                        onClick={leave}
-                        aria-current={entry === item ? 'page' : undefined}
-                      >
-                        {entry.label}
-                      </Link>
+                      <div className={s.entry} key={entry.href}>
+                        <Link
+                          href={entry.href}
+                          prefetch={false}
+                          onClick={leave}
+                          aria-current={entry === item ? 'page' : undefined}
+                        >
+                          {group === favorites
+                            ? shortcutLabel(entry)
+                            : entry.label}
+                        </Link>
+                        <Button
+                          variant="none"
+                          className={s.save}
+                          aria-label={
+                            (pinned.includes(entry)
+                              ? 'Открепить '
+                              : 'Закрепить ') +
+                            shortcutLabel(entry)
+                          }
+                          aria-pressed={pinned.includes(entry)}
+                          onClick={() => pin(entry)}
+                        >
+                          <Bookmark
+                            size={17}
+                            fill={
+                              pinned.includes(entry) ? 'currentColor' : 'none'
+                            }
+                          />
+                        </Button>
+                      </div>
                     ),
                   )}
                 </nav>
