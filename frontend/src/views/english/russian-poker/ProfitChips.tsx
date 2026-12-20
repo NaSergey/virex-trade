@@ -22,7 +22,7 @@ export function ProfitChips({stack,onChange,locale,showTotal=true}:{showTotal?:b
           <button type="button" aria-label={t('Add chip')+' $'+value} disabled={dollars+value>9999999}
             onClick={()=>onChange(adjust(stack,value,1))}>
             <span><ChipStack amount={value} width={34} denominations={[value]}/>{money(value)}</span>
-            <span>× {n}<b>{money(n*value)}</b></span>
+            <span>× {n}{showTotal && <b>{money(n*value)}</b>}</span>
           </button>
           <button type="button" aria-label={t('Remove chip')+' $'+value} disabled={!n}
             onClick={()=>onChange(adjust(stack,value,-1))}>−</button>

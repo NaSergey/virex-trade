@@ -301,7 +301,7 @@
   .pins {
     display: none;
   }
-  :global(body):has(input:focus) .quick,
+  :global(body):has(input:focus:not([type="checkbox"])) .quick,
   :global(body):has(textarea:focus) .quick {
     display: none;
   }

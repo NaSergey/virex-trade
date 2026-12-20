@@ -112,6 +112,16 @@ export function ChipPractice({storageKey,payout}:{storageKey:string; payout:bool
 
 function Payout({storageKey,level,onLevel}:Props) {
   const stats=useTrainingStats(storageKey,'payout','Выплата фишками');
+  const hideKey=storageKey+'.chip-payout.hide-total';
+  const [hideTotal,setHideTotal]=useState(()=>{
+    try { return localStorage.getItem(hideKey)==='1'; }
+    catch { return false; }
+  });
+  function toggleTotal(hidden:boolean) {
+    setHideTotal(hidden);
+    try { localStorage.setItem(hideKey,hidden?'1':'0'); }
+    catch { /* Keep the selection for this session. */ }
+  }
   const hands = standard;
   const rates = [...new Set(hands.map(h=>h.rate).filter(n=>n>0 && Number.isInteger(n)))];
   const key = storageKey+'.chip-payout.'+JSON.stringify(hands);
@@ -152,7 +162,13 @@ function Payout({storageKey,level,onLevel}:Props) {
     <div className={s.score}>
       <h1>{stake} × {rate}</h1>
       <LevelSelect level={level} onLevel={onLevel}/>
-      <output className={s.total} aria-live="polite">Выложено <strong>${given.toLocaleString('en-US')}</strong></output>
+      <div className={s.total}>
+        <label>
+          <input type="checkbox" checked={hideTotal} onChange={e=>toggleTotal(e.target.checked)}/>
+          Скрыть сумму
+        </label>
+        {!hideTotal && <output aria-label="Выложено" aria-live="polite">${given.toLocaleString('en-US')}</output>}
+      </div>
     </div>
 
     <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
