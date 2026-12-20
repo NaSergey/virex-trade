@@ -25,3 +25,44 @@ it('counts only table denominations, up to 20 chips per stack',()=>{
     expect(group.count).toBeLessThanOrEqual(20);
   }
 });
+
+for(const level of ['easy','medium','hard'] as const) {
+  it('keeps varied $5 stakes, table odds and valid payouts on '+level,()=>{
+    const history:Attempt[]=[];
+    const rates=new Set(MULTIPLIER_ITEMS.map(item=>item.coefficient));
+    const stakes=new Set<number>();
+    for(let i=0;i<500;i++) {
+      const {stake,rate}=nextTask(history,level);
+      expect(stake%10).toBe(5);
+      expect(rates.has(rate)).toBe(true);
+      expect(stake*rate).toBeLessThanOrEqual(5000);
+      expect(summary(splitAmount(stake*rate)).dollars).toBe(stake*rate);
+      expect(history.slice(0,level==='easy'?14:24).some(a=>a.stake===stake)).toBe(false);
+      if(level==='easy') expect(stake).toBeLessThanOrEqual(295);
+      if(level==='hard') {
+        expect(stake).toBeGreaterThanOrEqual(315);
+        expect(stake%25).not.toBe(0);
+        expect((stake%10)*rate).toBeGreaterThanOrEqual(10);
+        expect((stake%100)*rate).toBeGreaterThanOrEqual(100);
+      }
+      stakes.add(stake);
+      history.unshift({stake,rate,payout:i%2===0});
+    }
+    expect(stakes.size).toBeGreaterThanOrEqual(level==='easy'?15:25);
+  });
+
+  it('varies the number of stacks on '+level,()=>{
+    const [min,max]={easy:[2,3],medium:[3,5],hard:[5,6]}[level];
+    for(let i=0;i<100;i++){
+      const stacks=deal(level);
+      expect(stacks.length).toBeGreaterThanOrEqual(min);
+      expect(stacks.length).toBeLessThanOrEqual(max);
+      expect(stacks.map(g=>g.value).slice(-2)).toEqual([25,5]);
+      for(const group of stacks){
+        expect(values).toContain(group.value);
+        expect(group.count).toBeGreaterThan(0);
+        expect(group.count).toBeLessThanOrEqual(20);
+      }
+    }
+  });
+}

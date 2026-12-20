@@ -2,13 +2,18 @@ import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { OTIUM } from '../russian-poker/otium';
 import { drawStake, mainAmounts } from './stakes';
 
+export const levels = { easy: 'Лёгкий', medium: 'Средний', hard: 'Сложный' };
+export type Level = keyof typeof levels;
+
 export type Task = {rate:number; stake:number};
 export type Attempt = Task & {payout:boolean};
 const pick = <T,>(pool:T[])=>pool[Math.floor(Math.random()*pool.length)];
 
-export function deal() {
+export function deal(level:Level='medium') {
   const pile=()=>pick([6,7,8,9,11,12,13,14,16,17,18,19]);
-  const high=pick([[100],[100,100],[500,100],[1000,500,100],[100,25],[500,100,25]]);
+  const high=level==='easy' ? pick([[],[100]]) :
+    level==='hard' ? pick([[1000,500,100],[500,100,25],[500,100,100,25],[1000,500,100,100]]) :
+    pick([[100],[100,100],[500,100],[1000,500,100],[100,25],[500,100,25]]);
   return [...high,25,5].map((value,i)=>({
     value,count:i===0 && Math.random()<0.25?20:
       value>=500?pick([2,3,4,6,7]):pile()
@@ -16,13 +21,29 @@ export function deal() {
 }
 
 const available=[...new Set(MULTIPLIER_ITEMS.map(item=>item.coefficient))];
-const pool=[15,25,...mainAmounts.filter(n=>n<=685)];
+const pools = {
+  easy: mainAmounts.filter(n=>n>=55 && n<=295),
+  medium: [15,25,...mainAmounts.filter(n=>n<=685)],
+  hard: mainAmounts.filter(n=>n>=315 && n%25!==0 && hardRates(n).length>0),
+};
 
-export function nextTask(history:Attempt[]):Task {
+// Both the units and tens must carry, with the same table odds and payout cap.
+function twoCarries(stake:number,rate:number) {
+  const units=(stake%10)*rate;
+  const tens=(Math.floor(stake/10)%10)*rate+Math.floor(units/10);
+  return units>=10 && tens>=10;
+}
+
+function hardRates(stake:number) {
+  return available.filter(r=>r*stake<=OTIUM.maxPayout && r%10!==0 && twoCarries(stake,r));
+}
+
+export function nextTask(history:Attempt[],level:Level='medium'):Task {
+  const pool=pools[level];
   const recent=history.slice(0,60);
   const start=recent.length===0;
   const stake=drawStake(start?pool.filter(n=>n>=135 && n%25!==0):pool,'chips',recent.map(a=>({stake:a.stake,wrong:!a.payout})));
-  const possible=available.filter(r=>r*stake<=OTIUM.maxPayout);
+  const possible=level==='hard'?hardRates(stake):available.filter(r=>r*stake<=OTIUM.maxPayout);
   // Reserve small stakes for hands that otherwise exceed the table cap.
   if(stake<35)return {stake,rate:Math.max(...possible)};
   if(stake<50)return {stake,rate:pick(possible.filter(r=>r>=50))};
