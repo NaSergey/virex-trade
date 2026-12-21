@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { daysSince } from '@/shared/lib/utils/period';
 import { usePersistentValue } from '@/shared/lib/storage/usePersistentValue';
+import { DEMO_EMAIL, useAuth } from '@/features/auth';
 
 // Подписи — в PeriodRail: там доступен t() из next-intl, а значения периода
 // (в днях) — часть модели фильтра и от локали не зависят.
@@ -22,8 +23,7 @@ const COMMIT_DELAY_MS = 400;
 const MIN_YEAR = 2000;
 
 const DEFAULT_DAYS = 30;
-
-const decodeDays = (raw: string | null): number => (raw ? Number(raw) : DEFAULT_DAYS);
+const DEMO_DEFAULT_DAYS = 0;
 
 /**
  * Дата, которую уже осмысленно отправлять на сервер.
@@ -49,12 +49,12 @@ const decodeDate = (raw: string | null): string | null => (isUsableDate(raw) ? r
  * наличием в хранилище; при первом заходе после обновления сохраняем то же
  * поведение, а не сбрасываем всех на пресет.
  */
-const decodeMode = (raw: string | null): Mode => {
+const decodeMode = (raw: string | null, customDateKey: string): Mode => {
   if (raw === 'custom' || raw === 'preset') return raw;
   // Ключа режима ещё нет — значит, человек последний раз был здесь до его
   // появления. Тогда активность своей даты определялась одним её наличием;
   // сохраняем то же поведение, а не сбрасываем всех на пресет.
-  return localStorage.getItem(CUSTOM_DATE_STORAGE_KEY) ? 'custom' : 'preset';
+  return localStorage.getItem(customDateKey) ? 'custom' : 'preset';
 };
 
 /**
@@ -84,14 +84,33 @@ const decodeMode = (raw: string | null): Mode => {
  * дату, поэтому запросы не летят на каждую цифру.
  */
 export function usePeriodFilter() {
-  const [days, setStoredDays] = usePersistentValue(DAYS_STORAGE_KEY, decodeDays, DEFAULT_DAYS, String);
+  const { user } = useAuth();
+  const demo = user?.email === DEMO_EMAIL;
+  // Витрина начинает со всей истории, не наследуя фильтр личного дневника.
+  // Ручной выбор гостя сохраняется отдельно и не меняет настройки владельца.
+  const suffix = demo ? ':demo' : '';
+  const daysKey = DAYS_STORAGE_KEY + suffix;
+  const customDateKey = CUSTOM_DATE_STORAGE_KEY + suffix;
+  const modeKey = MODE_STORAGE_KEY + suffix;
+  const defaultDays = demo ? DEMO_DEFAULT_DAYS : DEFAULT_DAYS;
+  const [days, setStoredDays] = usePersistentValue(
+    daysKey,
+    (raw) => raw ? Number(raw) : defaultDays,
+    defaultDays,
+    String,
+  );
   const [committedDate, setCommittedDate] = usePersistentValue(
-    CUSTOM_DATE_STORAGE_KEY,
+    customDateKey,
     decodeDate,
     null,
     (v) => v,
   );
-  const [mode, setMode] = usePersistentValue(MODE_STORAGE_KEY, decodeMode, 'preset' as Mode, (v) => v);
+  const [mode, setMode] = usePersistentValue(
+    modeKey,
+    (raw) => decodeMode(raw, customDateKey),
+    'preset' as Mode,
+    (v) => v,
+  );
 
   /*
    * Что стоит в поле прямо сейчас. Не состояние с собственным начальным
@@ -100,10 +119,10 @@ export function usePeriodFilter() {
    * это быть не может — начальное значение схватывалось бы во время гидрации,
    * когда хранилище ещё не прочитано, и поле навсегда осталось бы пустым.
    *
-   * `undefined` — «не трогали», в отличие от `null` — «очистили».
+   * Нет черновика для текущего ключа — «не трогали», value: null — «очистили».
    */
-  const [draft, setDraft] = useState<string | null | undefined>(undefined);
-  const customDate = draft === undefined ? committedDate : draft;
+  const [draft, setDraft] = useState<{ key: string; value: string | null }>();
+  const customDate = draft?.key === customDateKey ? draft.value : committedDate;
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -112,7 +131,7 @@ export function usePeriodFilter() {
     timer.current = null;
   }, []);
 
-  useEffect(() => cancelPending, [cancelPending]);
+  useEffect(() => cancelPending, [cancelPending, customDateKey]);
 
   const setDays = (d: number) => {
     cancelPending();
@@ -121,7 +140,7 @@ export function usePeriodFilter() {
   };
 
   const setCustomDate = (iso: string | null) => {
-    setDraft(iso);
+    setDraft({ key: customDateKey, value: iso });
     cancelPending();
     // Сброс — явное действие (очистка поля), а не набор: применяем сразу и
     // стираем дату насовсем, в отличие от переключения на пресет.
