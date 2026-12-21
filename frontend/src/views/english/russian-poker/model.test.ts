@@ -24,7 +24,7 @@ describe('Russian poker rules',()=>{
     ['5s 6d 7c 8h 9s Ts','straight','straight',8],
     ['As Ks Qs Js Ts 9s','royal','straightFlush',150],
     ['5c 5d 5h Ac Ad Ks','fullHouse','aceKing',8],
-    ['Qh Qd 8c 8h 3c 3d','twoPair','twoPair',4],
+    ['Qh Qd 8c 8h 3c 3d','twoPair','twoPair',3],
     ['Jh 9h 7h 6h 5h 8s','flush','straight',9],
     ['Ac Qc Jc Tc 9c 8s','flush','straight',9],
     ['Kd Ac Qc Jc Tc 9c','flush','aceKing',6],
@@ -43,6 +43,12 @@ describe('Russian poker rules',()=>{
     expect(bonusProfit('straight',5,'30')).toBe(40);
     expect(bonusProfit('royal',10,'100')).toBe(10000);
     expect(bonusProfit('trips',5,'100')).toBe(0);
+  });
+  it('pays three times BET for AA KK 55 without adding Ace-King again',()=>{
+    const dealer=rankHand(c('7s 7d 9c 4h 2s'));
+    const result=settleBox(dealer,box('As Ah Ks Kh 5s 5h',{purchase:'sixth'}));
+    expect(result).toMatchObject({outcome:'win',payout:150,returned:75,collected:25});
+    expect(multiplier(rankHand(c('As Ah Ks Kh 5s')))).toBe(2);
   });
   it('never pays a second combination when primary loses or ties',()=>{
     const result=settleBox(rankHand(c('7s 7d 7c 4h 2s')),box('Qh Qd 8c 8h 3c 3d',{purchase:'sixth'}));

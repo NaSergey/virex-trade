@@ -1,10 +1,10 @@
-import { HANDS, handName, rankHand, multiplier, type HandId } from './model';
+import { HANDS, betMultiplier, rankHand, multiplier, type HandId } from './model';
 import { BONUS_ROWS } from './otium';
 import { drawStake } from '../poker-hub/stakes';
 
 export type MultiplierItem = { id:string; label:string; detail?:string; coefficient:number; example:string; first:HandId; second?:HandId };
 const combined = (id:string,label:string,detail:string,first:HandId,second:HandId,example:string):MultiplierItem=>({
- id,label,detail,first,second,example,coefficient:handName(first).multiplier+handName(second).multiplier,
+ id,label,detail,first,second,example,coefficient:betMultiplier(first,second),
 });
 export const MULTIPLIER_ITEMS: readonly MultiplierItem[] = [
  ...HANDS.filter(h=>h.id!=='noGame').map(h=>({id:h.id,label:h.en,coefficient:h.multiplier,example:h.example,first:h.id})),
@@ -205,7 +205,8 @@ export function replayQuestion(d:DrillAttempt):MultiplierQuestion|null {
  const base=TRAP_ITEMS.find(i=>i.id===d.expected);
  const bet=d.stake??(d.coefficient?d.profit/d.coefficient:undefined);
  if(!base||bet===undefined||!Number.isSafeInteger(bet))return null;
- let item={...base,coefficient:d.coefficient};
+ // Keep the saved stake but apply the current three-pair rule to replays.
+ let item=d.kind==='bet' && base.id==='three-pairs-six' ? {...base} : {...base,coefficient:d.coefficient};
  let cards=d.cards?[...d.cards]:cardsForMultiplier(base);
  if(!d.cards&&(d.bonusMode==='reduced'||d.bonus?.mode==='reduced')&&cards.length===5){
   const extra=[...RANKS].flatMap(rank=>[...SUITS].map(suit=>rank+suit)).find(c=>!cards.includes(c)&&rankHand([...cards,c]).hand===base.first&&(d.kind==='bonus'||rankHand([...cards,c]).second?.hand===base.second));
