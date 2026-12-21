@@ -313,3 +313,129 @@
     background: var(--band);
   }
 }
+
+
+/* У широкой шапки — обычная рейка разделов и локальные выпадающие списки.
+   Мобильный диалог, нижняя навигация и слот инструментов дилера остаются. */
+.desktopNav,
+.desktopSearch,
+.desktopCurrent {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .row {
+    gap: var(--s2);
+  }
+  .mobileMenu,
+  .trigger {
+    display: none;
+  }
+  .desktopNav {
+    display: flex;
+    align-self: stretch;
+    flex: none;
+    gap: var(--s1);
+  }
+  .desktopGroup {
+    position: relative;
+    display: flex;
+  }
+  .desktopTab {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    white-space: nowrap;
+    font: 500 14px/1.2 var(--font-sans);
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .desktopTab:hover,
+  .desktopTab[aria-expanded="true"] {
+    color: var(--ink);
+    background: var(--band);
+  }
+  .desktopTab[data-active="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--ink);
+  }
+  .desktopChevron {
+    opacity: 0.6;
+  }
+  .desktopTab[aria-expanded="true"] .desktopChevron {
+    transform: rotate(180deg);
+  }
+  .desktopDropdown {
+    position: absolute;
+    z-index: 1;
+    top: 100%;
+    left: 0;
+    width: max-content;
+    min-width: 224px;
+    max-width: 320px;
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    padding: 6px;
+    background: var(--ground);
+    border: 1px solid var(--rule);
+  }
+  .desktopGroup:last-child .desktopDropdown {
+    left: auto;
+    right: 0;
+  }
+  .desktopDropdown a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 14px;
+    line-height: 1.35;
+    text-decoration: none;
+    color: var(--ink-2);
+  }
+  .desktopDropdown a:hover,
+  .desktopDropdown a:focus-visible {
+    color: var(--ink);
+    background: var(--band);
+  }
+  .desktopDropdown a[aria-current="page"] {
+    color: var(--ink);
+    background: var(--band);
+    box-shadow: inset 2px 0 0 var(--ink);
+  }
+  .desktopCurrent {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    margin-left: var(--s2);
+    padding-left: var(--s3);
+    border-left: 1px solid var(--hair);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .desktopSearch {
+    display: flex;
+    flex: none;
+  }
+  .row > .icon,
+  .tools {
+    flex-shrink: 0;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .desktopTab {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .desktopTab > svg:first-child {
+    display: none;
+  }
+}
