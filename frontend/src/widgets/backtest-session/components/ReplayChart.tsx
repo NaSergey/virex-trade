@@ -945,6 +945,8 @@ export const ReplayChart = memo(function ReplayChart({
   useLayoutEffect(updateCross);
 
   const onSvgMove = (e: PointerEvent<SVGSVGElement>) => {
+    // Движение над самим плюсом тоже обновляет перекрестие: иначе оно
+    // замирает до выхода курсора за границы кнопки, а потом скачет.
     if (e.pointerType === 'mouse') {
       crossPos.current = { x: e.clientX, y: e.clientY };
       updateCross();
@@ -2228,9 +2230,6 @@ export const ReplayChart = memo(function ReplayChart({
             width={priceActionWidth}
             height={priceTagHeight}
             style={{ visibility: 'hidden' }}
-            // При наведении на плюс сохраняем выбранную цену, чтобы кнопка
-            // не убегала из-под мыши при попытке нажать на неё.
-            onPointerMove={(e) => e.stopPropagation()}
           >
             <button
               type="button"
