@@ -46,6 +46,7 @@ const MAX_PR = 110;
 const PRICE_LABEL_GAP_PX = 6;
 const PRICE_LABEL_MARGIN_PX = 4;
 const PRICE_ACTION_PX = 23;
+const PRICE_TAG_HEIGHT_PX = 16;
 /** Ширина символа моноширинного шрифта — доля от его кегля. Запасное
     значение на первый кадр, пока calibRef её не измерил по-настоящему
     (см. эффект калибровки ниже); типичный моноширинный шрифт близок к 0.6em. */
@@ -433,6 +434,8 @@ export const ReplayChart = memo(function ReplayChart({
   const priceTagText = useRef<SVGTextElement>(null);
   const priceActionRef = useRef<SVGForeignObjectElement>(null);
   const paintedPrice = useRef<number | null>(null);
+  const marketPriceTag = useRef<{ price: number; top: number } | null>(null);
+  const cursorPriceTag = useRef<{ price: number; top: number } | null>(null);
   const paintLastRef = useRef<() => void>(() => undefined);
   // Ручной зум цены — null, пока не тронут (тогда диапазон авто-подгоняется
   // под видимые свечи); сброс — двойной клик, как у span в RangeCheckChart.
@@ -741,8 +744,22 @@ export const ReplayChart = memo(function ReplayChart({
     maxLabelChars > 0
       ? clamp(maxLabelChars * charRatio * px(10) + px(PRICE_LABEL_GAP_PX) + px(PRICE_LABEL_MARGIN_PX), MIN_PR, MAX_PR)
       : DEFAULT_PR;
-  const priceActionWidth = onPriceLimit ? px(PRICE_ACTION_PX) : 0;
-  const PW = W - PR - priceActionWidth;
+  const priceActionWidth = px(PRICE_ACTION_PX);
+  const priceTagHeight = px(PRICE_TAG_HEIGHT_PX);
+  const priceTagTop = (yy: number) => yy - priceTagHeight / 2;
+  // Кнопка лежит поверх поля свечей слева от ценника, а не занимает свою полосу.
+  const PW = W - PR;
+
+  const paintPriceAction = () => {
+    const action = priceActionRef.current;
+    // Без перекрестия (в том числе на сенсорном экране) оставляем быстрый
+    // доступ по текущей рыночной цене. При перекрестии — именно по его цене.
+    const tag = cursorPriceTag.current ?? marketPriceTag.current;
+    paintedPrice.current = action && tag ? tag.price : null;
+    if (!action) return;
+    action.style.visibility = tag ? 'visible' : 'hidden';
+    if (tag) action.setAttribute('y', String(tag.top));
+  };
 
   const slot = count > 0 ? PW / count : PW;
   useEffect(() => {
@@ -884,6 +901,8 @@ export const ReplayChart = memo(function ReplayChart({
     const inRsi = rsi && yy >= rsiTop && yy <= rsiBottom;
     if (drag || !pos || x < 0 || x > PW || (!inPrice && !inRsi)) {
       g.style.visibility = 'hidden';
+      cursorPriceTag.current = null;
+      paintPriceAction();
       return;
     }
     g.style.visibility = 'visible';
@@ -895,12 +914,15 @@ export const ReplayChart = memo(function ReplayChart({
     crossH.current?.setAttribute('y1', String(yy));
     crossH.current?.setAttribute('y2', String(yy));
 
-    const boxH = px(16);
-    crossPriceBox.current?.setAttribute('y', String(yy - boxH / 2));
+    const top = priceTagTop(yy);
+    const price = inPrice ? priceAt(yy) : null;
+    crossPriceBox.current?.setAttribute('y', String(top));
     crossPriceText.current?.setAttribute('y', String(yy + px(3.5)));
     if (crossPriceText.current) {
-      crossPriceText.current.textContent = inPrice ? formatPriceGrouped(priceAt(yy), priceDecimals) : rsiAt(yy).toFixed(2);
+      crossPriceText.current.textContent = price != null ? formatPriceGrouped(price, priceDecimals) : rsiAt(yy).toFixed(2);
     }
+    cursorPriceTag.current = price != null ? { price, top } : null;
+    paintPriceAction();
 
     const timeBox = crossTimeBox.current;
     const timeText = crossTimeText.current;
@@ -1495,17 +1517,14 @@ export const ReplayChart = memo(function ReplayChart({
     const shown = bar != null && py >= PT && py <= plotBottom;
     line.style.display = shown ? '' : 'none';
     tag.style.display = shown ? '' : 'none';
-    const action = priceActionRef.current;
-    paintedPrice.current = shown ? bar?.c ?? null : null;
-    if (action) {
-      action.style.display = shown ? '' : 'none';
-      action.setAttribute('y', String(py - px(PRICE_ACTION_PX / 2)));
-    }
+    const top = priceTagTop(py);
+    marketPriceTag.current = bar && shown ? { price: bar.c, top } : null;
+    paintPriceAction();
     if (!bar || !shown) return;
     line.setAttribute('y1', String(py));
     line.setAttribute('y2', String(py));
     line.setAttribute('stroke', color);
-    priceTagBox.current?.setAttribute('y', String(py - px(8)));
+    priceTagBox.current?.setAttribute('y', String(top));
     priceTagBox.current?.setAttribute('fill', color);
     priceTagText.current?.setAttribute('y', String(py + px(3.5)));
     if (priceTagText.current) priceTagText.current.textContent = formatPriceGrouped(bar.c, priceDecimals);
@@ -2107,7 +2126,7 @@ export const ReplayChart = memo(function ReplayChart({
             чаще всего, и подпись входа рядом не должна её закрывать. Высоту,
             цвет и число пишет paintLast. */}
         <g ref={priceTagRef} pointerEvents="none">
-          <rect ref={priceTagBox} x={PW} width={PR} height={px(16)} />
+          <rect ref={priceTagBox} x={PW} width={PR} height={priceTagHeight} />
           <text
             ref={priceTagText}
             x={PW + px(PRICE_LABEL_GAP_PX)}
@@ -2125,25 +2144,6 @@ export const ReplayChart = memo(function ReplayChart({
             шкала RSI не тянется. */}
         <rect x={PW} y={0} width={W - PW} height={plotBottom} fill="transparent" style={{ cursor: 'ns-resize' }} />
         {rsi && <rect x={PW} y={rsiTop} width={W - PW} height={rsiH} fill="transparent" style={{ cursor: 'ns-resize' }} />}
-
-        {onPriceLimit && (
-          <foreignObject ref={priceActionRef} x={W - priceActionWidth} width={priceActionWidth} height={px(PRICE_ACTION_PX)}>
-            <button
-              type="button"
-              className="chart-price-action"
-              disabled={priceLimitDisabled}
-              aria-label={t('drawings.limitAtPrice')}
-              title={t('drawings.limitAtPrice')}
-              onPointerDown={(e) => e.stopPropagation()}
-              onDoubleClick={(e) => e.stopPropagation()}
-              onClick={() => {
-                if (paintedPrice.current != null) onPriceLimit(paintedPrice.current);
-              }}
-            >
-              <Plus size={13} aria-hidden />
-            </button>
-          </foreignObject>
-        )}
 
         {legend && (
           // Обводка цветом фона — чтобы строка читалась поверх свечей, которые под ней проходят.
@@ -2203,7 +2203,7 @@ export const ReplayChart = memo(function ReplayChart({
             strokeWidth={px(1)}
             strokeDasharray={`${px(4)} ${px(3)}`}
           />
-          <rect ref={crossPriceBox} x={PW} width={W - PW} height={px(16)} fill="var(--color-fg)" />
+          <rect ref={crossPriceBox} x={PW} width={PR} height={priceTagHeight} fill="var(--color-fg)" />
           <text
             ref={crossPriceText}
             x={PW + px(PRICE_LABEL_GAP_PX)}
@@ -2221,6 +2221,34 @@ export const ReplayChart = memo(function ReplayChart({
             textAnchor="middle"
           />
         </g>
+        {onPriceLimit && (
+          <foreignObject
+            ref={priceActionRef}
+            x={PW - priceActionWidth}
+            width={priceActionWidth}
+            height={priceTagHeight}
+            style={{ visibility: 'hidden' }}
+            // При наведении на плюс сохраняем выбранную цену, чтобы кнопка
+            // не убегала из-под мыши при попытке нажать на неё.
+            onPointerMove={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="chart-price-action"
+              style={{ boxSizing: 'border-box', margin: 0, gap: 0 }}
+              disabled={priceLimitDisabled}
+              aria-label={t('drawings.limitAtPrice')}
+              title={t('drawings.limitAtPrice')}
+              onPointerDown={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={() => {
+                if (paintedPrice.current != null) onPriceLimit(paintedPrice.current);
+              }}
+            >
+              <Plus size={13} aria-hidden />
+            </button>
+          </foreignObject>
+        )}
       </svg>
       {menu && (
         <div ref={menuRef} className="chart-menu" style={{ left: menu.left, top: menu.top }} role="menu">
