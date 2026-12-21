@@ -1,11 +1,12 @@
 'use client';
 
-import { Suspense, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
   ArrowLeft,
   ChevronRight,
+  ChevronDown,
   LayoutGrid,
   Bookmark,
   CircleUserRound,
@@ -151,7 +152,7 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
         <div className={'top-in ' + s.row}>
           <Button
             variant="none"
-            className={s.icon}
+            className={s.icon + ' ' + s.mobileMenu}
             onClick={() => open(false)}
             aria-label="Все разделы"
             aria-haspopup="dialog"
@@ -169,6 +170,23 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
               <small className="lbl">{section.title}</small>
               <strong>{item.label}</strong>
             </span>
+          </Button>
+          <DesktopNavigation
+            section={section}
+            item={item}
+            terminalHref={terminalHref}
+            leave={leave}
+          />
+          <span className={s.desktopCurrent} title={item.label}>{item.label}</span>
+          <Button
+            variant="none"
+            className={s.icon + ' ' + s.desktopSearch}
+            onClick={() => open(false)}
+            title="Поиск по меню"
+            aria-label="Поиск по меню"
+            aria-haspopup="dialog"
+          >
+            <Search size={19} />
           </Button>
           <div id="adm-m-slot" className={s.tools} />
           <Button
@@ -382,6 +400,104 @@ function Navigation({ terminalHref }: { terminalHref: string }) {
         </div>
       </dialog>
     </>
+  );
+}
+
+/** На ПК разделы доступны сразу; раскрытие не перекрывает рабочий экран. */
+function DesktopNavigation({
+  section,
+  item,
+  terminalHref,
+  leave,
+}: {
+  section: Section;
+  item: (typeof destinations)[number];
+  terminalHref: string;
+  leave: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  const nav = useRef<HTMLElement>(null);
+  const [expanded, setExpanded] = useState<Section | null>(null);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const outside = (event: PointerEvent) => {
+      if (!nav.current?.contains(event.target as Node)) setExpanded(null);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [expanded]);
+
+  function follow(event: React.MouseEvent<HTMLAnchorElement>) {
+    leave(event);
+    if (!event.defaultPrevented) setExpanded(null);
+  }
+
+  return (
+    <nav
+      ref={nav}
+      className={s.desktopNav}
+      aria-label="Разделы админки"
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') setExpanded(null);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(null);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !expanded) return;
+        event.preventDefault();
+        event.stopPropagation();
+        nav.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+        setExpanded(null);
+      }}
+    >
+      {sections.map((group) => (
+        <div
+          key={group.title}
+          className={s.desktopGroup}
+          onPointerEnter={(event) => {
+            if (event.pointerType === 'mouse') setExpanded(group);
+          }}
+        >
+          <Button
+            variant="none"
+            className={s.desktopTab}
+            data-active={group === section}
+            aria-expanded={group === expanded}
+            aria-controls={'admin-desktop-' + sections.indexOf(group)}
+            onClick={() => setExpanded(group)}
+          >
+            <group.icon size={16} />
+            {group.title}
+            <ChevronDown size={13} className={s.desktopChevron} />
+          </Button>
+          <div
+            id={'admin-desktop-' + sections.indexOf(group)}
+            className={s.desktopDropdown}
+            hidden={group !== expanded}
+          >
+            {group.items.map((entry) =>
+              entry.href === 'terminal' ? (
+                <a key={entry.href} href={terminalHref} onClick={follow}>
+                  {entry.label}
+                  <ArrowUpRight size={15} />
+                </a>
+              ) : (
+                <Link
+                  key={entry.href}
+                  href={entry.href}
+                  prefetch={false}
+                  onClick={follow}
+                  aria-current={entry === item ? 'page' : undefined}
+                >
+                  {entry.label}
+                </Link>
+              ),
+            )}
+          </div>
+        </div>
+      ))}
+    </nav>
   );
 }
 
