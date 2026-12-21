@@ -6,7 +6,14 @@ describe('Otium multiplier drills',()=>{
  it('uses the existing payout table and named compound hands',()=>{
   for(const h of HANDS.filter(h=>h.id!=='noGame'))expect(MULTIPLIER_ITEMS.find(i=>i.id===h.id)?.coefficient).toBe(h.multiplier);
   expect(MULTIPLIER_ITEMS.find(i=>i.id==='pair-ak')?.coefficient).toBe(2);
-  expect(MULTIPLIER_ITEMS.find(i=>i.id==='three-pairs-six')?.coefficient).toBe(4);
+  expect(MULTIPLIER_ITEMS.find(i=>i.id==='three-pairs-six')?.coefficient).toBe(3);
+ });
+ it('regrades saved six-card three-pair drills at three times the original BET',()=>{
+  const q=replayQuestion({style:'traps',kind:'bet',expected:'three-pairs-six',answer:'three-pairs-six',
+   coefficient:4,enteredCoefficient:4,profit:140,enteredProfit:140,cards:['As','Ah','Ks','Kh','5s','5h']})!;
+  expect(q.bet).toBe(35);
+  expect(gradeMultiplier(q,'3','105')).toMatchObject({coefficientCorrect:true,payoutCorrect:true,expected:105});
+  expect(gradeMultiplier(q,'4','140')).toMatchObject({coefficientCorrect:false,payoutCorrect:false});
  });
  it('cycles through all hands without repeating a stake immediately',()=>{
   let q=nextMultiplierQuestion(), seen=[q.item.id];

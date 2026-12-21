@@ -74,7 +74,12 @@ export function rankHand(cards: string[]): Ranked {
   return { hand, score: main.score, best: main.best, second: aceKing ?? secondary[0] ?? null };
 }
 export const qualifies = (dealer: Ranked) => dealer.hand !== 'noGame';
-export const multiplier = (hand: Ranked) => handName(hand.hand).multiplier + (hand.second ? handName(hand.second.hand).multiplier : 0);
+export function betMultiplier(first: HandId, second?: HandId): number {
+  // Two overlapping two-pair hands in six cards pay once per distinct pair.
+  if (first === 'twoPair' && second === 'twoPair') return 3;
+  return handName(first).multiplier + (second ? handName(second).multiplier : 0);
+}
+export const multiplier = (hand: Ranked) => betMultiplier(hand.hand, hand.second?.hand);
 export function settleBox(dealer: Ranked, box: Box): Settlement {
   const hand = rankHand(box.cards);
   const bankedFee = box.purchase === 'none' ? 0 : box.ante;
