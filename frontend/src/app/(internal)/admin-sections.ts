@@ -77,6 +77,7 @@ export const sections: Section[] = [
       { label: 'Ультимейт · вскрытие', href: ultimate, keywords: 'ultimate' },
       { label: 'Рулетка · стол', href: roulette, keywords: 'roulette зеро ставки дилер' },
       { label: 'Коэффициенты · рулетка', href: roulette + '?mode=rates', keywords: 'roulette зеро ставки' },
+      { label: 'Рулетка · найди число', href: roulette + '?mode=positions', keywords: 'roulette запоминание позиции числа закрытый стол' },
       {
         label: 'Нова',
         href: poker + '?mode=nova',
@@ -164,6 +165,7 @@ const captions: Record<string, string> = {
   '/english/ultimate-poker': 'Ультимейт',
   '/english/roulette': 'Рулетка',
   '/english/roulette?mode=rates': 'Кф. рул.',
+  '/english/roulette?mode=positions': 'Найди число',
   '/english/poker-dealer?mode=pay': 'Выплата',
   '/english/poker-dealer?mode=count': 'Стопки',
   '/users': 'Люди',

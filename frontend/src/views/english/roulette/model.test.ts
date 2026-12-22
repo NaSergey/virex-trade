@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {BETS,TYPES,RED,WHEEL,NUMBERS,createRound,createDrill,sectorStacks,neighbors,settlement,getBet,stakeOf,wins,sameSelection} from './model';
+import {BETS,TYPES,RED,WHEEL,NUMBERS,createRound,createDrill,createPositionDeck,sectorStacks,neighbors,settlement,getBet,stakeOf,wins,sameSelection} from './model';
 
 describe('European roulette',()=>{
   const stack=(betId:string,denomination=25,count=1)=>({betId,denomination,count});
@@ -40,6 +40,15 @@ describe('European roulette',()=>{
     expect(sectorStacks('Orphelins',5).length).toBe(5);
     expect(sectorStacks('Jeu Zéro',5).length).toBe(4);
     expect(neighbors(0,2,5).map(s=>getBet(s.betId).numbers[0])).toEqual([3,26,0,32,15]);
+  });
+  it('trains every hidden position exactly once and avoids a repeat between passes',()=>{
+    for(let previous=0;previous<=36;previous++){
+      const deck=createPositionDeck(previous);
+      expect(deck.length).toBe(37);
+      expect(new Set(deck).size).toBe(37);
+      expect([...deck].sort((a,b)=>a-b)).toEqual(NUMBERS);
+      expect(deck[0]).not.toBe(previous);
+    }
   });
   it('generates valid drills with distinct positions and winning and losing bets',()=>{
     for(const difficulty of ['normal','hard'] as const) for(let i=0;i<100;i++){

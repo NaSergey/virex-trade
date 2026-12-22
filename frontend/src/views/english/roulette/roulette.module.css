@@ -87,3 +87,41 @@
  .controls select {font-size:14px;}
 }
 @media(max-width:360px){.felt {height:450px;}.cell{font-size:13px;}.outside{font-size:10px;}.token{width:20px;height:20px;}.controls label{flex-wrap:wrap;}}
+
+/* The winning number stays distinct from ordinary chips and labels. */
+.tabs {grid-template-columns:repeat(3,minmax(0,1fr));max-width:760px;}
+.winningOutcome {display:flex;align-items:center;gap:14px;padding:10px 12px;border:2px solid #e9c464;background:#201c11;min-height:90px;}
+.winningOutcome>div {display:grid;gap:5px;min-width:0;}
+.winningOutcome strong {font-size:clamp(.95rem,3vw,1.25rem);color:#ffe5a5;letter-spacing:.045em;}
+.winningOutcome small {font-size:.82rem;color:#f3e8cb;}
+.winningOutcome b {font-size:.78rem;color:#c7baa2;}
+.winningNumber {display:grid;place-items:center;flex-shrink:0;width:72px;height:72px;border:3px solid #f9db8a;color:#fff;font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;}
+.cell[data-result=true] {outline:4px solid #ffdf73;outline-offset:-4px;box-shadow:inset 0 0 0 2px #1e1e12,inset 0 0 10px #ffdc5466;}
+.cell[data-result=true]::after {content:'';position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#ffdf73;box-shadow:0 0 6px #fff3b0;pointer-events:none;}
+.positionPractice {display:grid;gap:9px;max-width:470px;margin-inline:auto;width:100%;min-width:0;}
+.positionPrompt {display:flex;align-items:center;gap:14px;padding:10px 12px;border:2px solid #e9c464;background:var(--band,#171717);}
+.targetNumber {display:grid;place-items:center;flex-shrink:0;width:70px;height:70px;background:#e9c464;color:#15120b;font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;}
+.positionPromptText {display:grid;gap:4px;}
+.positionPromptText strong {font-size:clamp(.95rem,4vw,1.3rem);}
+.positionPromptText small {font-size:.78rem;color:var(--ink-2,#aaa);line-height:1.4;}
+.positionProgress {font-variant-numeric:tabular-nums;font-size:.78rem;color:var(--ink-2,#aaa);}
+.positionActions {display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;font-size:.82rem;}
+.positionActions strong {min-width:0;line-height:1.3;}
+.positionActions .primary {white-space:nowrap;}
+.positionCell {padding:0;font:inherit;font-size:18px;font-weight:700;cursor:pointer;touch-action:manipulation;}
+.positionCell.covered {color:#d4e0d6;background:#226045;}
+.positionCell.covered:hover,.positionCell.covered:focus-visible {background:#327850;}
+.positionCell:disabled {cursor:default;opacity:1;}
+.positionCell[data-position-result=correct] {outline:4px solid #7aff97;outline-offset:-4px;z-index:1;color:#fff;box-shadow:inset 0 0 13px #76ff9155;}
+.positionCell[data-position-result=wrong] {outline:4px solid #ff6d65;outline-offset:-4px;z-index:1;color:#fff;box-shadow:inset 0 0 13px #ff6d6555;}
+.positionPractice .feltWrap {width:100%;max-width:none;}
+@media(max-width:720px){
+ .tabs a {font-size:.74rem;padding:6px 3px;line-height:1.25;}
+ .winningOutcome {min-height:76px;padding:8px;gap:10px;}
+ .winningNumber {width:58px;height:58px;font-size:34px;}
+ .positionPrompt {padding:7px 9px;gap:10px;}
+ .targetNumber {width:55px;height:55px;font-size:34px;}
+ .positionPractice {max-width:390px;}
+ .positionPractice .felt {height:490px;}
+ .positionCell {font-size:16px;}
+}

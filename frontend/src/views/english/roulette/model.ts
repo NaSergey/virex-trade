@@ -79,6 +79,12 @@ function shuffle<T>(list:readonly T[],random:()=>number):T[] {
   for(let i=result.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}
   return result;
 }
+/** One complete pass through the table, with no repeat between passes. */
+export function createPositionDeck(previous?:number, random=Math.random):number[] {
+  const deck=shuffle(NUMBERS,random);
+  if(deck[0]===previous) [deck[0],deck[1]]=[deck[1],deck[0]];
+  return deck;
+}
 type Placement = {numbers:number[];count:number};
 export const SECTORS:Record<string,Placement[]> = {
   'Voisins du Zéro': [

@@ -5,7 +5,7 @@ import { proxy } from './proxy';
 const request=(host:string,path:string)=>new NextRequest('https://'+host+path,{headers:{host}});
 describe('roulette dealer routes',()=>{
   it('allows guests through both public training tabs',()=>{
-    for(const path of ['/roulette-dealer','/roulette-dealer?mode=rates']){
+    for(const path of ['/roulette-dealer','/roulette-dealer?mode=rates','/roulette-dealer?mode=positions']){
       expect(proxy(request('trade-play.com',path)).headers.get('x-middleware-next')).toBe('1');
     }
   });

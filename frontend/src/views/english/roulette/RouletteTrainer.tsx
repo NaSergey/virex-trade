@@ -5,12 +5,12 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties, type For
 import { useAuth } from '@/features/auth';
 import { GameScreen } from '../poker-hub/GameScreen';
 import {
-  BETS, TYPES, SECTORS, WHEEL, NUMBERS, colorOf, coordinates, createRound, createDrill,
+  BETS, TYPES, SECTORS, WHEEL, NUMBERS, colorOf, coordinates, createRound, createDrill, createPositionDeck,
   getBet, sameSelection, settlement, stakeOf, type Stack, type Round, type BetType,
 } from './model';
 import s from './roulette.module.css';
 
-type Mode = 'table' | 'rates';
+type Mode = 'table' | 'rates' | 'positions';
 type Difficulty = 'normal' | 'hard' | 'sector';
 type Attempt = {mode:Mode; correct:boolean; seconds:number; detail:string; errors:string[]};
 const clock=(seconds:number)=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
@@ -24,16 +24,27 @@ const subscribe=()=>()=>{};
 const client=()=>true;
 const server=()=>false;
 
-function Felt({stacks,number,selected=[],checked=false,onPick,laPartage=false}:{
-  stacks:Stack[];number?:number;selected?:string[];checked?:boolean;onPick?:(id:string)=>void;laPartage?:boolean;
+type PositionTask={target:number;guess:number|null;onGuess:(number:number)=>void};
+function Felt({stacks,number,selected=[],checked=false,onPick,laPartage=false,positionTask}:{
+  stacks:Stack[];number?:number;selected?:string[];checked?:boolean;onPick?:(id:string)=>void;laPartage?:boolean;positionTask?:PositionTask;
 }) {
   const cells=BETS.filter(b=>['dozen','column','evenMoney'].includes(b.type));
+  const revealed=positionTask?.guess!==null;
+  const resultNumber=positionTask?(revealed?positionTask.target:undefined):number;
   return <div className={s.feltWrap}>
-    <div className={s.felt} aria-label="Стол европейской рулетки, числа от 0 до 36">
-      <div className={s.cell+' '+s.green} style={pos(2,0,3,1)} data-result={number===0}>0</div>
-      {NUMBERS.slice(1).map(n=>{
-        const {x,y}=coordinates(n);
-        return <div key={n} className={s.cell+' '+s[colorOf(n)]} style={pos(x-.5,y-.5)} data-result={number===n}>{n}</div>;
+    <div className={s.felt} aria-label={positionTask?'Стол рулетки, закрытые позиции чисел':'Стол европейской рулетки, числа от 0 до 36'}>
+      {NUMBERS.map(n=>{
+        const {x,y}=coordinates(n), style=n===0?pos(2,0,3,1):pos(x-.5,y-.5);
+        if(positionTask){
+          const label=n===0?'Верхний широкий слот':`Ряд ${Math.floor((n-1)/3)+1}, колонка ${(n-1)%3+1}`;
+          return <button type="button" key={n}
+            className={s.cell+' '+s.positionCell+' '+(revealed?s[colorOf(n)]:s.covered)}
+            style={style} aria-label={revealed?`Число ${n}`:label} disabled={revealed}
+            data-position-result={revealed?(n===positionTask.target?'correct':n===positionTask.guess?'wrong':undefined):undefined}
+            onClick={()=>positionTask.onGuess(n)}>{revealed?n:'?'}</button>;
+        }
+        return <div key={n} className={s.cell+' '+s[colorOf(n)]} style={style} data-result={resultNumber===n}
+          aria-label={resultNumber===n?`Выпавшее число ${n}`:undefined}>{n}</div>;
       })}
       {cells.map(b=>{
         const dozen=b.type==='dozen', column=b.type==='column';
@@ -56,7 +67,8 @@ function Felt({stacks,number,selected=[],checked=false,onPick,laPartage=false}:{
           <span key={b.id} {...props}>{letter(i)}</span>;
       })}
     </div>
-    <div className={s.feltLegend}><span><i className={s.resultKey}/> Выпавшее число</span><span><i className={s.tokenKey}/> Стопки A–I</span></div>
+    {positionTask?<div className={s.feltLegend}><span>{revealed?'Зелёная рамка — верная позиция':'Нажми на закрытую ячейку'}</span>{revealed&&positionTask.guess!==positionTask.target&&<span>Красная — твой выбор</span>}</div>:
+      <div className={s.feltLegend}>{number!==undefined&&<span><i className={s.resultKey}/> Выпало {number}</span>}<span><i className={s.tokenKey}/> Стопки A–I</span></div>}
   </div>;
 }
 
@@ -79,7 +91,7 @@ function Guide(){
 function readHistory(key:string):Attempt[]{
   try{
     const data:unknown=JSON.parse(localStorage.getItem(key)??'[]');
-    return Array.isArray(data)?data.filter((a):a is Attempt=>a&&typeof a.correct==='boolean'&&typeof a.seconds==='number'&&typeof a.detail==='string'&&Array.isArray(a.errors)&&(a.mode==='table'||a.mode==='rates')).slice(0,1000):[];
+    return Array.isArray(data)?data.filter((a):a is Attempt=>a&&typeof a.correct==='boolean'&&typeof a.seconds==='number'&&typeof a.detail==='string'&&Array.isArray(a.errors)&&(a.mode==='table'||a.mode==='rates'||a.mode==='positions')).slice(0,1000):[];
   }catch{return [];}
 }
 function Stats({history,reset,warning}:{history:Attempt[];reset:()=>void;warning:boolean}){
@@ -144,7 +156,10 @@ function TablePractice({record}:{record:(a:Attempt)=>void}){
     </div>
     <div className={s.workspace}>
       <div className={s.boardPane}>
-        <div className={s.outcome}><span className={s[colorOf(round.number)]}>{round.number}</span><div><small>NO MORE BETS</small><b>{round.number===0?'Zero':`${round.number}, ${colorOf(round.number)}, ${round.number%2?'odd':'even'}`}</b></div></div>
+        <div className={s.winningOutcome} key={round.number} role="status" aria-live="polite">
+          <span className={s.winningNumber+' '+s[colorOf(round.number)]}>{round.number}</span>
+          <div><strong>ВЫПАЛО ЧИСЛО {round.number}</strong><small>{round.number===0?'Зеро · зелёное':`${colorOf(round.number)==='red'?'Красное':'Чёрное'} · ${round.number%2?'нечётное':'чётное'}`}</small><b>{round.number===0?'Zero':`${round.number}, ${colorOf(round.number)}, ${round.number%2?'odd':'even'}`}</b></div>
+        </div>
         <Felt stacks={round.stacks} number={round.number} selected={selected} checked={checked} onPick={pick} laPartage={rule}/>
       </div>
       <div className={s.exercise}>
@@ -213,6 +228,38 @@ function RatePractice({record}:{record:(a:Attempt)=>void}){
   </form>;
 }
 
+function PositionPractice({record}:{record:(a:Attempt)=>void}){
+  const [deck,setDeck]=useState(()=>createPositionDeck());
+  const [index,setIndex]=useState(0);
+  const [guess,setGuess]=useState<number|null>(null);
+  const [start,setStart]=useState(()=>Date.now());
+  const target=deck[index], answered=guess!==null, correct=guess===target;
+  const elapsed=useClock(answered,start);
+  function choose(n:number){
+    if(answered)return;
+    setGuess(n);
+    record({mode:'positions',correct:n===target,seconds:Math.floor((Date.now()-start)/1000),
+      detail:`Расположение · ${target}${n!==target?' → '+n:''}`,errors:n===target?[]:[`Позиция числа ${target}`]});
+  }
+  function next(){
+    if(index===deck.length-1){setDeck(createPositionDeck(target));setIndex(0);}
+    else setIndex(index+1);
+    setGuess(null);setStart(Date.now());
+  }
+  return <section className={s.positionPractice}>
+    <div className={s.positionPrompt}>
+      <span className={s.targetNumber}>{target}</span>
+      <div className={s.positionPromptText}><strong>Найди число {target}</strong><small>Нажми на его место на закрытом столе.</small>
+        <span className={s.positionProgress}>{index+1}/37 · {clock(elapsed)}</span></div>
+    </div>
+    <div className={s.positionActions} role="status" aria-live="polite">
+      {answered?<><strong className={correct?s.good:s.bad}>{correct?'Верно!':`Выбрано ${guess}, нужно ${target}`}</strong>
+        <button type="button" className={s.primary} onClick={next}>Следующее число</button></>:<span>Выбери одну ячейку</span>}
+    </div>
+    <Felt stacks={[]} positionTask={{target,guess,onGuess:choose}}/>
+  </section>;
+}
+
 function Trainer({mode,publicPage,storageKey}:{mode:Mode;publicPage:boolean;storageKey:string}){
   const [history,setHistory]=useState(()=>readHistory(storageKey));
   const [warning,setWarning]=useState(false);
@@ -224,10 +271,11 @@ function Trainer({mode,publicPage,storageKey}:{mode:Mode;publicPage:boolean;stor
       <header className={s.header}><div><h1>Рулетка · дилер</h1><p>Европейская рулетка · 0–36 · учебные фишки</p></div>{!publicPage&&<a className={s.publicLink} href="https://trade-play.com/roulette-dealer" target="_blank" rel="noreferrer">Публичная ссылка ↗</a>}</header>
       <nav className={s.tabs} aria-label="Режим тренировки">
         <Link href={path} aria-current={mode==='table'?'page':undefined} scroll={false}>Игровой стол</Link>
-        <Link href={path+'?mode=rates'} aria-current={mode==='rates'?'page':undefined} scroll={false}>Ставки и коэффициенты</Link>
+        <Link href={path+'?mode=rates'} aria-current={mode==='rates'?'page':undefined} scroll={false}>Коэффициенты</Link>
+        <Link href={path+'?mode=positions'} aria-current={mode==='positions'?'page':undefined} scroll={false}>Найди число</Link>
       </nav>
       <Stats history={history} reset={()=>{if(window.confirm('Сбросить статистику рулетки на этом устройстве?'))save([]);}} warning={warning}/>
-      {mode==='table'?<TablePractice record={record}/>:<RatePractice record={record}/>}
+      {mode==='table'?<TablePractice record={record}/>:mode==='rates'?<RatePractice record={record}/>:<PositionPractice record={record}/>}
       <Guide/>
     </GameScreen>
   </div>;
