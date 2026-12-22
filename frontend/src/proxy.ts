@@ -82,7 +82,7 @@ export function proxy(request: NextRequest) {
    */
   if (part === 'admin' && host) {
     if (pathname === '/login' || authed) return NextResponse.next();
-    return NextResponse.redirect(`${originOf(request, host)}/login?next=${encodeURIComponent(pathname)}`);
+    return NextResponse.redirect(`${originOf(request, host)}/login?next=${encodeURIComponent(pathname + request.nextUrl.search)}`);
   }
 
   // На основном хосте страниц админки нет — старые закладки `/admin` уходят на
@@ -126,7 +126,7 @@ export function proxy(request: NextRequest) {
    * `/login` обязан пройти развилку выше.
    */
   // Standalone dealer practice is public; admin and its API remain guarded.
-  if (pathname === '/poker-dealer') {
+  if (pathname === '/poker-dealer' || pathname === '/roulette-dealer') {
     if (host && part === 'journal') {
       return NextResponse.redirect(`${originOf(request, playHost(host))}${pathname}${request.nextUrl.search}`);
     }

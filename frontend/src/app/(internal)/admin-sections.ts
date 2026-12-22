@@ -13,6 +13,7 @@ export type Section = { title: string; icon: LucideIcon; items: Destination[] };
 const poker = '/english/poker-dealer';
 const russian = '/english/russian-poker';
 const ultimate = '/english/ultimate-poker';
+const roulette = '/english/roulette';
 
 export const sections: Section[] = [
   {
@@ -74,6 +75,8 @@ export const sections: Section[] = [
       { label: 'Покер · делёж банка', href: poker, keywords: 'холдем' },
       { label: 'Русский покер', href: russian, keywords: 'otium bet bonus' },
       { label: 'Ультимейт · вскрытие', href: ultimate, keywords: 'ultimate' },
+      { label: 'Рулетка · стол', href: roulette, keywords: 'roulette зеро ставки дилер' },
+      { label: 'Коэффициенты · рулетка', href: roulette + '?mode=rates', keywords: 'roulette зеро ставки' },
       {
         label: 'Нова',
         href: poker + '?mode=nova',
@@ -141,7 +144,7 @@ export function findItems(section: Section, search: string) {
 
 export const overview: Record<string, string> = {
   Фишки: 'Выплата и подсчёт стопок',
-  Дилер: 'Покер, устный счёт и коэффициенты',
+  Дилер: 'Покер, рулетка, устный счёт и коэффициенты',
   План: 'Сегодня, шаблон и отчёт',
   Английский: 'Уроки, речь, карточки и тесты',
   Аналитика: 'Пользователи и посещения дилера',
@@ -159,6 +162,8 @@ const captions: Record<string, string> = {
   '/english/poker-dealer': 'Покер',
   '/english/russian-poker': 'Русский',
   '/english/ultimate-poker': 'Ультимейт',
+  '/english/roulette': 'Рулетка',
+  '/english/roulette?mode=rates': 'Кф. рул.',
   '/english/poker-dealer?mode=pay': 'Выплата',
   '/english/poker-dealer?mode=count': 'Стопки',
   '/users': 'Люди',
