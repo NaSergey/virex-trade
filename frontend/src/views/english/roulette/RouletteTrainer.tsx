@@ -25,16 +25,26 @@ const client=()=>true;
 const server=()=>false;
 
 type PositionTask={target:number;guess:number|null;onGuess:(number:number)=>void};
-function Felt({stacks,number,selected=[],checked=false,onPick,laPartage=false,positionTask}:{
-  stacks:Stack[];number?:number;selected?:string[];checked?:boolean;onPick?:(id:string)=>void;laPartage?:boolean;positionTask?:PositionTask;
+type ReverseTask={cell:number|null;answer:number|null;onCell:(number:number)=>void};
+function Felt({stacks,number,selected=[],checked=false,onPick,laPartage=false,positionTask,reverseTask}:{
+  stacks:Stack[];number?:number;selected?:string[];checked?:boolean;onPick?:(id:string)=>void;laPartage?:boolean;positionTask?:PositionTask;reverseTask?:ReverseTask;
 }) {
   const cells=BETS.filter(b=>['dozen','column','evenMoney'].includes(b.type));
   const revealed=positionTask?.guess!==null;
   const resultNumber=positionTask?(revealed?positionTask.target:undefined):number;
   return <div className={s.feltWrap}>
-    <div className={s.felt} aria-label={positionTask?'Стол рулетки, закрытые позиции чисел':'Стол европейской рулетки, числа от 0 до 36'}>
+    <div className={s.felt} aria-label={positionTask||reverseTask?'Стол рулетки, закрытые позиции чисел':'Стол европейской рулетки, числа от 0 до 36'}>
       {NUMBERS.map(n=>{
         const {x,y}=coordinates(n), style=n===0?pos(2,0,3,1):pos(x-.5,y-.5);
+        if(reverseTask){
+          const label=n===0?'Верхний широкий слот':`Ряд ${Math.floor((n-1)/3)+1}, колонка ${(n-1)%3+1}`;
+          const active=n===reverseTask.cell, revealed=active&&reverseTask.answer!==null;
+          return <button type="button" key={n} className={s.cell+' '+s.positionCell+' '+(revealed?s[colorOf(n)]:s.covered)}
+            style={style} aria-label={revealed?`Число ${n}`:label} aria-pressed={active}
+            data-position-selected={active&&!revealed}
+            data-position-result={revealed?(reverseTask.answer===n?'correct':'wrong'):undefined}
+            onClick={()=>reverseTask.onCell(n)}>{revealed?n:'?'}</button>;
+        }
         if(positionTask){
           const label=n===0?'Верхний широкий слот':`Ряд ${Math.floor((n-1)/3)+1}, колонка ${(n-1)%3+1}`;
           return <button type="button" key={n}
@@ -67,7 +77,7 @@ function Felt({stacks,number,selected=[],checked=false,onPick,laPartage=false,po
           <span key={b.id} {...props}>{letter(i)}</span>;
       })}
     </div>
-    {positionTask?<div className={s.feltLegend}><span>{revealed?'Зелёная рамка — верная позиция':'Нажми на закрытую ячейку'}</span>{revealed&&positionTask.guess!==positionTask.target&&<span>Красная — твой выбор</span>}</div>:
+    {reverseTask?<div className={s.feltLegend}><span>Выбранная ячейка выделена рамкой</span></div>:positionTask?<div className={s.feltLegend}><span>{revealed?'Зелёная рамка — верная позиция':'Нажми на закрытую ячейку'}</span>{revealed&&positionTask.guess!==positionTask.target&&<span>Красная — твой выбор</span>}</div>:
       <div className={s.feltLegend}>{number!==undefined&&<span><i className={s.resultKey}/> Выпало {number}</span>}<span><i className={s.tokenKey}/> Стопки A–I</span></div>}
   </div>;
 }
@@ -228,7 +238,7 @@ function RatePractice({record}:{record:(a:Attempt)=>void}){
   </form>;
 }
 
-function PositionPractice({record}:{record:(a:Attempt)=>void}){
+function NumberToCellPractice({record}:{record:(a:Attempt)=>void}){
   const [deck,setDeck]=useState(()=>createPositionDeck());
   const [index,setIndex]=useState(0);
   const [guess,setGuess]=useState<number|null>(null);
@@ -258,6 +268,50 @@ function PositionPractice({record}:{record:(a:Attempt)=>void}){
     </div>
     <Felt stacks={[]} positionTask={{target,guess,onGuess:choose}}/>
   </section>;
+}
+
+function CellToNumberPractice({record}:{record:(a:Attempt)=>void}){
+  const [cell,setCell]=useState<number|null>(null);
+  const [answer,setAnswer]=useState<number|null>(null);
+  const [start,setStart]=useState(()=>Date.now());
+  const answered=answer!==null, elapsed=useClock(answered||cell===null,start);
+  function selectCell(n:number){setCell(n);setAnswer(null);setStart(Date.now());}
+  function chooseNumber(n:number){
+    if(cell===null||answered)return;
+    setAnswer(n);
+    record({mode:'positions',correct:n===cell,seconds:Math.floor((Date.now()-start)/1000),
+      detail:`Ячейка → число · ${cell}${n!==cell?' (ответ '+n+')':''}`,errors:n===cell?[]:[`Позиция числа ${cell}`]});
+  }
+  return <section className={s.reversePractice}>
+    <div className={s.reverseStatus} role="status" aria-live="polite">
+      <strong className={answered?(answer===cell?s.good:s.bad):undefined}>{answered?(answer===cell?`Верно · ${cell}`:`Ошибка: ${answer}. Правильно: ${cell}`):cell===null?'Выбери ячейку на столе':'Выбери число справа'}</strong>
+      <span>{clock(elapsed)}</span>
+    </div>
+    <div className={s.reverseLayout}>
+      <Felt stacks={[]} reverseTask={{cell,answer,onCell:selectCell}}/>
+      <div className={s.numberPanel}>
+        <h2>Число</h2>
+        <div className={s.numberChoices} aria-label="Выбери число от 0 до 36">
+          {NUMBERS.map(n=><button key={n} type="button"
+            aria-label={`Ответ ${n}`} onClick={()=>chooseNumber(n)}
+            disabled={cell===null||answered}
+            data-answer={answered?(n===cell?'correct':n===answer?'wrong':undefined):undefined}>{n}</button>)}
+        </div>
+        {answered&&<p>Выбери следующую ячейку.</p>}
+      </div>
+    </div>
+  </section>;
+}
+
+function PositionPractice({record}:{record:(a:Attempt)=>void}){
+  const [direction,setDirection]=useState<'cell'|'number'>('cell');
+  return <>
+    <div className={s.directionTabs} aria-label="Направление тренировки">
+      <button type="button" aria-pressed={direction==='cell'} onClick={()=>setDirection('cell')}>Ячейка → число</button>
+      <button type="button" aria-pressed={direction==='number'} onClick={()=>setDirection('number')}>Число → ячейка</button>
+    </div>
+    {direction==='cell'?<CellToNumberPractice record={record}/>:<NumberToCellPractice record={record}/>}
+  </>;
 }
 
 function Trainer({mode,publicPage,storageKey}:{mode:Mode;publicPage:boolean;storageKey:string}){

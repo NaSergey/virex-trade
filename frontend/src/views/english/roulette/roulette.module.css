@@ -125,3 +125,39 @@
  .positionPractice .felt {height:490px;}
  .positionCell {font-size:16px;}
 }
+
+.directionTabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-width:760px;margin:0 auto 10px;}
+.directionTabs button {min-height:40px;min-width:0;padding:6px;font:inherit;font-size:.8rem;border:1px solid var(--hair-2,#454545);background:var(--band,#171717);color:var(--ink,#eee);cursor:pointer;}
+.directionTabs button[aria-pressed=true] {background:#e9c464;border-color:#e9c464;color:#17140c;font-weight:700;}
+.reversePractice {display:grid;gap:9px;max-width:760px;margin-inline:auto;min-width:0;}
+.reverseStatus {display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:7px 10px;border:1px solid var(--hair-2,#454545);font-size:.85rem;}
+.reverseStatus span {font-variant-numeric:tabular-nums;white-space:nowrap;}
+.reverseLayout {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start;}
+.reverseLayout .feltWrap {width:100%;max-width:none;}
+.positionCell[data-position-selected=true] {outline:3px solid #ffdf73;outline-offset:-3px;z-index:1;background:#3c754e;color:#fff;}
+.numberPanel {min-width:0;display:grid;gap:8px;}
+.numberPanel h2 {font-size:1rem;}
+.numberPanel p {font-size:.78rem;color:var(--ink-2,#aaa);}
+.numberChoices {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;}
+.numberChoices button {display:grid;place-items:center;min-width:0;height:44px;padding:0;border:1px solid var(--hair-2,#454545);background:var(--band,#171717);color:var(--ink,#eee);font:inherit;font-variant-numeric:tabular-nums;font-weight:700;font-size:16px;cursor:pointer;touch-action:manipulation;}
+.numberChoices button:disabled {opacity:.48;cursor:default;}
+.numberChoices button[data-answer=correct] {background:#1f7046;border-color:#7aff97;color:#fff;opacity:1;}
+.numberChoices button[data-answer=wrong] {background:#8d3434;border-color:#ff6d65;color:#fff;opacity:1;}
+@media(max-width:720px){
+  .reverseLayout {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:6px;}
+  .reverseLayout .feltWrap {padding:4px;border-radius:6px;}
+  .reverseLayout .felt {height:clamp(350px,calc(100dvh - 360px),490px);}
+  .reverseLayout .outside {font-size:9px;}
+  .reverseLayout .feltLegend {font-size:9px;line-height:1.3;}
+  .numberPanel {gap:4px;}
+  .numberPanel h2 {font-size:.85rem;}
+  .numberChoices {grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;}
+  .numberChoices button {height:38px;font-size:14px;}
+}
+@media(max-width:360px){
+  .reverseLayout {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:4px;}
+  .numberChoices button {font-size:13px;height:35px;}
+}
+@media(max-width:720px){
+  .reverseLayout div.cell {font-size:9px;overflow-wrap:anywhere;}
+}
