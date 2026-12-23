@@ -8,6 +8,15 @@ import { useAuth } from '@/features/auth';
 import rules from '../dealer/practice/rules.js';
 import { HANDS, handName } from '../poker-dealer/model';
 import { deal, outcomes, rateKey, solution, STAKE_RANGES, type Difficulty } from './model';
+import {
+  dealAdaptive,
+  FOCUS_LABELS,
+  loadAdaptive,
+  saveAdaptive,
+  weaknessSummary,
+  type AdaptiveDeal,
+  type AdaptiveSample,
+} from './adaptive';
 import { ProfitChips } from '../russian-poker/ProfitChips';
 import { splitAmount, summary, type Stack } from '../russian-poker/profit-chips';
 import s from '../poker-dealer/poker-dealer.module.css';
@@ -56,7 +65,9 @@ function Trainer({rows,account}:Props & {account:string}) {
   const formId=useId();
   const results=useTrainingStats(account,'ultimate.showdown','Ультимейт · вскрытие');
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
-  const [round, setRound] = useState(() => deal('easy'));
+  const [adaptiveMode, setAdaptiveMode] = useState(true);
+  const [adaptiveHistory, setAdaptiveHistory] = useState<AdaptiveSample[]>(() => loadAdaptive(account));
+  const [round, setRound] = useState<AdaptiveDeal>(() => dealAdaptive('easy', loadAdaptive(account), Math.random, rows));
   const [answers, setAnswers] = useState<Record<string,string>>({});
   const [checked, setChecked] = useState(false);
   const [stats, setStats] = useState({ total:0, correct:0 });
@@ -65,7 +76,10 @@ function Trainer({rows,account}:Props & {account:string}) {
   const [chipField, setChipField] = useState<string|null>(null);
   const [stacks, setStacks] = useState<Record<string,Stack>>({});
   const { player, dealer, qualifies, result, lines } = solution(round,rows);
+  const weakRows = weaknessSummary(adaptiveHistory);
   const expectedAmount = (l: typeof lines[number]) => payoutMode === 'profit' ? l.profit : l.total;
+  const dealNext = (level: Difficulty, useAdaptive: boolean, hist: AdaptiveSample[]) =>
+    useAdaptive ? dealAdaptive(level, hist, Math.random, rows) : deal(level);
   const hands = HANDS.map(h => [h.id, h.ru + ' · ' + h.en]);
   const questions = [
     { label:'Рука дилера', expected:dealer.hand, options:hands },
@@ -77,7 +91,7 @@ function Trainer({rows,account}:Props & {account:string}) {
   const update = (name:string, value:string) => setAnswers(old => ({...old, [name]:value}));
   function changeDifficulty(next: Difficulty) {
     setDifficulty(next);
-    setRound(deal(next));
+    setRound(dealNext(next, adaptiveMode, adaptiveHistory));
     setAnswers({});
     setStacks({});
     setChipField(null);
@@ -105,19 +119,38 @@ function Trainer({rows,account}:Props & {account:string}) {
   }
   function next(repeat:boolean) {
     results.restart();
-    if (!repeat) setRound(deal(difficulty));
+    if (!repeat) setRound(dealNext(difficulty, adaptiveMode, adaptiveHistory));
     setStacks({});
     setChipField(null);
     setChecked(false);
     setAnswers({});
   }
+  function clearAdaptive() {
+    setAdaptiveHistory([]);
+    saveAdaptive(account, []);
+  }
   return <form id={formId} className={css.practice} onSubmit={e => {
     e.preventDefault();
     if (checked) return;
-    results.record(handName(player.hand).ru+' · '+(result==='win'?outcomes.win:result==='lose'?outcomes.lose:outcomes.tie),[
+    const errorNames = [
       ...questions.filter(q=>answers[q.label]!==q.expected).map(q=>q.label),
       ...lines.filter(l=>amountOf(answers[l.name])!==expectedAmount(l)).map(l=>l.name),
-    ]);
+    ];
+    results.record(handName(player.hand).ru+' · '+(result==='win'?outcomes.win:result==='lose'?outcomes.lose:outcomes.tie), errorNames);
+    const sample: AdaptiveSample = {
+      date: Date.now(),
+      ante: round.ante,
+      play: round.play,
+      trips: round.side,
+      playerHand: player.hand,
+      dealerHand: dealer.hand,
+      result: result as 'win' | 'tie' | 'lose',
+      qualifies,
+      errors: errorNames,
+    };
+    const nextHistory = [sample, ...adaptiveHistory].slice(0, 120);
+    setAdaptiveHistory(nextHistory);
+    saveAdaptive(account, nextHistory);
     setStats({ total:stats.total+1, correct:stats.correct+Number(correct) });
     setChecked(true);
   }}>
@@ -135,6 +168,10 @@ function Trainer({rows,account}:Props & {account:string}) {
       <label className={css.chipsToggle}>
         <input type="checkbox" checked={chipsMode} disabled={checked} onChange={e=>toggleChips(e.target.checked)}/>
         Оплата фишками
+      </label>
+      <label className={css.chipsToggle}>
+        <input type="checkbox" checked={adaptiveMode} onChange={e=>setAdaptiveMode(e.target.checked)}/>
+        Умный подбор
       </label>
     </div>
     <div className={css.felt}>
@@ -216,10 +253,22 @@ function Trainer({rows,account}:Props & {account:string}) {
         <h2>
           {correct ? 'Всё верно' : 'Есть ошибки'} · Выигрыш {lines.reduce((sum,l) => sum+l.profit,0)} (с возвратом {lines.reduce((sum,l) => sum+l.total,0)})
         </h2>
+        {round.focus && <p className={css.focusNote}>Фокус раздачи: {FOCUS_LABELS[round.focus]}</p>}
         <p>Дилер · {handName(dealer.hand).ru} · {qualifies ? 'есть игра' : 'нет игры'}</p>
         <Cards cards={dealer.best}/>
         <p>Игрок · {handName(player.hand).ru}</p><Cards cards={player.best}/>
       </section>}
+    {weakRows.length > 0 && <details className={r.panel+' '+css.guide}>
+      <summary>Слабые места · {weakRows.length}</summary>
+      <p className={css.payoutHint}>Умный подбор чаще даёт ситуации и суммы ставок с такими ошибками (70% прицельно, 30% случайно).</p>
+      <ul className={css.weakList}>
+        {weakRows.map(w => <li key={w.focus}>
+          <span>{w.label}</span>
+          <strong>{w.errors} ош. / {w.total}</strong>
+        </li>)}
+      </ul>
+      <button type="button" className={r.secondary} onClick={clearAdaptive}>Сбросить профиль ошибок</button>
+    </details>}
     <Guide rows={rows}/>
     <TrainingActions>
       {checked ? <>

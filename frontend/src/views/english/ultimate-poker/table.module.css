@@ -100,6 +100,28 @@
   text-align: right;
 }
 
+.focusNote {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: .88rem;
+}
+.weakList {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.weakList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hair);
+  font-size: .9rem;
+}
+.weakList strong { white-space: nowrap; }
+
 .settings { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; min-width: 0; }
 .settings .difficulty { display: grid; flex: 1 1 260px; gap: 4px; min-width: 0; }
 .settings .difficulty select { width: 100%; }
