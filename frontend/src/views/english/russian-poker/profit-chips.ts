@@ -1,6 +1,4 @@
-import type { Denom } from '../../../widgets/card-table/lib/chips';
-
-export const values = [1000,500,100,25,5] as const satisfies readonly Denom[];
+export const values = [1000,500,100,25,5,1,0.5] as const;
 type Value = typeof values[number];
 export type Stack = Partial<Record<Value,number>>;
 
@@ -15,13 +13,15 @@ export function summary(stack:Stack) {
 }
 
 export function splitAmount(amount:number):Stack {
-  if (amount%5!==0) return {};
+  if (!Number.isFinite(amount) || Math.round(amount*2)!==amount*2) return {};
   const stack:Stack={};
+  let remainder=Math.round(amount*2);
   for (const value of values) {
-    stack[value]=Math.floor(amount/value);
-    amount%=value;
+    const units=Math.round(value*2);
+    stack[value]=Math.floor(remainder/units);
+    remainder%=units;
   }
-  return stack;
+  return remainder ? {} : stack;
 }
 
 export function adjust(stack:Stack,value:Value,delta:1|-1):Stack {

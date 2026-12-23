@@ -1,5 +1,20 @@
 import { expect, it } from 'vitest';
-import { solution } from './model';
+import { deal, solution, STAKE_RANGES, type Difficulty } from './model';
+
+it.each(Object.keys(STAKE_RANGES) as Difficulty[])('deals stakes inside the %s difficulty range',difficulty=>{
+  const [minAnte,maxAnte]=STAKE_RANGES[difficulty].ante;
+  const [minTrips,maxTrips]=STAKE_RANGES[difficulty].trips;
+  const low=deal(difficulty,()=>0);
+  const high=deal(difficulty,()=>0.999999);
+
+  expect(low.ante).toBe(minAnte);
+  expect(low.play).toBe(minAnte);
+  expect(low.side).toBe(0);
+  expect(high.ante).toBe(maxAnte);
+  expect(high.play).toBe(maxAnte*4);
+  expect(high.side).toBeGreaterThanOrEqual(minTrips);
+  expect(high.side).toBeLessThanOrEqual(maxTrips);
+});
 
 it.each([
   ['Ts Js Qs Ks As','2c 3d','4d 5d',[10,10,30,255]],

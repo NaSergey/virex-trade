@@ -7,21 +7,34 @@ import { Spade } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import rules from '../dealer/practice/rules.js';
 import { HANDS, handName } from '../poker-dealer/model';
-import { deal, outcomes, rateKey, solution } from './model';
+import { deal, outcomes, rateKey, solution, STAKE_RANGES, type Difficulty } from './model';
+import { ProfitChips } from '../russian-poker/ProfitChips';
+import { splitAmount, summary, type Stack } from '../russian-poker/profit-chips';
 import s from '../poker-dealer/poker-dealer.module.css';
 import r from '../russian-poker/russian-poker.module.css';
 import m from '../russian-poker/multiplier.module.css';
 import css from './table.module.css';
 
 const suits: Record<string,string> = { s:'♠', h:'♥', d:'♦', c:'♣' };
-export function Cards({ cards }: { cards: string[] }) {
-  return <div className={m.cards}>{cards.map(c =>
-    <span key={c} className={m.card} data-red={'hd'.includes(c[1])}>
+export function Cards({ cards, className = '' }: { cards: string[]; className?: string }) {
+  return <div className={m.cards+' '+className}>{cards.map(c =>
+    <span key={c} className={m.card+' '+css.card} data-red={'hd'.includes(c[1])}>
       <b>{c[0] === 'T' ? '10' : c[0]}</b>{suits[c[1]]}
     </span>)}</div>;
 }
 
 type Props = { rows?: {id:string;rates:number[]}[] };
+const difficultyNames: Record<Difficulty, string> = {
+  easy: 'Лёгкая',
+  medium: 'Средняя',
+  hard: 'Сложная',
+};
+const amountOf = (value?: string) => {
+  if (!value?.trim()) return 0;
+  const amount = Number(value.replace(',', '.'));
+  return Number.isFinite(amount) ? amount : NaN;
+};
+
 function Guide({rows}:Props) {
   const blind: Record<string, number> = rules.blind;
   const trips: Record<string, number> = rules.trips;
@@ -40,10 +53,14 @@ function Guide({rows}:Props) {
 function Trainer({rows,account}:Props & {account:string}) {
   const formId=useId();
   const results=useTrainingStats(account,'ultimate.showdown','Ультимейт · вскрытие');
-  const [round, setRound] = useState(deal);
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
+  const [round, setRound] = useState(() => deal('easy'));
   const [answers, setAnswers] = useState<Record<string,string>>({});
   const [checked, setChecked] = useState(false);
   const [stats, setStats] = useState({ total:0, correct:0 });
+  const [chipsMode, setChipsMode] = useState(false);
+  const [chipField, setChipField] = useState<string|null>(null);
+  const [stacks, setStacks] = useState<Record<string,Stack>>({});
   const { player, dealer, qualifies, result, lines } = solution(round,rows);
   const hands = HANDS.map(h => [h.id, h.ru + ' · ' + h.en]);
   const questions = [
@@ -52,11 +69,41 @@ function Trainer({rows,account}:Props & {account:string}) {
     { label:'Кто выиграл?', expected:result, options:Object.entries(outcomes) },
   ];
   const correct = questions.every(q => answers[q.label] === q.expected)
-    && lines.every(l => Number(answers[l.name]?.replace(',','.')) === l.total);
+    && lines.every(l => amountOf(answers[l.name]) === l.total);
   const update = (name:string, value:string) => setAnswers(old => ({...old, [name]:value}));
+  function changeDifficulty(next: Difficulty) {
+    setDifficulty(next);
+    setRound(deal(next));
+    setAnswers({});
+    setStacks({});
+    setChipField(null);
+    setChecked(false);
+    results.restart();
+  }
+  function toggleChips(enabled: boolean) {
+    setChipsMode(enabled);
+    setChipField(null);
+    if (!enabled) return;
+    const nextAnswers = {...answers};
+    const nextStacks: Record<string,Stack> = {};
+    for (const line of lines) {
+      const amount = amountOf(answers[line.name]);
+      const stack = splitAmount(amount);
+      if (!Number.isFinite(amount) || summary(stack).dollars !== amount) {
+        nextAnswers[line.name] = '';
+        nextStacks[line.name] = {};
+      } else {
+        nextStacks[line.name] = stack;
+      }
+    }
+    setAnswers(nextAnswers);
+    setStacks(nextStacks);
+  }
   function next(repeat:boolean) {
     results.restart();
-    if (!repeat) setRound(deal());
+    if (!repeat) setRound(deal(difficulty));
+    setStacks({});
+    setChipField(null);
     setChecked(false);
     setAnswers({});
   }
@@ -65,7 +112,7 @@ function Trainer({rows,account}:Props & {account:string}) {
     if (checked) return;
     results.record(handName(player.hand).ru+' · '+(result==='win'?outcomes.win:result==='lose'?outcomes.lose:outcomes.tie),[
       ...questions.filter(q=>answers[q.label]!==q.expected).map(q=>q.label),
-      ...lines.filter(l=>Number(answers[l.name]?.replace(',','.'))!==l.total).map(l=>l.name),
+      ...lines.filter(l=>amountOf(answers[l.name])!==l.total).map(l=>l.name),
     ]);
     setStats({ total:stats.total+1, correct:stats.correct+Number(correct) });
     setChecked(true);
@@ -73,12 +120,37 @@ function Trainer({rows,account}:Props & {account:string}) {
     {results.panel}
     <div className={r.lessonTop}><span>Вскрытие · раздача {stats.total + Number(!checked)}</span>
       <span>Без ошибок за сессию {stats.correct}/{stats.total}</span></div>
+    <div className={css.settings}>
+      <label className={css.difficulty}>Сложность
+        <select value={difficulty} onChange={e=>changeDifficulty(e.target.value as Difficulty)}>
+          {(Object.keys(STAKE_RANGES) as Difficulty[]).map(level=><option key={level} value={level}>
+            {difficultyNames[level]} · Ante {STAKE_RANGES[level].ante.join('–')} · Trips {STAKE_RANGES[level].trips.join('–')}
+          </option>)}
+        </select>
+      </label>
+      <label className={css.chipsToggle}>
+        <input type="checkbox" checked={chipsMode} disabled={checked} onChange={e=>toggleChips(e.target.checked)}/>
+        Оплата фишками
+      </label>
+    </div>
     <div className={css.felt}>
-      <div className={css.holes}>
-        <div>Дилер<Cards cards={round.dealer}/></div>
-        <div>Игрок<Cards cards={round.player}/></div>
+      <div className={css.playerSeat}>
+        <span className={css.seatLabel}>ИГРОК · НАПРОТИВ</span>
+        <Cards cards={round.player} className={css.tableCards}/>
       </div>
-      Общие карты<Cards cards={round.board}/>
+      <div className={css.community}>
+        <span className={css.seatLabel}>ОБЩИЕ КАРТЫ</span>
+        <Cards cards={round.board} className={css.tableCards}/>
+      </div>
+      <div className={css.dealerSeat}>
+        <span className={css.seatLabel}>ДИЛЕР · ВЫ</span>
+        <Cards cards={round.dealer} className={css.tableCards}/>
+        <div className={css.wagers}>
+          <span>ANTE <b>{round.ante}</b></span>
+          <span>PLAY <b>{round.play}</b></span>
+          <span>TRIPS <b>{round.side || '—'}</b></span>
+        </div>
+      </div>
     </div>
     <fieldset disabled={checked} className={r.panel}>
       {questions.map(({label,expected,options}) =>
@@ -91,13 +163,26 @@ function Trainer({rows,account}:Props & {account:string}) {
         </label>)}
       <h2>Сколько выдать игроку?</h2>
       <p>Укажите выплату вместе с возвращаемой ставкой. Если ставка проиграла, введите 0.</p>
-      {lines.map(l => <label key={l.name}>{l.name} · {l.stake}
-        <input inputMode="decimal" required pattern="[0-9]+([.,][0-9]{1,2})?" maxLength={12}
-          value={answers[l.name] ?? ''} onChange={e => update(l.name,e.target.value)}/>
-        {checked && <small className={Number(answers[l.name]?.replace(',','.')) === l.total ? '' : s.wrong}>
+      <div className={css.fields} data-chips={chipsMode}>
+       {lines.map(l => <label key={l.name}>{l.name} · ставка {l.stake}
+        {chipsMode
+          ? <button type="button" className={css.chipField} aria-pressed={chipField===l.name} onClick={()=>setChipField(l.name)}>
+              {answers[l.name] || '0'} фишек
+            </button>
+          : <input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" maxLength={12}
+              placeholder="0" value={answers[l.name] ?? ''} onChange={e => update(l.name,e.target.value)}/>}
+        {checked && <small className={amountOf(answers[l.name]) === l.total ? '' : s.wrong}>
           {l.rate < 0 ? 'Проигрыш' : l.rate === 0 ? 'Возврат' : l.stake+' + '+l.stake+' × '+l.rate} = {l.total}
         </small>}
-      </label>)}
+       </label>)}
+      </div>
+      {chipsMode && chipField && <div className={css.chipEditor}>
+        <h3>Оплатить {chipField} · {answers[chipField] || '0'}</h3>
+        <ProfitChips locale="ru" stack={stacks[chipField] ?? {}} onChange={stack=>{
+          setStacks(old=>({...old,[chipField]:stack}));
+          setAnswers(old=>({...old,[chipField]:String(summary(stack).dollars)}));
+        }}/>
+      </div>}
     </fieldset>
     {checked &&
       <section className={r.panel} role="status">

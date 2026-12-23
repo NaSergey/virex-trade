@@ -4,7 +4,10 @@ import { adjust, summary, values, type Stack } from './profit-chips';
 import { russianCopy, type Locale } from './copy';
 import s from './multiplier.module.css';
 
-const money=(amount:number)=>'$'+amount.toLocaleString('en-US');
+const money=(amount:number)=>'$'+amount.toLocaleString('en-US',{
+  minimumFractionDigits:Number.isInteger(amount)?0:2,
+  maximumFractionDigits:2,
+});
 
 export function ProfitChips({stack,onChange,locale,showTotal=true}:{showTotal?:boolean;stack:Stack;onChange:(stack:Stack)=>void;locale:Locale}) {
   const {t}=russianCopy(locale);
@@ -21,7 +24,10 @@ export function ProfitChips({stack,onChange,locale,showTotal=true}:{showTotal?:b
         return <div className={s.chipRow} key={value} data-active={n>0}>
           <button type="button" aria-label={t('Add chip')+' $'+value} disabled={dollars+value>9999999}
             onClick={()=>onChange(adjust(stack,value,1))}>
-            <span><ChipStack amount={value} width={34} denominations={[value]}/>{money(value)}</span>
+            <span>{value===0.5
+              ? <i className={s.halfChip} aria-hidden="true">$½</i>
+              : <ChipStack amount={value} width={34} denominations={[value]}/>}
+              {money(value)}</span>
             <span>× {n}{showTotal && <b>{money(n*value)}</b>}</span>
           </button>
           <button type="button" aria-label={t('Remove chip')+' $'+value} disabled={!n}

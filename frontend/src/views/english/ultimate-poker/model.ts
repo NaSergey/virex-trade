@@ -1,17 +1,29 @@
-import { amounts, drawStake, sideAmounts } from '../poker-hub/stakes';
 import rules from '../dealer/practice/rules.js';
 import { dealRound, rankPlayers, type HandId } from '../poker-dealer/model';
 
 export const outcomes = { win: 'Игрок', tie: 'Ничья', lose: 'Дилер' };
 export const rateKey = (hand: HandId) => hand === 'fullHouse' ? 'full' : hand;
 
-export function deal() {
-  const { board, players } = dealRound();
-  const ante = drawStake(amounts(35,395),'ultimate');
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
+export const STAKE_RANGES: Record<Difficulty, { ante: [number, number]; trips: [number, number] }> = {
+  easy: { ante: [15, 100], trips: [10, 50] },
+  medium: { ante: [25, 250], trips: [10, 100] },
+  hard: { ante: [50, 500], trips: [10, 250] },
+};
+
+function randomStake([min, max]: [number, number], rng: () => number) {
+  return min + Math.floor(rng() * ((max - min) / 5 + 1)) * 5;
+}
+
+export function deal(difficulty: Difficulty = 'easy', rng = Math.random) {
+  const { board, players } = dealRound(false, rng);
+  const range = STAKE_RANGES[difficulty];
+  const ante = randomStake(range.ante, rng);
   return {
     board, player: players[0].cards, dealer: players[1].cards,
-    ante, play: ante * (1 + Math.floor(Math.random() * 4)),
-    side: Math.random()<0.2?0:drawStake(sideAmounts,'trips'),
+    ante, play: ante * (1 + Math.floor(rng() * 4)),
+    side: rng() < 0.2 ? 0 : randomStake(range.trips, rng),
   };
 }
 
