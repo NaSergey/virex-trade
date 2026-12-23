@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth';
 import rules from '../dealer/practice/rules.js';
 import { HANDS, handName } from '../poker-dealer/model';
 import { deal, outcomes, rateKey, solution, STAKE_RANGES, type Difficulty } from './model';
+import { RatesDrill } from './RatesDrill';
 import {
   dealAdaptive,
   FOCUS_LABELS,
@@ -64,6 +65,7 @@ function Guide({rows}:Props) {
 
 function Trainer({rows,account}:Props & {account:string}) {
   const formId=useId();
+  const checkedAt = useRef(0);
   const results=useTrainingStats(account,'ultimate.showdown','Ультимейт · вскрытие');
   const [entryField, setEntryField] = useState<string|null>(null);
   const entryTrigger = useRef<HTMLButtonElement|null>(null);
@@ -137,6 +139,7 @@ function Trainer({rows,account}:Props & {account:string}) {
     setStacks(nextStacks);
   }
   function next(repeat:boolean) {
+    if (Date.now() - checkedAt.current < 250) return;
     results.restart();
     if (!repeat) setRound(dealNext(difficulty, adaptiveHistory));
     setStacks({});
@@ -213,12 +216,13 @@ function Trainer({rows,account}:Props & {account:string}) {
     </Dialog.Portal>
   </Dialog.Root>;
   const actionsContent = checked ? <>
-    <button type="button" className={s.primary} onClick={() => next(false)}>Следующая раздача</button>
-    <button type="button" className={r.secondary} onClick={() => next(true)}>Повторить раздачу</button>
-  </> : <button className={s.primary} type="submit" form={formId}>Проверить</button>;
+    <button key="next" type="button" className={s.primary} onClick={() => next(false)}>Следующая раздача</button>
+    <button key="repeat" type="button" className={r.secondary} onClick={() => next(true)}>Повторить раздачу</button>
+  </> : <button key="check" className={s.primary} type="submit" form={formId}>Проверить</button>;
   return <form id={formId} className={css.practice} onSubmit={e => {
     e.preventDefault();
     if (checked) return;
+    checkedAt.current = Date.now();
     const errorNames = [
       ...questions.filter(q=>answers[q.label]!==q.expected).map(q=>q.label),
       ...lines.filter(l=>amountOf(answers[l.name])!==expectedAmount(l)).map(l=>l.name),
@@ -396,12 +400,23 @@ function Trainer({rows,account}:Props & {account:string}) {
 
 export function UltimatePokerPage({rows}:Props) {
   const { user } = useAuth();
+  const [tab, setTab] = useState<'showdown' | 'rates'>('showdown');
   return <section className={s.page+' '+r.page}>
     <header className={s.header+' '+css.practiceHeader}>
       <div className={s.eyebrow}><Spade size={15}/> DEALER PRACTICE / ULTIMATE TEXAS HOLD’EM</div>
       <h1>Ультимейт покер · дилер</h1>
       <p>Сравните руки и рассчитайте ставки в учебных фишках.</p>
     </header>
-    {user ? <Trainer account={String(user.id)} rows={rows} key={user.id}/> : 'Загрузка тренировки…'}
+    <div className={css.modeTabs} role="tablist" aria-label="Режим тренировки">
+      <button type="button" role="tab" aria-selected={tab === 'showdown'} onClick={() => setTab('showdown')}>
+        Вскрытие
+      </button>
+      <button type="button" role="tab" aria-selected={tab === 'rates'} onClick={() => setTab('rates')}>
+        Blind / Trips
+      </button>
+    </div>
+    {tab === 'rates'
+      ? <><RatesDrill rows={rows}/><Guide rows={rows}/></>
+      : user ? <Trainer account={String(user.id)} rows={rows} key={user.id}/> : 'Загрузка тренировки…'}
   </section>;
 }

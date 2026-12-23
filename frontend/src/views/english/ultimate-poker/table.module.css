@@ -137,6 +137,86 @@
 }
 .weakList strong { white-space: nowrap; }
 
+.modeTabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto 12px;
+  border: 1px solid var(--hair-2);
+  background: var(--ground);
+}
+.modeTabs button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.modeTabs button + button { border-left: 1px solid var(--hair-2); }
+.modeTabs button[aria-selected=true] {
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 600;
+}
+
+.rateCard {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  border: 4px solid #795d3b;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 40%, #286d87, #164a66 65%, #0a3047);
+  box-shadow: inset 0 0 0 2px #c6a76e;
+  color: #f0e8d8;
+  text-align: center;
+}
+.rateCard h2 { margin: 0; font-size: clamp(1.3rem, 4vw, 1.8rem); color: #fff; }
+.rateCard p { margin: 0; color: #c8dce3; font-size: .95rem; }
+
+.rateGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rateField {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.rateFieldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rateFieldHead label {
+  display: block;
+  font-weight: 600;
+  font-size: .95rem;
+}
+.quickBtn {
+  padding: 4px 8px;
+  min-height: 30px;
+  border: 1px solid var(--hair-2);
+  background: var(--band);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: .76rem;
+  cursor: pointer;
+}
+.quickBtn:hover { color: var(--ink); border-color: var(--ink); }
+.goodText { color: #65be8e; }
+
+@media (max-width: 600px) {
+  .rateGrid { grid-template-columns: minmax(0, 1fr); }
+}
+
 .settings { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; min-width: 0; }
 .settings .difficulty { display: grid; flex: 1 1 260px; gap: 4px; min-width: 0; }
 .settings .difficulty select { width: 100%; }

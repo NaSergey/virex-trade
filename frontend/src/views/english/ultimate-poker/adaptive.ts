@@ -105,19 +105,28 @@ function stakePool([min, max]: [number, number]): number[] {
   return Array.from({ length: Math.floor((max - min) / 5) + 1 }, (_, i) => min + i * 5);
 }
 
+const STRONG_HANDS = new Set<HandId>(['twoPair', 'trips', 'straight', 'flush', 'fullHouse', 'quads', 'straightFlush', 'royal']);
+const BLIND_HANDS = new Set<HandId>(['straight', 'flush', 'fullHouse', 'quads', 'straightFlush', 'royal']);
+const TRIPS_HANDS = new Set<HandId>(['trips', 'straight', 'flush', 'fullHouse', 'quads', 'straightFlush', 'royal']);
+
+function isPlayable(round: ReturnType<typeof deal>, rows?: { id: string; rates: number[] }[]): boolean {
+  const s = solution(round, rows);
+  return STRONG_HANDS.has(s.player.hand) || STRONG_HANDS.has(s.dealer.hand) || s.result === 'tie';
+}
+
 function matchesTarget(round: ReturnType<typeof deal>, focus: FocusKind, rows?: { id: string; rates: number[] }[]): boolean {
   const s = solution(round, rows);
   switch (focus) {
     case 'blind':
-      return s.result === 'win' && !['high', 'pair', 'twoPair', 'trips'].includes(s.player.hand);
+      return s.result === 'win' && BLIND_HANDS.has(s.player.hand);
     case 'trips':
-      return round.side > 0 && !['high', 'pair', 'twoPair'].includes(s.player.hand);
+      return TRIPS_HANDS.has(s.player.hand);
     case 'ante':
       return !s.qualifies;
     case 'play':
-      return round.play >= round.ante * 3;
+      return round.play >= round.ante * 3 && STRONG_HANDS.has(s.player.hand);
     case 'hand':
-      return !['high', 'pair'].includes(s.player.hand) || !['high', 'pair'].includes(s.dealer.hand);
+      return STRONG_HANDS.has(s.player.hand) || STRONG_HANDS.has(s.dealer.hand);
     case 'compare':
       return s.result === 'tie' || s.player.hand === s.dealer.hand;
   }
@@ -130,7 +139,7 @@ export function dealAdaptive(
   rows?: { id: string; rates: number[] }[],
 ): AdaptiveDeal {
   const weak = weaknessSummary(history);
-  // 30% pure random exploration so the trainer always stays varied.
+  // 30% exploration so the trainer always stays varied.
   let focus: FocusKind | undefined;
   if (weak.length && rng() >= 0.3) {
     const totalWeight = weak.reduce((sum, w) => sum + w.pressure, 0);
@@ -140,9 +149,18 @@ export function dealAdaptive(
 
   let base = deal(difficulty, rng);
   if (focus) {
-    for (let attempt = 0; attempt < 60; attempt++) {
+    for (let attempt = 0; attempt < 120; attempt++) {
       const candidate = deal(difficulty, rng);
       if (matchesTarget(candidate, focus, rows)) {
+        base = candidate;
+        break;
+      }
+    }
+  } else if (rng() < 0.6) {
+    // Avoid endless high-card/one-pair hands: bias ~60% of general rounds toward playable action.
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const candidate = deal(difficulty, rng);
+      if (isPlayable(candidate, rows)) {
         base = candidate;
         break;
       }
@@ -162,13 +180,15 @@ export function dealAdaptive(
   );
 
   let side = base.side;
-  if (focus === 'trips' || (side > 0 && rng() >= 0.2)) {
+  if (focus === 'trips' || rng() < 0.85) {
     side = drawStake(
       stakePool(range.trips),
       'ultimate-trips',
       recent.filter((s) => s.trips > 0).map((s) => ({ stake: s.trips, wrong: s.errors.includes('Trips') })),
       rng,
     );
+  } else {
+    side = 0;
   }
 
   const playMult = focus === 'play'
