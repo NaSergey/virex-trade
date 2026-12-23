@@ -2,9 +2,11 @@
 
 import { useTrainingStats } from '../poker-hub/useTrainingStats';
 import { TrainingActions } from '../poker-dealer/TrainingActions';
-import { useId, useState } from 'react';
-import { Spade } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Delete, Maximize, Minimize, Spade, X } from 'lucide-react';
 import { useAuth } from '@/features/auth';
+import { useDealerHeader } from '../poker-hub/useDealerHeader';
 import rules from '../dealer/practice/rules.js';
 import { HANDS, handName } from '../poker-dealer/model';
 import { deal, outcomes, rateKey, solution, STAKE_RANGES, type Difficulty } from './model';
@@ -64,6 +66,10 @@ function Guide({rows}:Props) {
 function Trainer({rows,account}:Props & {account:string}) {
   const formId=useId();
   const results=useTrainingStats(account,'ultimate.showdown','Ультимейт · вскрытие');
+  const [fullscreen, setFullscreen] = useState(false);
+  useDealerHeader(fullscreen);
+  const [entryField, setEntryField] = useState<string|null>(null);
+  const entryTrigger = useRef<HTMLButtonElement|null>(null);
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [adaptiveMode, setAdaptiveMode] = useState(true);
   const [adaptiveHistory, setAdaptiveHistory] = useState<AdaptiveSample[]>(() => loadAdaptive(account));
@@ -80,6 +86,22 @@ function Trainer({rows,account}:Props & {account:string}) {
   const expectedAmount = (l: typeof lines[number]) => payoutMode === 'profit' ? l.profit : l.total;
   const dealNext = (level: Difficulty, useAdaptive: boolean, hist: AdaptiveSample[]) =>
     useAdaptive ? dealAdaptive(level, hist, Math.random, rows) : deal(level);
+  function openEntry(name: string, trigger: HTMLButtonElement) {
+    if (checked) return;
+    entryTrigger.current = trigger;
+    setEntryField(name);
+    if (chipsMode) setChipField(name);
+  }
+  function enterDigit(key: string) {
+    if (!entryField || checked) return;
+    setAnswers(old => {
+      const cur = old[entryField] ?? '';
+      if (key === 'clear') return { ...old, [entryField]: '' };
+      if (key === 'delete') return { ...old, [entryField]: cur.slice(0, -1) };
+      if (key === '.' && (cur.includes('.') || cur.includes(','))) return old;
+      return { ...old, [entryField]: (cur + key).slice(0, 10) };
+    });
+  }
   const hands = HANDS.map(h => [h.id, h.ru + ' · ' + h.en]);
   const questions = [
     { label:'Рука дилера', expected:dealer.hand, options:hands },
@@ -95,6 +117,7 @@ function Trainer({rows,account}:Props & {account:string}) {
     setAnswers({});
     setStacks({});
     setChipField(null);
+    setEntryField(null);
     setChecked(false);
     results.restart();
   }
@@ -122,6 +145,7 @@ function Trainer({rows,account}:Props & {account:string}) {
     if (!repeat) setRound(dealNext(difficulty, adaptiveMode, adaptiveHistory));
     setStacks({});
     setChipField(null);
+    setEntryField(null);
     setChecked(false);
     setAnswers({});
   }
@@ -129,7 +153,73 @@ function Trainer({rows,account}:Props & {account:string}) {
     setAdaptiveHistory([]);
     saveAdaptive(account, []);
   }
-  return <form id={formId} className={css.practice} onSubmit={e => {
+  const activeEntryLine = lines.find(l => l.name === entryField);
+  const activeEntryIndex = lines.findIndex(l => l.name === entryField);
+  const nextEntryLine = activeEntryIndex >= 0 && activeEntryIndex < lines.length - 1 ? lines[activeEntryIndex + 1] : null;
+  const entryDialog = <Dialog.Root open={entryField !== null} onOpenChange={open => { if (!open) setEntryField(null); }}>
+    <Dialog.Portal>
+      <Dialog.Overlay className={m.pickerOverlay}/>
+      <Dialog.Content className={m.pickerDialog+' '+m.numberDialog} onCloseAutoFocus={event => { event.preventDefault(); entryTrigger.current?.focus({ preventScroll: true }); }}>
+        <div className={m.pickerHeader}>
+          <Dialog.Title>{payoutMode === 'profit' ? 'Чистый выигрыш' : 'Выплата с возвратом'}</Dialog.Title>
+          <Dialog.Close asChild>
+            <button type="button" className={m.iconButton} aria-label="Закрыть панель"><X size={20}/></button>
+          </Dialog.Close>
+        </div>
+        <Dialog.Description className={m.visuallyHidden}>
+          {chipsMode ? 'Нажимайте на фишки, чтобы добавить или убрать сумму.' : 'Введите сумму с экранной клавиатуры.'}
+        </Dialog.Description>
+        <div className={m.pickerBoard+' '+css.dialogBoard}>
+          <div className={css.dialogCards}>
+            <div><small>Игрок</small><Cards cards={round.player}/></div>
+            <div><small>Дилер</small><Cards cards={round.dealer}/></div>
+          </div>
+          <Cards cards={round.board}/>
+        </div>
+        <div className={m.entryFields}>
+          {lines.map(l => <button
+            key={l.name}
+            type="button"
+            aria-pressed={entryField === l.name}
+            onClick={() => { setEntryField(l.name); if (chipsMode) setChipField(l.name); }}>
+            <small>{l.name} · ставка {l.stake}</small>
+            <strong>{answers[l.name] || '0'} <span>{chipsMode ? '$' : 'фишек'}</span></strong>
+          </button>)}
+        </div>
+        {chipsMode && activeEntryLine
+          ? <ProfitChips locale="ru" stack={stacks[activeEntryLine.name] ?? {}} onChange={stack => {
+              setStacks(old => ({ ...old, [activeEntryLine.name]: stack }));
+              setAnswers(old => ({ ...old, [activeEntryLine.name]: String(summary(stack).dollars) }));
+            }}/>
+          : <div className={m.numberKeys}>
+              {['1','2','3','4','5','6','7','8','9','clear','0','delete'].map(key =>
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={key === 'delete' ? 'Удалить цифру' : key === 'clear' ? 'Очистить поле' : key}
+                  onClick={() => enterDigit(key)}>
+                  {key === 'delete' ? <Delete size={22}/> : key === 'clear' ? 'C' : key}
+                </button>)}
+            </div>}
+        <div className={m.entryActions}>
+          {nextEntryLine && <button
+            type="button"
+            className={m.secondary}
+            onClick={() => { setEntryField(nextEntryLine.name); if (chipsMode) setChipField(nextEntryLine.name); }}>
+            {nextEntryLine.name} →
+          </button>}
+          <Dialog.Close asChild>
+            <button type="button" className={s.primary}>Готово</button>
+          </Dialog.Close>
+        </div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+  const actionsContent = checked ? <>
+    <button type="button" className={s.primary} onClick={() => next(false)}>Следующая раздача</button>
+    <button type="button" className={r.secondary} onClick={() => next(true)}>Повторить раздачу</button>
+  </> : <button className={s.primary} type="submit" form={formId}>Проверить</button>;
+  const formContent = <form id={formId} className={css.practice} onSubmit={e => {
     e.preventDefault();
     if (checked) return;
     const errorNames = [
@@ -223,11 +313,16 @@ function Trainer({rows,account}:Props & {account:string}) {
         const exp = expectedAmount(l);
         return <label key={l.name}>{l.name} · ставка {l.stake}
         {chipsMode
-          ? <button type="button" className={css.chipField} aria-pressed={chipField===l.name} onClick={()=>setChipField(l.name)}>
+          ? <button type="button" className={css.chipField} aria-pressed={chipField===l.name || entryField===l.name} onClick={e => openEntry(l.name, e.currentTarget)}>
               {answers[l.name] || '0'} фишек
             </button>
-          : <input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" maxLength={12}
-              placeholder="0" value={answers[l.name] ?? ''} onChange={e => update(l.name,e.target.value)}/>}
+          : <div className={css.fieldWrap}>
+              <input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" maxLength={12}
+                placeholder="0" value={answers[l.name] ?? ''} onChange={e => update(l.name,e.target.value)}/>
+              <button type="button" className={css.fieldTap} disabled={checked} data-empty={!answers[l.name]} onClick={e => openEntry(l.name, e.currentTarget)}>
+                {answers[l.name] || '0'}
+              </button>
+            </div>}
         {checked && <small className={amountOf(answers[l.name]) === exp ? '' : s.wrong}>
           {l.rate < 0
             ? 'Проигрыш · 0'
@@ -240,13 +335,7 @@ function Trainer({rows,account}:Props & {account:string}) {
        </label>;
        })}
       </div>
-      {chipsMode && chipField && <div className={css.chipEditor}>
-        <h3>Оплатить {chipField} · {answers[chipField] || '0'}</h3>
-        <ProfitChips locale="ru" stack={stacks[chipField] ?? {}} onChange={stack=>{
-          setStacks(old=>({...old,[chipField]:stack}));
-          setAnswers(old=>({...old,[chipField]:String(summary(stack).dollars)}));
-        }}/>
-      </div>}
+      {entryDialog}
     </fieldset>
     {checked &&
       <section className={r.panel} role="status">
@@ -270,13 +359,53 @@ function Trainer({rows,account}:Props & {account:string}) {
       <button type="button" className={r.secondary} onClick={clearAdaptive}>Сбросить профиль ошибок</button>
     </details>}
     <Guide rows={rows}/>
-    <TrainingActions>
-      {checked ? <>
-        <button type="button" className={s.primary} onClick={() => next(false)}>Следующая раздача</button>
-        <button type="button" className={r.secondary} onClick={() => next(true)}>Повторить раздачу</button>
-      </> : <button className={s.primary} type="submit" form={formId}>Проверить</button>}
-    </TrainingActions>
+    {fullscreen
+      ? <div className={m.actions}>{actionsContent}</div>
+      : <TrainingActions>{actionsContent}</TrainingActions>}
   </form>;
+  return <Dialog.Root modal={false} open={fullscreen} onOpenChange={setFullscreen}>
+    <div className={m.inline}>
+      <header className={m.heading}>
+        <div>
+          <div className={m.eyebrow}>
+            <span className={m.modeCaption}>ULTIMATE TEXAS HOLD’EM</span>
+            <span>{stats.correct}/{stats.total}</span>
+          </div>
+          <h2>Вскрытие · расчёт выплат</h2>
+        </div>
+        <Dialog.Trigger asChild>
+          <button type="button" className={m.secondary+' '+m.expand} aria-label="На весь экран">
+            <Maximize size={17} aria-hidden="true"/> <span>На весь экран</span>
+          </button>
+        </Dialog.Trigger>
+      </header>
+      {!fullscreen && formContent}
+    </div>
+    <Dialog.Portal>
+      <Dialog.Content className={m.fullscreen} onInteractOutside={event => event.preventDefault()}>
+        <div className={m.fullInner}>
+          <header className={m.heading}>
+            <div>
+              <div className={m.eyebrow}>
+                <span className={m.modeCaption}>ULTIMATE TEXAS HOLD’EM</span>
+                <span>{stats.correct}/{stats.total}</span>
+              </div>
+              <Dialog.Title>Вскрытие · расчёт выплат</Dialog.Title>
+              <Dialog.Description className={m.visuallyHidden}>Полноэкранная тренировка Ultimate Texas Hold’em</Dialog.Description>
+            </div>
+            <Dialog.Close asChild>
+              <button type="button" className={m.iconButton} aria-label="Выйти из полноэкранного режима">
+                <Minimize size={20}/>
+              </button>
+            </Dialog.Close>
+          </header>
+          <div className={css.fullScroll}>
+            {fullscreen && formContent}
+          </div>
+        </div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
 }
 
 export function UltimatePokerPage({rows}:Props) {
