@@ -38,15 +38,17 @@ const amountOf = (value?: string) => {
 function Guide({rows}:Props) {
   const blind: Record<string, number> = rules.blind;
   const trips: Record<string, number> = rules.trips;
-  return <details className={r.panel}>
+  return <details className={r.panel+' '+css.guide}>
     <summary>Правила и коэффициенты</summary>
     <p>Выберите лучшие пять карт из семи. Если у дилера нет хотя бы пары, Ante возвращается. Иначе Ante, как и Play, оплачивается 1 к 1 при победе игрока и забирается при проигрыше.</p>
     {rows ? <p>При победе Blind с нулевым коэффициентом возвращается. Trips с нулевым коэффициентом проигрывает. При ничьей основные ставки возвращаются. Trips считается отдельно.</p> : <p>Blind при победе оплачивается от стрита, с более слабой рукой возвращается. При проигрыше Blind забирается. При ничьей все три основные ставки возвращаются. Trips рассчитывается независимо от исхода и проигрывает ниже тройки.</p>}
-    <table><thead><tr><th>Рука игрока</th><th>Blind</th><th>Trips</th></tr></thead>
-      <tbody>{HANDS.slice(rows ? 0 : 3).reverse().map(h => <tr key={h.id}>
-        <td>{h.ru}</td><td>{(rows ? rows.find(row=>row.id===h.id)?.rates[0] : blind[rateKey(h.id)]) || 'Возврат'}</td><td>{rows ? rows.find(row=>row.id===h.id)?.rates[1] ?? 0 : trips[rateKey(h.id)]}</td>
-      </tr>)}</tbody>
-    </table>
+    <div className={css.tableWrap}>
+      <table><thead><tr><th>Рука игрока</th><th>Blind</th><th>Trips</th></tr></thead>
+        <tbody>{HANDS.slice(rows ? 0 : 3).reverse().map(h => <tr key={h.id}>
+          <td>{h.ru}</td><td>{(rows ? rows.find(row=>row.id===h.id)?.rates[0] : blind[rateKey(h.id)]) || 'Возврат'}</td><td>{rows ? rows.find(row=>row.id===h.id)?.rates[1] ?? 0 : trips[rateKey(h.id)]}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
   </details>;
 }
 
@@ -59,9 +61,11 @@ function Trainer({rows,account}:Props & {account:string}) {
   const [checked, setChecked] = useState(false);
   const [stats, setStats] = useState({ total:0, correct:0 });
   const [chipsMode, setChipsMode] = useState(false);
+  const [payoutMode, setPayoutMode] = useState<'profit'|'total'>('profit');
   const [chipField, setChipField] = useState<string|null>(null);
   const [stacks, setStacks] = useState<Record<string,Stack>>({});
   const { player, dealer, qualifies, result, lines } = solution(round,rows);
+  const expectedAmount = (l: typeof lines[number]) => payoutMode === 'profit' ? l.profit : l.total;
   const hands = HANDS.map(h => [h.id, h.ru + ' · ' + h.en]);
   const questions = [
     { label:'Рука дилера', expected:dealer.hand, options:hands },
@@ -69,7 +73,7 @@ function Trainer({rows,account}:Props & {account:string}) {
     { label:'Кто выиграл?', expected:result, options:Object.entries(outcomes) },
   ];
   const correct = questions.every(q => answers[q.label] === q.expected)
-    && lines.every(l => amountOf(answers[l.name]) === l.total);
+    && lines.every(l => amountOf(answers[l.name]) === expectedAmount(l));
   const update = (name:string, value:string) => setAnswers(old => ({...old, [name]:value}));
   function changeDifficulty(next: Difficulty) {
     setDifficulty(next);
@@ -112,7 +116,7 @@ function Trainer({rows,account}:Props & {account:string}) {
     if (checked) return;
     results.record(handName(player.hand).ru+' · '+(result==='win'?outcomes.win:result==='lose'?outcomes.lose:outcomes.tie),[
       ...questions.filter(q=>answers[q.label]!==q.expected).map(q=>q.label),
-      ...lines.filter(l=>amountOf(answers[l.name])!==l.total).map(l=>l.name),
+      ...lines.filter(l=>amountOf(answers[l.name])!==expectedAmount(l)).map(l=>l.name),
     ]);
     setStats({ total:stats.total+1, correct:stats.correct+Number(correct) });
     setChecked(true);
@@ -161,20 +165,43 @@ function Trainer({rows,account}:Props & {account:string}) {
           </select>
           {checked && answers[label] !== expected && <small className={s.wrong}>Верно — {options.find(o => o[0] === expected)?.[1]}</small>}
         </label>)}
-      <h2>Сколько выдать игроку?</h2>
-      <p>Укажите выплату вместе с возвращаемой ставкой. Если ставка проиграла, введите 0.</p>
+      <div className={css.payoutHead}>
+        <h2>Сколько выплатить игроку?</h2>
+        <div className={css.modeSwitch} role="group" aria-label="Режим ввода выплаты">
+          <button type="button" aria-pressed={payoutMode==='profit'} onClick={()=>setPayoutMode('profit')}>
+            Чистый выигрыш
+          </button>
+          <button type="button" aria-pressed={payoutMode==='total'} onClick={()=>setPayoutMode('total')}>
+            С возвратом ставки
+          </button>
+        </div>
+      </div>
+      <p className={css.payoutHint}>
+        {payoutMode === 'profit'
+          ? 'Укажите только чистый выигрыш (без возврата ставки). Если ставка проиграла или возвращается — введите 0.'
+          : 'Укажите выплату вместе с возвращаемой ставкой. Если ставка проиграла, введите 0.'}
+      </p>
       <div className={css.fields} data-chips={chipsMode}>
-       {lines.map(l => <label key={l.name}>{l.name} · ставка {l.stake}
+       {lines.map(l => {
+        const exp = expectedAmount(l);
+        return <label key={l.name}>{l.name} · ставка {l.stake}
         {chipsMode
           ? <button type="button" className={css.chipField} aria-pressed={chipField===l.name} onClick={()=>setChipField(l.name)}>
               {answers[l.name] || '0'} фишек
             </button>
           : <input inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" maxLength={12}
               placeholder="0" value={answers[l.name] ?? ''} onChange={e => update(l.name,e.target.value)}/>}
-        {checked && <small className={amountOf(answers[l.name]) === l.total ? '' : s.wrong}>
-          {l.rate < 0 ? 'Проигрыш' : l.rate === 0 ? 'Возврат' : l.stake+' + '+l.stake+' × '+l.rate} = {l.total}
+        {checked && <small className={amountOf(answers[l.name]) === exp ? '' : s.wrong}>
+          {l.rate < 0
+            ? 'Проигрыш · 0'
+            : l.rate === 0
+              ? (payoutMode === 'profit' ? 'Возврат · 0 (ставка остаётся)' : `Возврат · ${l.total}`)
+              : (payoutMode === 'profit'
+                ? `${l.stake} × ${l.rate} = ${l.profit} (с возвратом ${l.total})`
+                : `${l.stake} + ${l.stake} × ${l.rate} = ${l.total}`)}
         </small>}
-       </label>)}
+       </label>;
+       })}
       </div>
       {chipsMode && chipField && <div className={css.chipEditor}>
         <h3>Оплатить {chipField} · {answers[chipField] || '0'}</h3>
@@ -186,7 +213,9 @@ function Trainer({rows,account}:Props & {account:string}) {
     </fieldset>
     {checked &&
       <section className={r.panel} role="status">
-        <h2>{correct ? 'Всё верно' : 'Есть ошибки'} · Выдать {lines.reduce((sum,l) => sum+l.total,0)}</h2>
+        <h2>
+          {correct ? 'Всё верно' : 'Есть ошибки'} · Выигрыш {lines.reduce((sum,l) => sum+l.profit,0)} (с возвратом {lines.reduce((sum,l) => sum+l.total,0)})
+        </h2>
         <p>Дилер · {handName(dealer.hand).ru} · {qualifies ? 'есть игра' : 'нет игры'}</p>
         <Cards cards={dealer.best}/>
         <p>Игрок · {handName(player.hand).ru}</p><Cards cards={player.best}/>

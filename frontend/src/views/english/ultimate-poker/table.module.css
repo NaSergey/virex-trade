@@ -33,13 +33,71 @@
 }
 
 .practice input::placeholder { color: var(--ink-3); }
-.practice table { display: block; width: 100%; overflow-x: auto; text-align: left; font-size: .9rem; }
 .practice summary { cursor: pointer; }
 .practice button:focus-visible,
 .practice select:focus-visible,
 .practice input:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+.payoutHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 4px;
+}
+.payoutHead h2 { margin: 0; }
+.payoutHint { margin: 0; color: var(--ink-2); font-size: .9rem; }
+.modeSwitch {
+  display: inline-flex;
+  border: 1px solid var(--hair-2);
+  background: var(--ground);
+  max-width: 100%;
+}
+.modeSwitch button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.modeSwitch button + button { border-left: 1px solid var(--hair-2); }
+.modeSwitch button[aria-pressed=true] {
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 600;
+}
+
+.guide { min-width: 0; overflow: hidden; }
+.tableWrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.guide table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: .9rem;
+}
+.guide th,
+.guide td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--hair);
+}
+.guide th:first-child,
+.guide td:first-child { padding-left: 0; }
+.guide th:not(:first-child),
+.guide td:not(:first-child) {
+  white-space: nowrap;
+  text-align: right;
 }
 
 .settings { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; min-width: 0; }
@@ -115,6 +173,10 @@
   .wagers { gap: 5px 10px; font-size: 10px; }
   .fields { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .fields label { grid-template-columns: minmax(0, 1fr) minmax(110px, .9fr); }
+  .modeSwitch { width: 100%; }
+  .modeSwitch button { flex: 1 1 0; }
+  .guide table { font-size: .82rem; }
+  .guide th, .guide td { padding: 6px 6px; }
 }
 
 @media (max-width: 360px) {
