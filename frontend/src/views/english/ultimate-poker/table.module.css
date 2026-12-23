@@ -7,7 +7,22 @@
   margin: auto;
 }
 
-.practice fieldset { margin: 0; min-width: 0; }
+.practice fieldset { margin: 0; min-width: 0; display: grid; gap: 10px; }
+.selectRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 1.3fr);
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.selectRow small { grid-column: 1 / -1; }
+:global(html[data-dealer-expanded]) .extraBlock,
+:global(html[data-dealer-expanded]) .practiceHeader {
+  display: none !important;
+}
+:global(html[data-dealer-expanded]) .practice {
+  padding-top: 4px;
+}
 .practice label {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(110px, 1fr);

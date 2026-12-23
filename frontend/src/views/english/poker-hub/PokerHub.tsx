@@ -58,7 +58,7 @@ function Hub({initial,storageKey,mode}:{initial:Game;storageKey:string;mode:stri
     <Settings2 size={20}/>
   </button>;
   return <div className={s.hub} data-dealer-unsaved={dirty?'true':undefined}>
-    <GameScreen enabled={!editing} adminTools={tools} immersive={game==='russian-poker' && !drill}>
+    <GameScreen enabled={!editing} adminTools={tools} immersive={(game==='russian-poker' || game==='ultimate-poker') && !drill}>
       {warning && <p role="alert">{warning}</p>}
       {chips ? <ChipPractice payout={mode==='pay'} storageKey={storageKey}/>
         : editing ? <Editor game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/>
