@@ -60,13 +60,29 @@ export function validate(rows:Row[], game:Game) {
   return '';
 }
 
+// A saved, unmodified copy of the old default Ultimate table should follow
+// the Otium table update. Preserve deliberately edited tables as-is.
+export function upgradeUltimateRows(rows:Row[]):Row[] {
+  const current = defaults('ultimate-poker');
+  const legacyTrips:Record<string,number> = {quads:30, fullHouse:9, flush:7, straight:4};
+  const legacy = current.map(row => ({
+    ...row, rates:[row.rates[0], legacyTrips[row.id] ?? row.rates[1]],
+  }));
+  const matchesLegacy = rows.length === legacy.length && legacy.every(expected => {
+    const row = rows.find(item => item.id === expected.id);
+    return row?.name === expected.name && row.cards === expected.cards &&
+      row.rates[0] === expected.rates[0] && row.rates[1] === expected.rates[1];
+  });
+  return matchesLegacy ? current : rows;
+}
+
 export function readTables(key:string):Tables {
   const tables:Tables = {};
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? '{}');
     for (const game of Object.keys(games) as Game[]) {
       const rows = data[game];
-      if (Array.isArray(rows) && !validate(rows,game)) tables[game] = rows;
+      if (Array.isArray(rows) && !validate(rows,game)) tables[game] = game === 'ultimate-poker' ? upgradeUltimateRows(rows) : rows;
     }
   } catch { /* Storage can be disabled. */ }
   return tables;

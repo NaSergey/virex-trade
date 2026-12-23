@@ -3,7 +3,7 @@ import DealerRules from './rules';
 const paytables = [
   ['Bet · Русский покер', DealerRules.russian],
   ['Blind · Ultimate Texas Hold’em', DealerRules.blind],
-  ['Trips · UTH-01', DealerRules.trips],
+  ['Trips · Otium', DealerRules.trips],
 ] as const;
 
 export function PracticeRules() {
@@ -12,7 +12,7 @@ export function PracticeRules() {
       <summary>Правила выплат</summary>
       <p>Общая выплата состоит из выигрыша и возврата ставки. При Push возвращается ставка.</p>
       <p><strong>Русский покер.</strong> Bet равен двум Ante. При победе Ante платит 1:1, Bet — по таблице. Без квалификации дилера Ante платит 1:1, Bet возвращается. Используется исходная пятикарточная рука и одна оплачиваемая комбинация.</p>
-      <p><strong>Ultimate Texas Hold’em.</strong> Для Ante дилеру нужна пара. При победе Play платит 1:1, а Blind платит от стрита и возвращается с более слабой рукой. Trips считается отдельно по UTH-01.</p>
+      <p><strong>Ultimate Texas Hold’em.</strong> Для Ante дилеру нужна пара. При победе Play платит 1:1, а Blind платит от стрита и возвращается с более слабой рукой. Trips считается отдельно по таблице Otium.</p>
       <p><strong>Блэкджек.</strong> Обычная победа платит 1:1. Натуральный блэкджек платит 3:2 или 6:5 по условию. При равном результате ставка возвращается.</p>
       {paytables.map(([title, rates]) => (
         <p key={title}>

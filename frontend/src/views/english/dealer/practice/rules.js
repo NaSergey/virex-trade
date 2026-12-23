@@ -7,7 +7,7 @@ const DealerRules = (() => {
   const russian = { royal: 100, straightFlush: 50, quads: 20, full: 7, flush: 5,
     straight: 4, trips: 3, twoPair: 2, pair: 1, aceKing: 1 };
   const blind = { royal: 500, straightFlush: 50, quads: 10, full: 3, flush: 1.5, straight: 1 };
-  const trips = { royal: 50, straightFlush: 40, quads: 30, full: 9, flush: 7, straight: 4, trips: 3 };
+  const trips = { royal: 50, straightFlush: 40, quads: 20, full: 7, flush: 6, straight: 5, trips: 3 };
   const blackjack = { '3:2': 1.5, '6:5': 1.2 };
   const even = 1;
   const push = 0;
