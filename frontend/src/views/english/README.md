@@ -26,11 +26,12 @@ Friends Starter (SB + WB). Спека — `docs/superpowers/specs/2026-10-21-eng
 - `hold/` — вторая игра «Ashen Hold» (`/english/hold`, спека
   `docs/superpowers/specs/2026-11-04-ashen-hold-design.md`): выживание отряда, приказы фразами по-английски.
   Игра — в `localStorage`; иконки game-icons.net (CC BY 3.0, подпись на экране), шрифты — `hold/fonts/`.
-- `mental-math/` — тренажёр быстрого умножения выплат Русского и Ultimate Poker
-  (`/english/mental-math`): пять режимов, три адаптивных временных уровня, генерация только из
-  таблиц BET/Otium/Blind/Trips, разбор способов устного счёта и статистика в localStorage.
-  Источники коэффициентов — `dealer/practice/rules.js`, `russian-poker/model.ts` и
-  `russian-poker/otium.ts`; генерация, проверка и адаптация — `mental-math/model.ts`.
+- `mental-math/` — простой тренажёр умножения для дилера (`/english/mental-math`):
+  режимы Русский покер, Ultimate Poker и смешанный; используются коэффициенты больше 1
+  из таблиц BET/Otium/Blind/Trips. На экране только числа: верный ответ сразу открывает
+  следующий пример, время решения измеряется в фоне, статистика хранится в localStorage.
+  Источники коэффициентов — `dealer/practice/rules.js`, `russian-poker/multiplier-model.ts`
+  и `russian-poker/otium.ts`; генерация и проверка — `mental-math/model.ts`.
   Миграций и новых API нет.
 - `api/hooks.ts` — запросы к `/api/admin/english/*`.
 - `*Page.tsx`, `Layout.tsx`, `components/`, `english.css` — страницы и стили. На телефоне
