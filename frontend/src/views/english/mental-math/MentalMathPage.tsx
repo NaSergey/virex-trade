@@ -1,324 +1,321 @@
 'use client';
 
-import { TrainingActions } from '../poker-dealer/TrainingActions';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, AudioLines, Check, Clock3, Mic, RotateCcw, Square, Target, Volume2, X } from 'lucide-react';
-import { canUseWhisper, WhisperRecognition } from '../dealer/practice/whisper';
-import { checkAnswer, englishNumber, LEVELS, makeRound, MODES, summarize, type Difficulty, type Mode, type Result, type RoundSummary, type Task } from './model';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowRight, Check, Clock3, Target, X } from 'lucide-react';
+import {
+  advanceStage, gameName, isCorrectAnswer, loadProgress, makeQuestion, methodSummary, MODES, STAGES, summarize,
+  weakestRates, weakestStakes, type Attempt, type MethodId, type Mode, type Progress, type Question, type Stage,
+} from './model';
 import styles from './mental-math.module.css';
 
-type Settings = { mode: Mode; difficulty: Difficulty; count: number };
-type SavedRound = Settings & RoundSummary & { date: number };
-type Session = { id: number; settings: Settings; tasks: Task[] };
-const KEY = 'virex.english.mental-math.history.v1';
-const DEFAULT: Settings = { mode: 'mixed', difficulty: 'easy', count: 10 };
+const STORAGE_KEY = 'virex.english.mental-math.dealer.v1';
+const EMPTY_PROGRESS: Progress = { attempts: [], stages: {} };
 
-function loadHistory(): SavedRound[] {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    if (Array.isArray(raw)) return raw.filter(item => item && Object.hasOwn(MODES, item.mode)
-      && Object.hasOwn(LEVELS, item.difficulty) && [item.count, item.correct, item.accuracy, item.average, item.bestStreak, item.date]
-        .every(Number.isFinite)).slice(0, 30);
-  } catch {}
-  return [];
-}
-
-function speak(text: string, onError: () => void) {
-  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { onError(); return; }
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
-    utterance.rate = 0.85;
-    utterance.voice = window.speechSynthesis.getVoices().find(voice => voice.lang === 'en-US') ?? null;
-    utterance.onerror = event => { if (!['canceled', 'interrupted'].includes(event.error)) onError(); };
-    window.speechSynthesis.speak(utterance);
-  } catch { onError(); }
+function formatted(value: number, decimals = 1) {
+  return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: decimals }).format(value);
 }
 
 export function MentalMathPage() {
-  const [settings, setSettings] = useState<Settings>(DEFAULT);
-  const [history, setHistory] = useState<SavedRound[]>([]);
-  const [session, setSession] = useState<Session | null>(null);
-  const id = useRef(0);
+  const [mode, setMode] = useState<Mode>('mixed');
+  const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
+  const progressRef = useRef(EMPTY_PROGRESS);
+  const [storageWarning, setStorageWarning] = useState(false);
+  const [active, setActive] = useState(false);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setHistory(loadHistory()));
+    const frame = requestAnimationFrame(() => {
+      const loaded = loadProgress(localStorage.getItem(STORAGE_KEY));
+      progressRef.current = loaded;
+      setProgress(loaded);
+    });
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  function start(tasks?: Task[]) {
-    const selected = { ...settings, count: tasks?.length ?? settings.count };
-    setSession({ id: ++id.current, settings: selected, tasks: tasks ?? makeRound(selected.mode, selected.difficulty, selected.count) });
+  function record(attempt: Attempt, stage: Stage) {
+    const next = {
+      attempts: [attempt, ...progressRef.current.attempts].slice(0, 5000),
+      stages: { ...progressRef.current.stages, [attempt.mode]: stage },
+    };
+    progressRef.current = next;
+    setProgress(next);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); }
+    catch { setStorageWarning(true); }
   }
 
-  function save(settings: Settings, results: Result[]) {
-    const record = { ...settings, ...summarize(results), date: Date.now() };
-    const next = [record, ...history].slice(0, 30);
-    setHistory(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
-  }
-
-  const matching = history.filter(item => item.mode === settings.mode && item.difficulty === settings.difficulty && item.count === settings.count);
-  const best = [...matching].sort((a, b) => b.accuracy - a.accuracy || a.average - b.average)[0];
+  const summary = summarize(progress.attempts);
+  const modeStats = summarize(progress.attempts.filter(attempt => attempt.mode === mode));
+  const stage = progress.stages[mode] ?? 0;
+  const modeAttempts = progress.attempts.filter(attempt => attempt.mode === mode);
+  const weak = weakestRates(modeAttempts);
+  const weakStakes = weakestStakes(modeAttempts);
+  const methods = methodSummary(modeAttempts);
 
   return (
     <section className={styles.page} aria-labelledby="mental-math-title">
       <header className={styles.header}>
-        <div><p className={styles.eyebrow}>DEALER ACADEMY / 01</p><h1 id="mental-math-title">Mental Math</h1>
-          <p>Устный счёт и английские числа для дилера. Считай в уме, проводи короткие раунды и следи за прогрессом.</p></div>
-        {session && <button className={styles.secondary} onClick={() => setSession(null)}><X size={16} /> В меню</button>}
+        <div>
+          <p className={styles.eyebrow}>DEALER ACADEMY / PAYOUT MATH</p>
+          <h1 id="mental-math-title">Быстрый счёт дилера</h1>
+          <p>Считай реальные выплаты Русского и Ultimate Poker в уме — без калькулятора, как за игровым столом.</p>
+        </div>
       </header>
-      {session ? <Round key={session.id} session={session} onFinish={save} onExit={() => setSession(null)} onRetry={start} />
-        : <>
-          <div className={styles.setup}>
-            <div className={styles.main}>
-              <h2>Что тренируем?</h2>
-              <div className={styles.modes} role="group" aria-label="Режим">
-                {(Object.keys(MODES) as Mode[]).map(mode => <button key={mode} className={styles.mode} aria-pressed={settings.mode === mode}
-                  onClick={() => setSettings(current => ({ ...current, mode }))}>
-                  <span className={styles.symbol}>{MODES[mode].symbol}</span>
-                  <strong>{MODES[mode].title}</strong><small>{MODES[mode].description}</small>
-                </button>)}
+
+      {active ? (
+        <Drill
+          key={mode}
+          mode={mode}
+          history={progress.attempts}
+          initialStage={stage}
+          onRecord={record}
+          onExit={() => setActive(false)}
+        />
+      ) : (
+        <>
+          <section className={styles.setup} aria-label="Выбор тренировки">
+            <div className={styles.modePanel}>
+              <div className={styles.sectionHead}>
+                <div><p className={styles.eyebrow}>ВЫБЕРИ СТОЛ</p><h2>Режим тренировки</h2></div>
+                <span className={styles.modeCount}>05 РЕЖИМОВ</span>
+              </div>
+              <div className={styles.modes} role="group" aria-label="Режим тренировки">
+                {(Object.keys(MODES) as Mode[]).map((id, index) => (
+                  <button key={id} className={styles.mode} aria-pressed={mode === id} onClick={() => setMode(id)}>
+                    <span className={styles.modeNum}>0{index + 1}</span>
+                    <span className={styles.modeBody}>
+                      <strong>{MODES[id].title}</strong>
+                      <small>{MODES[id].description}</small>
+                    </span>
+                    {mode === id && <Check size={17} aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
+              <div className={styles.sourceNote}>
+                <span className={styles.sourceMark}>i</span>
+                <p><strong>Только реальные коэффициенты.</strong> BET / Otium и Blind / Trips берутся из таблиц тренажёров игр. Возврат исходной ставки в произведение не входит.</p>
               </div>
             </div>
-            <aside className={styles.side}>
-              <h2>Сложность</h2>
-              <div className={styles.levels} role="group" aria-label="Сложность">
-                {(Object.keys(LEVELS) as Difficulty[]).map((difficulty, i) =>
-                  <button className={styles.level} key={difficulty} aria-pressed={settings.difficulty === difficulty}
-                    onClick={() => setSettings(current => ({ ...current, difficulty }))}>
-                    <span className={styles.eyebrow}>0{i + 1}</span><span><strong>{LEVELS[difficulty].name}</strong><small>{LEVELS[difficulty].details}</small></span>
-                    {settings.difficulty === difficulty && <Check size={16} />}
-                  </button>)}
+
+            <aside className={styles.sidePanel}>
+              <p className={styles.eyebrow}>ТЕКУЩИЙ УРОВЕНЬ</p>
+              <div className={styles.stageDisplay}>
+                <span className={styles.stageIndex}>0{stage + 1}</span>
+                <div><strong>{STAGES[stage].title}</strong><small>{STAGES[stage].seconds} секунд на пример</small></div>
               </div>
-              <h2>Длина раунда</h2>
-              <div className={styles.segment} role="group" aria-label="Количество заданий">
-                {[10, 20, 30].map(count => <button key={count} aria-pressed={settings.count === count} onClick={() => setSettings(current => ({ ...current, count }))}>{count}</button>)}
+              <div className={styles.stageTrack} aria-label={`Уровень ${stage + 1} из 3`}>
+                {STAGES.map((item, index) => <span key={item.title} className={index <= stage ? styles.stageOn : ''} />)}
               </div>
-              <p className={styles.tip}><Clock3 size={16} /> Цель — {LEVELS[settings.difficulty].target} сек/ответ. Без ограничения времени: сначала точность.</p>
-              <button className={styles.primary} onClick={() => start()}>Начать раунд <ArrowRight size={18} /></button>
-              {best && <p className={styles.tip}><Target size={16} /> Рекорд: {best.accuracy}% · {best.average.toFixed(1)} сек/ответ</p>}
+              <p className={styles.progressHint}><Target size={16} /> {stage < 2
+                ? 'Пять быстрых правильных ответов подряд — следующий уровень и меньше времени.'
+                : 'Высший уровень: держи точность в четырёхсекундном темпе.'}</p>
+              <button className={styles.primary} onClick={() => setActive(true)}>К столу <ArrowRight size={18} /></button>
+              <div className={styles.modeRecord}>
+                <span>Ваш результат · {MODES[mode].title}</span>
+                <strong>{modeStats.accuracy}<small>%</small></strong>
+                <small>{modeStats.total} заданий · {modeStats.errors} ошибок</small>
+              </div>
             </aside>
-          </div>
-          <section className={styles.history}>
-            <h2>Последние раунды</h2>
-            {history.length === 0 ? <p className={styles.tip}>Заверши первый раунд, чтобы начать отслеживать прогресс.</p>
-              : <div className={styles.historyList}>{history.slice(0, 8).map((item, i) =>
-                <div className={styles.historyRow} key={item.date + '-' + i}>
-                  <span><strong>{MODES[item.mode].title}</strong><small>{LEVELS[item.difficulty].name} · {new Date(item.date).toLocaleDateString('ru-RU')}</small></span>
-                  <span>{item.correct}/{item.count} · {item.accuracy}%</span><span>{item.average.toFixed(1)} с</span>
-                </div>)}</div>}
           </section>
-        </>}
+
+          <section className={styles.dashboard} aria-label="Статистика тренировки">
+            <div className={styles.statsHead}>
+              <div><p className={styles.eyebrow}>СЕССИИ В ЭТОМ БРАУЗЕРЕ</p><h2>Твоя форма</h2></div>
+              <span className={styles.totalCount}>{summary.total.toLocaleString('ru-RU')} ответов</span>
+            </div>
+            <div className={styles.metrics}>
+              <Metric label="Точность" value={`${summary.accuracy}%`} detail={`${summary.correct} верно`} />
+              <Metric label="Среднее время" value={`${formatted(summary.average)}с`} detail="на ответ" />
+              <Metric label="Лучшее время" value={summary.fastest === null ? '—' : `${formatted(summary.fastest, 2)}с`} detail="верный ответ" />
+              <Metric label="Ошибки" value={String(summary.errors)} detail="всего" />
+            </div>
+            <div className={styles.dashboardBottom}>
+              <div className={styles.weaknesses}>
+                <strong>Слабые места</strong>
+                <small>Коэффициенты</small>
+                {weak.length ? weak.slice(0, 4).map(row => (
+                  <span key={row.rate}>×{formatted(row.rate, 2)} <small>{row.errors}/{row.total}</small></span>
+                )) : <span className={styles.noWeak}>Нет повторяющихся ошибок</span>}
+                <small>Суммы ставки</small>
+                {weakStakes.length ? weakStakes.slice(0, 3).map(row => (
+                  <span key={row.stake}>{row.stake} <small>{row.errors}/{row.total}</small></span>
+                )) : <span className={styles.noWeak}>Нет слабых сумм</span>}
+              </div>
+              <div className={styles.modeProgress}>
+                <strong>Прогресс по режимам</strong>
+                {(Object.keys(MODES) as Mode[]).map(id => {
+                  const rows = progress.attempts.filter(attempt => attempt.mode === id);
+                  const stats = summarize(rows);
+                  return <div key={id}><span>{MODES[id].title}</span><b>{rows.length ? `${stats.accuracy}%` : '—'}</b></div>;
+                })}
+              </div>
+              <div className={styles.methodProgress}>
+                <strong>Способы счёта · точность</strong>
+                {methods.length ? methods.map(item => (
+                  <div key={item.id}><span>{item.label}</span><b>{Math.round(item.correct * 100 / item.total)}%</b></div>
+                )) : <small>Отмечай способ решения в задании.</small>}
+              </div>
+            </div>
+            {storageWarning && <p className={styles.warning} role="status">Браузер не разрешил сохранить историю. Ответы останутся до закрытия страницы.</p>}
+          </section>
+        </>
+      )}
     </section>
   );
 }
 
-function Round({ session, onFinish, onExit, onRetry }: {
-  session: Session;
-  onFinish: (settings: Settings, results: Result[]) => void;
+function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return <div className={styles.metric}><small>{label}</small><strong>{value}</strong><span>{detail}</span></div>;
+}
+
+type Feedback = { correct: boolean; seconds: number; raw: string; timedOut: boolean };
+
+function Drill({ mode, history, initialStage, onRecord, onExit }: {
+  mode: Mode;
+  history: Attempt[];
+  initialStage: Stage;
+  onRecord: (attempt: Attempt, stage: Stage) => void;
   onExit: () => void;
-  onRetry: (tasks?: Task[]) => void;
 }) {
-  const formId = useId();
-  const { tasks, settings } = session;
-  const [results, setResults] = useState<Result[]>([]);
-  const [index, setIndex] = useState(0);
+  const [stage, setStage] = useState<Stage>(initialStage);
+  const stageRef = useRef<Stage>(initialStage);
+  const streakRef = useRef(0);
+  const [question, setQuestion] = useState<Question>(() => makeQuestion(mode, initialStage, history));
+  const [questionNo, setQuestionNo] = useState(history.filter(row => row.mode === mode).length + 1);
   const [answer, setAnswer] = useState('');
-  const [fromVoice, setFromVoice] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [done, setDone] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [showTranscript, setShowTranscript] = useState(false);
-  const [recording, setRecording] = useState<'idle' | 'listening' | 'processing'>('idle');
-  const [micAvailable, setMicAvailable] = useState(false);
-  const active = useRef<WhisperRecognition | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const nextRef = useRef<HTMLButtonElement>(null);
-  const started = useRef(0);
-  const pausedAt = useRef<number | null>(null);
-  const pausedTotal = useRef(0);
-  const task = tasks[index];
-  const feedback = results[index];
-  const summary = summarize(results);
-  const streak = results.slice().reverse().findIndex(result => !result.correct);
-  const currentStreak = streak === -1 ? results.length : streak;
+  const [method, setMethod] = useState<MethodId>('round');
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [remaining, setRemaining] = useState<number>(STAGES[initialStage].seconds);
+  const [sequence, setSequence] = useState(0);
+  const startAt = useRef(0);
+  const resolved = useRef(false);
+  const answerHandler = useRef<(raw: string, timedOut?: boolean) => void>(() => {});
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setMicAvailable(canUseWhisper()));
-    return () => {
-      cancelAnimationFrame(frame);
-      const recognition = active.current;
-      active.current = null;
-      recognition?.abort();
-      window.speechSynthesis?.cancel();
+    answerHandler.current = (raw, timedOut = false) => {
+      if (resolved.current) return;
+      resolved.current = true;
+      const seconds = Math.min(STAGES[stageRef.current].seconds, (performance.now() - startAt.current) / 1000);
+      const correct = !timedOut && isCorrectAnswer(raw, question.answer);
+      const result = advanceStage(stageRef.current, streakRef.current, { correct, seconds });
+      stageRef.current = result.stage;
+      streakRef.current = result.streak;
+      setStage(result.stage);
+      const attempt: Attempt = {
+        date: Date.now(), mode, game: question.game, table: question.table, hand: question.hand,
+        rate: question.rate, stake: question.stake, correct, seconds,
+        ...(mode === 'exam' ? {} : { method }),
+      };
+      onRecord(attempt, result.stage);
+      setFeedback({ correct, seconds, raw, timedOut });
     };
-  }, []);
+  }, [method, mode, onRecord, question]);
 
   useEffect(() => {
-    if (feedback || done) return;
-    started.current = performance.now();
-    pausedAt.current = null;
-    pausedTotal.current = 0;
-    const timer = window.setInterval(() => setElapsed(Math.max(0, ((pausedAt.current ?? performance.now()) - started.current - pausedTotal.current) / 1000)), 200);
-    return () => clearInterval(timer);
-  }, [index, feedback, done]);
+    if (feedback) return;
+    startAt.current = performance.now();
+    resolved.current = false;
+    const interval = window.setInterval(() => {
+      const elapsed = (performance.now() - startAt.current) / 1000;
+      const left = Math.max(0, STAGES[stage].seconds - elapsed);
+      setRemaining(left);
+      if (left <= 0) answerHandler.current('', true);
+    }, 80);
+    return () => window.clearInterval(interval);
+  }, [sequence, stage, feedback]);
+
+  const nextQuestion = useCallback(() => {
+    const next = makeQuestion(mode, stageRef.current, history);
+    setQuestion(next);
+    setQuestionNo(value => value + 1);
+    setAnswer('');
+    setFeedback(null);
+    setMethod(next.methods[0]?.id ?? 'direct');
+    setRemaining(STAGES[stageRef.current].seconds);
+    setSequence(value => value + 1);
+  }, [history, mode]);
 
   useEffect(() => {
-    if (feedback && !done) nextRef.current?.focus();
-    else if (!done && window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
-  }, [index, feedback, done]);
-
-  function pauseClock() {
-    pausedAt.current ??= performance.now();
-  }
-
-  function resumeClock() {
-    if (pausedAt.current !== null) {
-      pausedTotal.current += performance.now() - pausedAt.current;
-      pausedAt.current = null;
-    }
-  }
-
-  function cancelAudio() {
-    const recognition = active.current;
-    active.current = null;
-    recognition?.abort();
-    setRecording('idle');
-    resumeClock();
-    window.speechSynthesis?.cancel();
-  }
-
-  function record() {
-    if (recording === 'processing') { cancelAudio(); setNotice('Распознавание отменено.'); return; }
-    if (active.current) { pauseClock(); setRecording('processing'); active.current.stop(); return; }
-    if (!canUseWhisper()) { setNotice('Микрофон недоступен. Введи ответ вручную.'); return; }
-    window.speechSynthesis?.cancel();
-    const recognition = new WhisperRecognition();
-    active.current = recognition;
-    setRecording('listening');
-    pauseClock();
-    setNotice('Включаю микрофон…');
-    recognition.onstart = () => { if (active.current === recognition) { resumeClock(); setNotice('Говори по-английски, затем нажми «Стоп».'); } };
-    recognition.onprogress = message => {
-      if (active.current === recognition) { pauseClock(); setRecording('processing'); setNotice(message); }
-    };
-    recognition.onresult = event => {
-      if (active.current !== recognition) return;
-      const text = Array.from(event.results, result => result[0]?.transcript ?? '').join(' ').trim();
-      if (text) { setAnswer(text); setFromVoice(true); setNotice('Проверь распознанный ответ перед отправкой.'); }
-    };
-    recognition.onerror = () => {
-      if (active.current === recognition) setNotice('Не удалось распознать речь. Повтори или введи ответ вручную.');
-    };
-    recognition.onend = () => {
-      if (active.current === recognition) { resumeClock(); active.current = null; setRecording('idle'); }
-    };
-    void recognition.start();
-  }
-
-  function play(text: string, listening = false) {
-    setNotice('');
-    speak(text, () => {
-      setNotice('Английская озвучка недоступна в браузере.');
-      if (listening) setShowTranscript(true);
-    });
-  }
-
-  function submit(event?: FormEvent, skip = false) {
-    event?.preventDefault();
-    if (feedback || done || (!skip && (recording !== 'idle' || !answer.trim()))) return;
-    cancelAudio();
-    setNotice('');
-    const seconds = Math.max(0, (performance.now() - started.current - pausedTotal.current) / 1000);
-    setResults([...results, { task, input: skip ? '' : answer.trim(), correct: !skip && checkAnswer(task, answer, fromVoice), seconds }]);
-  }
-
-  function next() {
     if (!feedback) return;
-    if (index === tasks.length - 1) {
-      cancelAudio();
-      setDone(true);
-      onFinish(settings, results);
-    } else {
-      cancelAudio();
-      setIndex(index + 1); setAnswer(''); setFromVoice(false); setElapsed(0); setNotice(''); setShowTranscript(false);
-    }
-  }
+    const delay = feedback.correct ? 3000 : 5000;
+    const timeout = window.setTimeout(nextQuestion, delay);
+    return () => window.clearTimeout(timeout);
+  }, [feedback, nextQuestion]);
 
-  if (done) {
-    const errors = results.filter(result => !result.correct);
-    return <div className={styles.results}>
-      <p className={styles.eyebrow}>ROUND COMPLETE</p><h2>Раунд завершён</h2>
-      <div className={styles.bigScore}>{summary.correct}<small> / {summary.count}</small></div>
-      <div className={styles.stats}>
-        <div><small>Точность</small><strong>{summary.accuracy}%</strong></div>
-        <div><small>Среднее время</small><strong>{summary.average.toFixed(1)} с</strong></div>
-        <div><small>Лучшая серия</small><strong>{summary.bestStreak}</strong></div>
-      </div>
-      <p className={styles.tip}>Цель скорости: {LEVELS[settings.difficulty].target} сек/ответ. {summary.average <= LEVELS[settings.difficulty].target ? 'Цель скорости достигнута.' : 'Повтори режим, чтобы ускориться.'}</p>
-      <div className={styles.actions}>
-        <button className={styles.primary} onClick={() => onRetry()}><RotateCcw size={16} /> Новый раунд</button>
-        {errors.length > 0 && <button className={styles.secondary} onClick={() => onRetry(errors.map(result => result.task))}>Повторить ошибки ({errors.length})</button>}
-        <button className={styles.secondary} onClick={onExit}>В меню</button>
-      </div>
-      {errors.length > 0 && <section className={styles.history}><h2>Разбор ошибок</h2>
-        {errors.map((result, i) => <div key={i} className={styles.errorRow}>
-          <div><strong>{result.task.expression}{result.task.mode !== 'read' && result.task.mode !== 'say' && result.task.mode !== 'listen' ? ' = ' + result.task.answer : ''}</strong>
-            <small>{englishNumber(result.task.answer)}</small><small>Твой ответ: {result.input || 'Пропуск'}</small></div>
-          <button className={styles.secondary} onClick={() => play(englishNumber(result.task.answer))} aria-label={'Послушать ' + result.task.answer}><Volume2 size={18} /></button>
-        </div>)}
-        <p className={styles.tip} role="status">{notice}</p>
-      </section>}
-    </div>;
-  }
+  const levelSeconds = STAGES[stage].seconds;
+  const solvedInMode = history.filter(row => row.mode === mode).length;
+  const exam = mode === 'exam';
 
-  const isListen = task.mode === 'listen';
-  const isSay = task.mode === 'say';
-  const englishAnswer = isSay || task.englishAnswer;
-  const prompt = isListen ? (showTranscript ? task.spoken : 'Послушай число') : task.prompt;
   return (
-    <div className={styles.round}>
-      <div className={styles.roundTop}>
-        <span className={styles.eyebrow}>{MODES[settings.mode].title} / {LEVELS[settings.difficulty].name}</span>
-        <span>Задание {index + 1} / {tasks.length}</span>
+    <div className={styles.drill}>
+      <div className={styles.drillTop}>
+        <div><p className={styles.eyebrow}>LIVE TABLE / {MODES[mode].title.toUpperCase()}</p><span>Пример {questionNo} · {STAGES[stage].title}</span></div>
+        <button className={styles.exit} onClick={onExit}><X size={16} /> Завершить</button>
       </div>
-      <progress className={styles.progress} value={results.length} max={tasks.length} aria-label="Прогресс раунда" />
-      <div className={styles.stats}>
-        <div><small>Верно</small><strong>{summary.correct}/{results.length}</strong></div>
-        <div><small>Серия</small><strong>{currentStreak}</strong></div>
-        <div><small>Время</small><strong>{(feedback?.seconds ?? elapsed).toFixed(1)} с</strong></div>
+      <div className={styles.liveStats}>
+        <div><small>В режиме</small><strong>{solvedInMode}</strong></div>
+        <div><small>Уровень</small><strong>{stage + 1}<i>/3</i></strong></div>
+        <div className={remaining <= 3 && !feedback ? styles.urgent : ''}><small>Осталось</small><strong>{feedback ? formatted(feedback.seconds, 1) : formatted(remaining, 1)}<i>с</i></strong></div>
       </div>
-      <div className={styles.task}>
-        <p className={styles.eyebrow}>{MODES[task.mode].title}</p>
-        <h2 className={styles.question}>{prompt}</h2>
-        <p>{isSay ? 'Назови число по-английски.' : isListen ? 'Введи услышанное число цифрами.' : task.mode === 'read' ? 'Введи число цифрами.' : task.englishAnswer ? 'Реши пример в уме и назови результат по-английски.' : 'Реши пример в уме. Можно отвечать по-английски.'}</p>
-        {isListen && !feedback && <button className={styles.secondary} onClick={() => play(task.spoken, true)} disabled={recording !== 'idle'}><AudioLines size={18} /> Прослушать / повторить</button>}
-        {task.englishPrompt && !feedback && <button className={styles.secondary} onClick={() => play(task.spoken)} disabled={recording !== 'idle'}><Volume2 size={18} /> Послушать пример</button>}
+      <div className={styles.timerTrack} aria-label={`Осталось ${formatted(remaining, 1)} секунд`}>
+        <span className={remaining <= 3 ? styles.timerUrgent : ''} style={{ transform: `scaleX(${Math.max(0, remaining / levelSeconds)})` }} />
       </div>
-      {feedback ? <div className={styles.feedback}>
-        <p className={feedback.correct ? 'pos' : 'neg'}>{feedback.correct ? 'Верно!' : feedback.input ? 'Неверно' : 'Пропуск'}</p>
-        <div className={styles.solution}>{task.answer} <span>· {englishNumber(task.answer)}</span></div>
-        {task.expression !== String(task.answer) && <p>{task.expression} = {task.answer}</p>}
-        {!feedback.correct && feedback.input && <p>Твой ответ: {feedback.input}</p>}
-        <TrainingActions><button className={styles.secondary} onClick={() => play(englishNumber(task.answer))}><Volume2 size={18} /> Озвучить ответ</button>
-          <button ref={nextRef} className={styles.primary} onClick={next}>{index + 1 === tasks.length ? 'Результат' : 'Далее'} <ArrowRight size={18} /></button></TrainingActions>
-      </div> : <form id={formId} className={styles.response} onSubmit={submit}>
-        <label htmlFor="mental-answer">Твой ответ {englishAnswer ? 'на английском' : ''}</label>
-        <div className={styles.answerRow}>
-          <input id="mental-answer" ref={inputRef} value={answer} autoComplete="off" autoCapitalize="off" spellCheck={false}
-            inputMode={englishAnswer || fromVoice ? 'text' : 'numeric'} placeholder={englishAnswer ? 'e.g. twenty five' : '0'}
-            disabled={recording !== 'idle'} onChange={event => { setAnswer(event.target.value); setFromVoice(false); }} />
-          {micAvailable && <button className={styles.secondary} type="button" onClick={record} aria-label={recording === 'idle' ? 'Ответить голосом' : 'Остановить запись'}
-            aria-pressed={recording !== 'idle'}>{recording === 'idle' ? <Mic size={20} /> : <Square size={18} />} {recording === 'idle' ? 'Голос' : recording === 'processing' ? 'Отмена' : 'Стоп'}</button>}
+
+      <section className={styles.problem} aria-label="Пример">
+        <div className={styles.payoutSource}>
+          <span>{gameName[question.game]}</span>
+          <span>{question.table}</span>
+          <span>{question.hand}</span>
         </div>
-        <TrainingActions>
-          <button className={styles.secondary} type="button" onClick={() => submit(undefined, true)}>Пропустить</button>
-          <button className={styles.primary} type="submit" form={formId} disabled={!answer.trim() || recording !== 'idle'}>Проверить <ArrowRight size={18} /></button>
-        </TrainingActions>
-      </form>}
-      <p className={styles.notice} role="status">{notice}</p>
+        <p className={styles.promptLabel}>СТАВКА × КОЭФФИЦИЕНТ</p>
+        <div className={styles.expression}>
+          <span>{question.stake}</span><i>×</i><span>{formatted(question.rate, 2)}</span>
+        </div>
+        <p className={styles.targetLine}>Посчитай выигрыш по ставке <span>· без возврата её номинала</span></p>
+      </section>
+
+      {!feedback ? (
+        <form className={styles.answerForm} onSubmit={event => { event.preventDefault(); answerHandler.current(answer); }}>
+          <label htmlFor="payout-answer">Твой расчёт</label>
+          <div className={styles.answerRow}>
+            <input id="payout-answer" autoFocus inputMode="decimal" autoComplete="off" placeholder="Ответ"
+              value={answer} onChange={event => setAnswer(event.target.value)} />
+            <button type="submit" className={styles.primary} disabled={!answer.trim()}>Проверить <ArrowRight size={17} /></button>
+          </div>
+          {!exam && <div className={styles.methodPicker} role="group" aria-label="Способ вычисления">
+            <span>Как считаешь?</span>
+            <div>{question.methods.map((item, index) => (
+              <button type="button" key={`${item.id}-${index}`} aria-pressed={method === item.id}
+                onClick={() => setMethod(item.id)}>{item.title}</button>
+            ))}</div>
+          </div>}
+        </form>
+      ) : (
+        <section className={`${styles.review} ${feedback.correct ? styles.reviewGood : styles.reviewBad}`} aria-live="polite">
+          <div className={styles.reviewHead}>
+            <div className={styles.verdict}>{feedback.correct ? <Check size={18} /> : <X size={18} />}
+              <strong>{feedback.correct ? 'Точно.' : feedback.timedOut ? 'Время вышло.' : 'Проверь расчёт.'}</strong>
+              <span>{formatted(feedback.seconds, 2)} секунды</span>
+            </div>
+            <div className={styles.correctAnswer}>{formatted(question.answer, 2)}<small>выплата</small></div>
+          </div>
+          {feedback.raw && !feedback.correct && <p className={styles.wrongAnswer}>Твой ответ: {feedback.raw}</p>}
+          <div className={styles.methods}>
+            <div className={styles.methodsHead}><strong>Разбор · от быстрого способа к подробному</strong><small>{exam ? 'Без подсказок до ответа' : 'Твой способ отмечен'}</small></div>
+            <div className={styles.methodList}>
+              {question.methods.map((item, index) => (
+                <article className={`${styles.methodCard} ${!exam && item.id === method && feedback.correct ? styles.methodChosen : ''}`} key={`${item.id}-${index}`}>
+                  <span className={styles.methodOrder}>0{index + 1}</span>
+                  <div><strong>{item.title}{!exam && item.id === method && feedback.correct && <small> · твой способ</small>}</strong>
+                    {item.steps.map((step, stepIndex) => <p key={stepIndex}>{step}</p>)}</div>
+                </article>
+              ))}
+            </div>
+          </div>
+          <div className={styles.reviewFooter}>
+            <span><Clock3 size={15} /> Автоматически дальше через несколько секунд</span>
+            <button className={styles.secondary} onClick={nextQuestion}>Следующий пример <ArrowRight size={16} /></button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

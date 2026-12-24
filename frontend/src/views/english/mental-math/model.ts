@@ -1,126 +1,335 @@
+import rules from '../dealer/practice/rules.js';
+import { HANDS as RUSSIAN_HANDS } from '../russian-poker/model';
+import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
+import { BONUS_ROWS } from '../russian-poker/otium';
+
 export const MODES = {
-  add: { title: 'Сложение', description: 'Быстро складывай номиналы и суммы.', symbol: '+' },
-  subtract: { title: 'Вычитание', description: 'Считай разницу и сдачу.', symbol: '−' },
-  multiply: { title: 'Умножение', description: 'Тренируй иксы и группы фишек.', symbol: '×' },
-  divide: { title: 'Деление', description: 'Разделяй суммы на равные части.', symbol: '÷' },
-  read: { title: 'English → число', description: 'Прочитай английское число и введи цифры.', symbol: 'EN → 123' },
-  say: { title: 'Число → English', description: 'Назови число по-английски или напиши словами.', symbol: '123 → EN' },
-  listen: { title: 'На слух', description: 'Услышь английское число и введи цифры.', symbol: 'Listen' },
-  mixed: { title: 'Микс дилера', description: 'Все операции, числа и примеры на английском.', symbol: 'Mix' },
+  russian: { title: 'Русский покер', description: 'BET и бонус Otium: полная и сниженная таблицы.', symbol: 'RP' },
+  ultimate: { title: 'Ultimate Poker', description: 'Выплаты Blind и Trips по комбинациям.', symbol: 'UP' },
+  mixed: { title: 'Смешанная тренировка', description: 'Коэффициенты обеих игр в одном потоке.', symbol: 'RP + UP' },
+  hard: { title: 'Сложные коэффициенты', description: 'Редкие крупные выплаты и непривычные множители.', symbol: '×100+' },
+  exam: { title: 'Скоростной экзамен', description: 'Случайные задания без способов решения до ответа.', symbol: 'EXAM' },
 } as const;
 
 export type Mode = keyof typeof MODES;
-export type Difficulty = 'easy' | 'medium' | 'hard';
-export const LEVELS = {
-  easy: { name: 'Новичок', details: 'Числа до 100 · множители 2–5', numberMax: 100, target: 12 },
-  medium: { name: 'Практика', details: 'Числа до 500 · множители до 12', numberMax: 500, target: 9 },
-  hard: { name: 'Эксперт', details: 'Числа до 9 999 · множители до 100', numberMax: 9999, target: 6 },
-} as const;
+export type Game = 'russian' | 'ultimate';
+export type Stage = 0 | 1 | 2;
+export const STAGES = [
+  { title: 'Разминка', seconds: 10, stakes: [10, 15, 20, 25, 30, 50, 75, 100] },
+  { title: 'Рабочий темп', seconds: 7, stakes: [25, 30, 40, 50, 75, 100, 125, 150, 200] },
+  { title: 'За столом', seconds: 4, stakes: [50, 75, 100, 125, 150, 200, 250, 500] },
+] as const;
 
-const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
-const TENS = 'zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
-
-export function englishNumber(n: number): string {
-  if (!Number.isInteger(n) || n < 0 || n > 999999) throw new RangeError('Unsupported number');
-  if (n < 20) return ONES[n];
-  const join = (head: string, remainder: number) => remainder ? head + ' ' + englishNumber(remainder) : head;
-  if (n < 100) return join(TENS[Math.floor(n / 10)], n % 10);
-  if (n < 1000) return join(englishNumber(Math.floor(n / 100)) + ' hundred', n % 100);
-  return join(englishNumber(Math.floor(n / 1000)) + ' thousand', n % 1000);
-}
-
-export type Task = {
-  mode: Exclude<Mode, 'mixed'>;
-  prompt: string;
-  answer: number;
-  spoken: string;
-  expression: string;
-  englishPrompt?: boolean;
-  englishAnswer?: boolean;
+export type MethodId = 'round' | 'double' | 'coefficient' | 'stake' | 'direct';
+export type Method = { id: MethodId; title: string; steps: string[]; rank: number };
+export type Payout = {
+  id: string;
+  game: Game;
+  table: string;
+  hand: string;
+  rate: number;
+  weight: number;
 };
+export type Question = Payout & { stake: number; answer: number; methods: Method[] };
+export type Attempt = {
+  date: number;
+  mode: Mode;
+  game: Game;
+  table: string;
+  hand: string;
+  rate: number;
+  stake: number;
+  correct: boolean;
+  seconds: number;
+  method?: MethodId;
+};
+export type Progress = { attempts: Attempt[]; stages: Partial<Record<Mode, Stage>> };
 
-type Random = () => number;
-const int = (min: number, max: number, rng: Random) => min + Math.floor(rng() * (max - min + 1));
-const pick = <T>(items: readonly T[], rng: Random): T => items[int(0, items.length - 1, rng)];
-const operations = ['add', 'subtract', 'multiply', 'divide'] as const;
+const RARITY: Record<string, number> = {
+  aceKing: 0.62, pair: 0.5, twoPair: 0.22, trips: 0.12, straight: 0.055,
+  flush: 0.04, fullHouse: 0.025, quads: 0.006, straightFlush: 0.0012, royal: 0.00015,
+};
+const HAND_LABELS = new Map(RUSSIAN_HANDS.map(hand => [hand.id, hand.ru]));
+const russianRates = rules.russian as Record<string, number>;
+const blindRates = rules.blind as Record<string, number>;
+const tripsRates = rules.trips as Record<string, number>;
 
-export function makeTask(mode: Mode, difficulty: Difficulty, rng: Random = Math.random): Task {
-  const selected = mode === 'mixed' ? pick([...operations, 'read', 'say', 'listen'] as const, rng) : mode;
-  const level = LEVELS[difficulty];
-  if (selected === 'read' || selected === 'say' || selected === 'listen') {
-    // Revisit easily confused teens/tens even on harder levels.
-    const answer = rng() < 0.25 ? pick([13, 14, 15, 16, 17, 18, 19, 30, 40, 50, 60, 70, 80, 90], rng)
-      : int(0, level.numberMax, rng);
-    const spoken = englishNumber(answer);
-    return { mode: selected, prompt: selected === 'read' ? spoken : selected === 'say' ? String(answer) : '', answer, spoken, expression: String(answer) };
-  }
-  let a: number, b: number, answer: number;
-  const max = difficulty === 'easy' ? 50 : difficulty === 'medium' ? 250 : 2500;
-  if (selected === 'add' || selected === 'subtract') {
-    a = int(1, max, rng);
-    b = int(1, selected === 'subtract' ? a : max, rng);
-    if (rng() < 0.35) {
-      a = pick([5, 10, 25, 50], rng) * int(1, difficulty === 'easy' ? 1 : difficulty === 'medium' ? 5 : 40, rng);
-      b = pick([1, 2, 5], rng) * int(1, Math.max(1, Math.floor(a / 5)), rng);
+const RUSSIAN_PAYOUTS: Payout[] = MULTIPLIER_ITEMS
+  .filter(item => item.id !== 'noGame')
+  .map(item => {
+    const first = HAND_LABELS.get(item.first) ?? item.first;
+    const second = item.second ? HAND_LABELS.get(item.second) ?? item.second : undefined;
+    return {
+      id: `russian:bet:${item.id}`,
+      game: 'russian' as const,
+      table: 'BET',
+      hand: second ? `${first} + ${second}` : first,
+      rate: item.second ? item.coefficient : russianRates[item.first === 'fullHouse' ? 'full' : item.first] ?? item.coefficient,
+      weight: item.second
+        ? Math.min(RARITY[item.first] ?? 0.1, RARITY[item.second] ?? 0.1) * 0.25
+        : RARITY[item.first] ?? 0.1,
+    };
+  });
+
+for (const bonus of BONUS_ROWS) {
+  const hand = HAND_LABELS.get(bonus.hand);
+  if (!hand) continue;
+  RUSSIAN_PAYOUTS.push(
+    { id: `russian:bonus100:${bonus.hand}`, game: 'russian', table: 'Бонус · 100%', hand, rate: bonus.full, weight: (RARITY[bonus.hand] ?? 0.01) * 0.35 },
+    { id: `russian:bonus30:${bonus.hand}`, game: 'russian', table: 'Бонус · 30%', hand, rate: bonus.reduced, weight: (RARITY[bonus.hand] ?? 0.01) * 0.35 },
+  );
+}
+
+function ultimatePayouts(table: 'Blind' | 'Trips', rates: Record<string, number>): Payout[] {
+  return Object.entries(rates).flatMap(([key, rate]) => {
+    const handId = key === 'full' ? 'fullHouse' : key;
+    const hand = HAND_LABELS.get(handId as (typeof RUSSIAN_HANDS)[number]['id']);
+    return hand && rate > 0 ? [{
+      id: `ultimate:${table.toLowerCase()}:${key}`,
+      game: 'ultimate',
+      table,
+      hand,
+      rate,
+      weight: (RARITY[handId] ?? 0.01) * (table === 'Trips' ? 0.8 : 1),
+    }] : [];
+  });
+}
+
+export const PAYOUTS: readonly Payout[] = [
+  ...RUSSIAN_PAYOUTS,
+  ...ultimatePayouts('Blind', blindRates),
+  ...ultimatePayouts('Trips', tripsRates),
+];
+
+export const gameName: Record<Game, string> = { russian: 'Русский покер', ultimate: 'Ultimate Poker' };
+
+const money = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+
+export function solutionMethods(stake: number, rate: number, answer: number): Method[] {
+  const methods: Method[] = [];
+
+  for (const base of [1000, 100, 10]) {
+    if (rate < base && base % rate === 0) {
+      const divisor = base / rate;
+      if (divisor > 1) methods.push({
+        id: 'round',
+        title: `Через круглое число ÷ ${divisor}`,
+        steps: [`${stake} × ${base} = ${money(stake * base)}`, `${money(stake * base)} ÷ ${divisor} = ${money(answer)}`],
+        rank: base === 1000 ? 1 : 0,
+      });
+    } else if (rate > base && rate % base === 0) {
+      const multiplier = rate / base;
+      if (multiplier > 1) methods.push({
+        id: 'round',
+        title: `Через ${base.toLocaleString('ru-RU')}`,
+        steps: [`${stake} × ${multiplier} = ${money(stake * multiplier)}`, `${money(stake * multiplier)} × ${base} = ${money(answer)}`],
+        rank: 0,
+      });
     }
-    answer = selected === 'add' ? a + b : a - b;
-  } else {
-    const factors = difficulty === 'easy' ? [2, 3, 4, 5] : difficulty === 'medium'
-      ? [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [7, 8, 9, 12, 15, 20, 25, 35, 50, 100];
-    b = pick(factors, rng);
-    a = difficulty === 'easy' ? int(1, 20, rng) : difficulty === 'medium'
-      ? pick([5, 10, 15, 20, 25, 30, 40, 50].filter(value => value * b <= level.numberMax), rng) : int(10, 99, rng);
-    if (selected === 'divide') {
-      answer = a;
-      a *= b;
-    } else answer = a * b;
   }
-  const expression = a + ' ' + MODES[selected].symbol + ' ' + b;
-  const operator = { add: 'plus', subtract: 'minus', multiply: 'times', divide: 'divided by' }[selected];
-  const spoken = englishNumber(a) + ' ' + operator + ' ' + englishNumber(b);
-  const englishPrompt = mode === 'mixed' && rng() < 0.45;
-  const englishAnswer = mode === 'mixed' && rng() < 0.4;
-  return { mode: selected, prompt: englishPrompt ? spoken : expression, answer, spoken, expression, englishPrompt, englishAnswer };
+
+  if ([10, 100, 1000].includes(rate)) {
+    const zeroes = Math.log10(rate);
+    methods.push({
+      id: 'round',
+      title: `Умножение на ${rate}`,
+      steps: [`${stake} × ${rate}`, `Добавить ${zeroes} нул${zeroes === 1 ? 'ь' : zeroes < 5 ? 'я' : 'ей'}: ${money(answer)}`],
+      rank: 0,
+    });
+  }
+
+  if (Number.isInteger(rate) && rate > 1 && rate % 2 === 0) {
+    const doubledStake = stake * 2;
+    const halvedRate = rate / 2;
+    methods.push({
+      id: 'double',
+      title: 'Удвоить ставку, уменьшить множитель',
+      steps: [`${stake} × ${rate} = ${doubledStake} × ${halvedRate}`, `${doubledStake} × ${halvedRate} = ${money(answer)}`],
+      rank: 1,
+    });
+  }
+
+  const rateParts = Number.isInteger(rate)
+    ? String(rate).split('').map((digit, index, digits) => Number(digit) * 10 ** (digits.length - index - 1)).filter(Boolean)
+    : [Math.floor(rate), Number((rate % 1).toFixed(2))].filter(Boolean);
+  if (rateParts.length > 1) {
+    const chunks = rateParts.map(part => stake * part);
+    methods.push({
+      id: 'coefficient',
+      title: 'Разложить коэффициент',
+      steps: [`${stake} × ${rateParts.join(' + ')} = ${chunks.join(' + ')}`, `${chunks.map(money).join(' + ')} = ${money(answer)}`],
+      rank: 2,
+    });
+  }
+
+  const split = stake >= 100 ? Math.floor(stake / 100) * 100
+    : stake >= 50 ? Math.floor(stake / 50) * 50
+      : Math.floor(stake / 10) * 10;
+  const remainder = stake - split;
+  const parts = remainder > 0 ? [split, remainder] : [stake / 2, stake / 2];
+  if (parts.every(part => Number.isInteger(part) && part > 0)) {
+    const products = parts.map(part => part * rate);
+    methods.push({
+      id: 'stake',
+      title: remainder > 0 ? 'Разложить сумму ставки' : 'Разбить ставку пополам',
+      steps: [`${parts[0]} × ${rate} + ${parts[1]} × ${rate}`, `${products.map(money).join(' + ')} = ${money(answer)}`],
+      rank: 3,
+    });
+  }
+
+  methods.push({ id: 'direct', title: 'Посчитать напрямую', steps: [`${stake} × ${rate} = ${money(answer)}`], rank: 5 });
+  return methods.sort((a, b) => a.rank - b.rank);
 }
 
-export function makeRound(mode: Mode, difficulty: Difficulty, count: number, rng: Random = Math.random): Task[] {
-  const tasks: Task[] = [];
-  for (let i = 0; i < count; i++) {
-    let task = makeTask(mode, difficulty, rng);
-    for (let attempt = 0; attempt < 8 && tasks.some(t => t.mode === task.mode && t.expression === task.expression); attempt++) {
-      task = makeTask(mode, difficulty, rng);
+const stakePool = (stage: Stage) => STAGES[stage].stakes;
+const modeGames = (mode: Mode): Game[] => mode === 'russian' ? ['russian'] : mode === 'ultimate' ? ['ultimate'] : ['russian', 'ultimate'];
+
+function isHard(payout: Payout) {
+  return payout.rate >= 7 || !Number.isInteger(payout.rate);
+}
+
+function pressure(rows: readonly Attempt[], match: (row: Attempt) => boolean, target: number): number {
+  const recent = rows.filter(match).slice(0, 40);
+  if (!recent.length) return 1;
+  const weak = recent.filter(row => !row.correct || row.seconds > target * 0.8).length;
+  return 1 + Math.min(7, weak / recent.length * 7);
+}
+
+function weightedPick<T>(items: readonly T[], weights: readonly number[], rng: () => number): T {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let roll = rng() * total;
+  for (let i = 0; i < items.length; i++) {
+    roll -= weights[i];
+    if (roll < 0) return items[i];
+  }
+  return items[items.length - 1];
+}
+
+export function makeQuestion(mode: Mode, stage: Stage, history: readonly Attempt[] = [], rng = Math.random): Question {
+  const gameModes = modeGames(mode);
+  const eligible = PAYOUTS.filter(row => gameModes.includes(row.game) && (mode !== 'hard' || isHard(row)));
+  if (!eligible.length) throw new Error(`No payout rows configured for ${mode}`);
+  const ratePressure = (rate: number) => pressure(history, row => row.rate === rate, STAGES[stage].seconds);
+  const payout = weightedPick(eligible, eligible.map(row => row.weight * ratePressure(row.rate)), rng);
+
+  const amounts = stakePool(stage);
+  const stake = weightedPick(amounts, amounts.map(amount =>
+    pressure(history, row => row.stake === amount, STAGES[stage].seconds)), rng);
+  const answer = Math.round(stake * payout.rate * 100) / 100;
+  return { ...payout, stake, answer, methods: solutionMethods(stake, payout.rate, answer) };
+}
+
+export function parseAnswer(raw: string): number | null {
+  const normalized = raw.trim().replace(/\s/g, '').replace(',', '.');
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
+  const value = Number(normalized);
+  return Number.isFinite(value) ? Math.round(value * 100) / 100 : null;
+}
+
+export function isCorrectAnswer(raw: string, answer: number): boolean {
+  const parsed = parseAnswer(raw);
+  return parsed !== null && Math.abs(parsed - answer) < 0.005;
+}
+
+export function advanceStage(stage: Stage, streak: number, attempt: Pick<Attempt, 'correct' | 'seconds'>): {
+  stage: Stage;
+  streak: number;
+} {
+  if (!attempt.correct) return { stage: streak <= -1 ? Math.max(0, stage - 1) as Stage : stage, streak: -1 };
+  const nextStreak = attempt.seconds <= STAGES[stage].seconds * 0.8 ? Math.max(0, streak) + 1 : 0;
+  return nextStreak >= 5
+    ? { stage: Math.min(2, stage + 1) as Stage, streak: 0 }
+    : { stage, streak: nextStreak };
+}
+
+export function summarize(attempts: readonly Attempt[]) {
+  const total = attempts.length;
+  const correct = attempts.filter(row => row.correct);
+  const fastest = correct.reduce<number | null>((best, row) => best === null || row.seconds < best ? row.seconds : best, null);
+  return {
+    total,
+    correct: correct.length,
+    errors: total - correct.length,
+    accuracy: total ? Math.round(correct.length / total * 100) : 0,
+    average: total ? attempts.reduce((sum, row) => sum + row.seconds, 0) / total : 0,
+    fastest,
+  };
+}
+
+export function weakestRates(attempts: readonly Attempt[]) {
+  const byRate = new Map<number, Attempt[]>();
+  for (const attempt of attempts) {
+    const rows = byRate.get(attempt.rate) ?? [];
+    rows.push(attempt);
+    byRate.set(attempt.rate, rows);
+  }
+  return [...byRate.entries()]
+    .filter(([, rows]) => rows.length >= 2 && rows.some(row => !row.correct))
+    .map(([rate, rows]) => ({ rate, errors: rows.filter(row => !row.correct).length, total: rows.length }))
+    .sort((a, b) => b.errors / b.total - a.errors / a.total || b.errors - a.errors)
+    .slice(0, 5);
+}
+
+export function weakestStakes(attempts: readonly Attempt[]) {
+  const byStake = new Map<number, Attempt[]>();
+  for (const attempt of attempts) {
+    const rows = byStake.get(attempt.stake) ?? [];
+    rows.push(attempt);
+    byStake.set(attempt.stake, rows);
+  }
+  return [...byStake.entries()]
+    .filter(([, rows]) => rows.length >= 2 && rows.some(row => !row.correct))
+    .map(([stake, rows]) => ({ stake, errors: rows.filter(row => !row.correct).length, total: rows.length }))
+    .sort((a, b) => b.errors / b.total - a.errors / a.total || b.errors - a.errors)
+    .slice(0, 5);
+}
+
+export function methodSummary(attempts: readonly Attempt[]) {
+  const labels: Record<MethodId, string> = {
+    round: 'Круглые числа',
+    double: 'Удвоение / деление',
+    coefficient: 'Разложение коэффициента',
+    stake: 'Разложение ставки',
+    direct: 'Напрямую',
+  };
+  const byMethod = new Map<MethodId, Attempt[]>();
+  for (const attempt of attempts) {
+    if (!attempt.method) continue;
+    const rows = byMethod.get(attempt.method) ?? [];
+    rows.push(attempt);
+    byMethod.set(attempt.method, rows);
+  }
+  return [...byMethod.entries()]
+    .map(([id, rows]) => ({ id, label: labels[id], correct: rows.filter(row => row.correct).length, total: rows.length }))
+    .sort((a, b) => b.total - a.total);
+}
+
+export function loadProgress(raw: string | null): Progress {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '{}');
+    if (!parsed || typeof parsed !== 'object') return { attempts: [], stages: {} };
+    const value = parsed as { attempts?: unknown; stages?: unknown };
+    const attempts = Array.isArray(value.attempts) ? value.attempts.filter((row): row is Attempt =>
+      !!row && typeof row === 'object'
+      && Number.isFinite((row as Attempt).date)
+      && Object.hasOwn(MODES, (row as Attempt).mode)
+      && ['russian', 'ultimate'].includes((row as Attempt).game)
+      && Number.isFinite((row as Attempt).rate)
+      && Number.isFinite((row as Attempt).stake)
+      && typeof (row as Attempt).correct === 'boolean'
+      && Number.isFinite((row as Attempt).seconds)
+      && ((row as Attempt).method === undefined
+        || ['round', 'double', 'coefficient', 'stake', 'direct'].includes((row as Attempt).method!)),
+    ).slice(0, 5000) : [];
+    const stages: Partial<Record<Mode, Stage>> = {};
+    if (value.stages && typeof value.stages === 'object') {
+      for (const mode of Object.keys(MODES) as Mode[]) {
+        const stage = (value.stages as Record<string, unknown>)[mode];
+        if (stage === 0 || stage === 1 || stage === 2) stages[mode] = stage;
+      }
     }
-    tasks.push(task);
+    return { attempts, stages };
+  } catch {
+    return { attempts: [], stages: {} };
   }
-  return tasks;
-}
-
-function normalizeWords(raw: string) {
-  return raw.toLowerCase().trim().replace(/[.!?]+$/, '').replace(/-/g, ' ')
-    .replace(/\s+/g, ' ').trim();
-}
-
-export function checkAnswer(task: Task, raw: string, fromVoice = false): boolean {
-  const cleaned = normalizeWords(raw);
-  const words = englishNumber(task.answer);
-  // Accept standard British "and" only at the appropriate scale boundary.
-  const british = words.replace(/\b(hundred|thousand) (?=(?!.*hundred)\w)/, '$1 and ');
-  const digitsOnly = task.mode === 'read' || task.mode === 'listen';
-  if ((!digitsOnly || fromVoice) && (cleaned === words || cleaned === british)) return true;
-  if ((task.mode === 'say' || task.englishAnswer) && !fromVoice) return false;
-  const digits = cleaned.replace(/^(\d{1,3})(,\d{3})+$/, match => match.replace(/,/g, ''));
-  return /^\d+$/.test(digits) && Number(digits) === task.answer;
-}
-
-export type Result = { task: Task; input: string; correct: boolean; seconds: number };
-export type RoundSummary = { count: number; correct: number; accuracy: number; average: number; bestStreak: number };
-export function summarize(results: Result[]): RoundSummary {
-  let correct = 0, bestStreak = 0, streak = 0, seconds = 0;
-  for (const result of results) {
-    seconds += result.seconds;
-    if (result.correct) { correct++; bestStreak = Math.max(bestStreak, ++streak); }
-    else streak = 0;
-  }
-  return { count: results.length, correct, accuracy: results.length ? Math.round(correct / results.length * 100) : 0,
-    average: results.length ? seconds / results.length : 0, bestStreak };
 }
