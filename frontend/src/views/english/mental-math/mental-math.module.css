@@ -27,7 +27,8 @@
 .focus > div span { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .focus > div small, .focus > p { color: var(--ink-3); font-size: .72rem; }
 .focus > p { margin: 0; }
-.adaptation { margin: 10px 0 0; color: var(--ink-3); font-size: .7rem; line-height: 1.45; }
+.adaptation, .timeNote { margin: 10px 0 0; color: var(--ink-3); font-size: .7rem; line-height: 1.45; }
+.timeNote { margin-top: 4px; }
 .startPanel { display: flex; justify-content: flex-end; gap: 12px; margin-top: 17px; }
 .start { min-width: 130px; color: var(--ground); background: var(--ink); border-color: var(--ink); font-weight: 600; }
 .start:hover { opacity: .85; }

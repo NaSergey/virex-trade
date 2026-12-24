@@ -93,23 +93,50 @@ function samePair(attempt: Attempt, stake: number, rate: number) {
   return attempt.stake === stake && attempt.rate === rate;
 }
 
+const MAX_RECORDED_SECONDS = 10;
+const effectiveSeconds = (seconds: number) => Math.min(seconds, MAX_RECORDED_SECONDS);
+
+function median(values: readonly number[]) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function timeBaseline(history: readonly Attempt[]) {
+  return median(history.slice(-20).map(attempt => effectiveSeconds(attempt.seconds)));
+}
+
+function isFast(attempt: Attempt, baseline: number | null) {
+  return baseline !== null && attempt.mistakes === 0
+    && attempt.seconds <= Math.max(2.5, baseline * 0.9);
+}
+
 export function focusWeight(stake: number, rate: number, history: readonly Attempt[]): number {
   const recent = history.slice(-40);
-  const baseline = recent.slice(-20);
-  const average = baseline.length
-    ? baseline.reduce((sum, attempt) => sum + attempt.seconds, 0) / baseline.length
-    : null;
+  const baseline = timeBaseline(recent);
   const pairAttempts = recent.filter(attempt => samePair(attempt, stake, rate)).slice(-8);
   if (!pairAttempts.length) return 1;
 
   const errors = pairAttempts.reduce((sum, attempt) => sum + attempt.mistakes, 0);
-  const slow = average === null ? 0
-    : pairAttempts.filter(attempt => attempt.seconds > Math.max(3, average * 1.25)).length;
+  const slow = baseline === null ? 0
+    : pairAttempts.filter(attempt => attempt.mistakes === 0 && !isFast(attempt, baseline)).length;
   const lastThree = pairAttempts.slice(-3);
-  const progressing = average !== null && lastThree.length === 3
-    && lastThree.every(attempt => attempt.mistakes === 0 && attempt.seconds <= average);
-  if (progressing) return 0.2;
+  if (lastThree.length === 3 && lastThree.every(attempt => isFast(attempt, baseline))) return 0.1;
   return 1 + Math.min(8, errors * 2 + slow * 2);
+}
+
+export function rateWeight(rate: number, history: readonly Attempt[]): number {
+  const base = rate <= 3 ? 0.2 : 1;
+  const recent = history.filter(attempt => attempt.rate === rate).slice(-10);
+  const baseline = timeBaseline(history);
+  if (!recent.length || baseline === null) return base;
+
+  const average = recent.reduce((sum, attempt) => sum + effectiveSeconds(attempt.seconds), 0) / recent.length;
+  const speedFactor = Math.max(0.1, Math.min(1, (average / Math.max(3, baseline)) ** 1.5));
+  const struggle = recent.reduce((score, attempt) =>
+    score + attempt.mistakes + (attempt.mistakes === 0 && !isFast(attempt, baseline) ? 0.5 : 0), 0);
+  return base * speedFactor * (1 + Math.min(5, struggle * 0.5));
 }
 
 export function makeQuestion(
@@ -120,17 +147,19 @@ export function makeQuestion(
 ): Question {
   const eligible = mode === 'mixed' ? payouts.filter(row => row.rate > 1) : PAYOUT_RATES[mode];
   const modeHistory = history.filter(attempt => attempt.mode === mode && attempt.difficulty === difficulty);
-  const recentlySeen = new Set(modeHistory.slice(-3).map(attempt => `${attempt.stake}:${attempt.rate}`));
+  const recentlySeen = new Set(modeHistory.slice(-8).map(attempt => `${attempt.stake}:${attempt.rate}`));
   const candidates = eligible.flatMap(payout => stakesFor(difficulty).map(stake => ({ payout, stake })));
   const fresh = candidates.filter(({ payout, stake }) => !recentlySeen.has(`${stake}:${payout.rate}`));
   const pool = fresh.length ? fresh : candidates;
   const focusWeights = pool.map(({ payout, stake }) => focusWeight(stake, payout.rate, modeHistory));
-  const weights = pool.map(({ payout }, index) => payout.weight * focusWeights[index]);
+  const weights = pool.map(({ payout }, index) =>
+    payout.weight * focusWeights[index] * rateWeight(payout.rate, modeHistory));
   const focused = pool.filter((_, index) => focusWeights[index] > 1);
   const useFocus = focused.length > 0 && rng() < 0.3;
   const selectedPool = useFocus ? focused : pool;
   const selectedWeights = useFocus
-    ? selectedPool.map(({ payout, stake }) => payout.weight * focusWeight(stake, payout.rate, modeHistory))
+    ? selectedPool.map(({ payout, stake }) =>
+      payout.weight * focusWeight(stake, payout.rate, modeHistory) * rateWeight(payout.rate, modeHistory))
     : weights;
   const selected = weightedPick(selectedPool, selectedWeights, rng);
   return {
@@ -159,15 +188,13 @@ export function summarize(attempts: readonly Attempt[]) {
     total,
     mistakes,
     accuracy: total + mistakes ? Math.round(total / (total + mistakes) * 100) : 0,
-    average: total ? attempts.reduce((sum, attempt) => sum + attempt.seconds, 0) / total : 0,
+    average: total ? attempts.reduce((sum, attempt) => sum + effectiveSeconds(attempt.seconds), 0) / total : 0,
     fastest: total ? Math.min(...attempts.map(attempt => attempt.seconds)) : null,
   };
 }
 
 export function difficultPairs(attempts: readonly Attempt[]) {
-  const baseline = attempts.length
-    ? attempts.reduce((sum, attempt) => sum + attempt.seconds, 0) / attempts.length
-    : 0;
+  const baseline = median(attempts.slice(-20).map(attempt => effectiveSeconds(attempt.seconds))) ?? 0;
   const pairs = new Map<string, Attempt[]>();
   for (const attempt of attempts) {
     const key = `${attempt.stake}:${attempt.rate}`;
@@ -181,10 +208,10 @@ export function difficultPairs(attempts: readonly Attempt[]) {
       rate: rows[0].rate,
       total: rows.length,
       mistakes: rows.reduce((sum, attempt) => sum + attempt.mistakes, 0),
-      average: rows.reduce((sum, attempt) => sum + attempt.seconds, 0) / rows.length,
+      average: rows.reduce((sum, attempt) => sum + effectiveSeconds(attempt.seconds), 0) / rows.length,
     }))
     .filter(pair => pair.stake > 0 && pair.rate > 1)
-    .filter(pair => pair.mistakes > 0 || (pair.total >= 2 && baseline > 0 && pair.average > baseline * 1.25))
+    .filter(pair => pair.mistakes > 0 || (pair.total >= 2 && baseline > 0 && pair.average > Math.max(2.5, baseline * 1.5)))
     .sort((a, b) => b.mistakes - a.mistakes || b.average - a.average)
     .slice(0, 5);
 }

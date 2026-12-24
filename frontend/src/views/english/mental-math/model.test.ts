@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  difficultPairs, DIFFICULTIES, focusWeight, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer,
+  difficultPairs, DIFFICULTIES, focusWeight, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, rateWeight,
   PAYOUT_RATES, summarize, type Attempt, type Difficulty, type Mode,
 } from './model';
 
@@ -66,20 +66,40 @@ describe('mental arithmetic questions', () => {
       makeAttempt(targetStake, targetRate, 2),
       makeAttempt(targetStake, targetRate, 2),
     ];
-    expect(focusWeight(targetStake, targetRate, improvingHistory)).toBe(0.2);
+    expect(focusWeight(targetStake, targetRate, improvingHistory)).toBe(0.1);
   });
 
-  it('does not repeat a recent stake and multiplier pair immediately', () => {
+  it('shows faster x2/x3 solutions less often, with weight adapting continuously to speed', () => {
+    const historyFor = (rate: number, seconds: number): Attempt[] => Array.from({ length: 6 }, (_, index) => ({
+      date: index, mode: 'mixed', difficulty: 'easy',
+      stake: 10 + index * 5, rate, seconds, mistakes: 0,
+    }));
+    expect(rateWeight(2, historyFor(2, 1))).toBeLessThan(rateWeight(2, historyFor(2, 2)));
+    expect(rateWeight(2, historyFor(2, 2))).toBeLessThan(rateWeight(2, []));
+    expect(rateWeight(3, historyFor(3, 1))).toBeLessThan(rateWeight(3, historyFor(3, 2)));
+  });
+
+  it('does not repeat the same stake and multiplier within eight solved examples', () => {
     const first = makeQuestion('russian', 'easy', [], () => 0);
-    const history = Array.from({ length: 3 }, (_, index): Attempt => ({
-      date: index, mode: 'russian', difficulty: 'easy',
-      stake: first.stake, rate: first.rate, seconds: 2, mistakes: 0,
+    const history = Array.from({ length: 8 }, (_, index): Attempt => ({
+      date: index, mode: 'russian', difficulty: 'easy', stake: first.stake,
+      rate: first.rate, seconds: 2, mistakes: index === 0 ? 1 : 0,
     }));
     const next = makeQuestion('russian', 'easy', history, () => 0);
     expect(`${next.stake}:${next.rate}`).not.toBe(`${first.stake}:${first.rate}`);
   });
 
-  it('reintroduces a weak pair after spacing it out', () => {
+  it('reduces the weight of long outliers in the average and does not classify one slow answer as a pattern', () => {
+    const attempts: Attempt[] = [
+      { date: 1, mode: 'mixed', difficulty: 'easy', stake: 20, rate: 3, seconds: 2, mistakes: 0 },
+      { date: 2, mode: 'mixed', difficulty: 'easy', stake: 25, rate: 4, seconds: 2, mistakes: 0 },
+      { date: 3, mode: 'mixed', difficulty: 'easy', stake: 30, rate: 5, seconds: 30, mistakes: 0 },
+    ];
+    expect(summarize(attempts).average).toBe(14 / 3);
+    expect(difficultPairs(attempts)).toEqual([]);
+  });
+
+  it('reintroduces a weak pair after a cooldown, but does not repeat it on consecutive questions', () => {
     const target = makeQuestion('russian', 'easy', [], () => 0);
     const history: Attempt[] = [
       { date: 1, mode: 'russian', difficulty: 'easy', ...target, seconds: 5, mistakes: 1 },
@@ -101,6 +121,8 @@ describe('mental arithmetic questions', () => {
         stake: question.stake, rate: question.rate, seconds: 2,
         mistakes: question.stake === target.stake && question.rate === target.rate ? 1 : 0,
       });
+      expect(history.slice(-8).filter(row => row.stake === target.stake && row.rate === target.rate).length)
+        .toBeLessThanOrEqual(1);
     }
     expect(seen).toBeGreaterThan(10);
   });
