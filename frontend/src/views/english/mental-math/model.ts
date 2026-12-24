@@ -8,15 +8,29 @@ export const MODES = {
   mixed: 'Смешанная тренировка',
 } as const;
 
+export const DIFFICULTIES = {
+  easy: { title: 'Лёгкий', minBet: 10, maxBet: 100 },
+  medium: { title: 'Средний', minBet: 50, maxBet: 200 },
+  hard: { title: 'Сложный', minBet: 100, maxBet: 300 },
+} as const;
+
 export type Mode = keyof typeof MODES;
+export type Difficulty = keyof typeof DIFFICULTIES;
 type Game = 'russian' | 'ultimate';
 
 type Payout = { game: Game; rate: number; weight: number };
 export type Question = { stake: number; rate: number; answer: number };
-export type Attempt = { date: number; mode: Mode; seconds: number; mistakes: number };
+export type Attempt = {
+  date: number;
+  mode: Mode;
+  difficulty: Difficulty;
+  stake: number;
+  rate: number;
+  seconds: number;
+  mistakes: number;
+};
 export type Progress = { attempts: Attempt[] };
 
-const STAKES = [10, 15, 20, 25, 30, 40, 50, 75, 100, 125, 150, 200, 250, 500];
 const RARITY: Record<string, number> = {
   aceKing: 0.62, pair: 0.5, twoPair: 0.22, trips: 0.12, straight: 0.055,
   flush: 0.04, fullHouse: 0.025, quads: 0.006, straightFlush: 0.0012, royal: 0.00015,
@@ -70,11 +84,60 @@ function weightedPick<T>(items: readonly T[], weights: readonly number[], rng: (
   return items[items.length - 1];
 }
 
-export function makeQuestion(mode: Mode, rng = Math.random): Question {
+function stakesFor(difficulty: Difficulty) {
+  const { minBet, maxBet } = DIFFICULTIES[difficulty];
+  return Array.from({ length: (maxBet - minBet) / 5 + 1 }, (_, index) => minBet + index * 5);
+}
+
+function samePair(attempt: Attempt, stake: number, rate: number) {
+  return attempt.stake === stake && attempt.rate === rate;
+}
+
+export function focusWeight(stake: number, rate: number, history: readonly Attempt[]): number {
+  const recent = history.slice(-40);
+  const baseline = recent.slice(-20);
+  const average = baseline.length
+    ? baseline.reduce((sum, attempt) => sum + attempt.seconds, 0) / baseline.length
+    : null;
+  const pairAttempts = recent.filter(attempt => samePair(attempt, stake, rate)).slice(-8);
+  if (!pairAttempts.length) return 1;
+
+  const errors = pairAttempts.reduce((sum, attempt) => sum + attempt.mistakes, 0);
+  const slow = average === null ? 0
+    : pairAttempts.filter(attempt => attempt.seconds > Math.max(3, average * 1.25)).length;
+  const lastThree = pairAttempts.slice(-3);
+  const progressing = average !== null && lastThree.length === 3
+    && lastThree.every(attempt => attempt.mistakes === 0 && attempt.seconds <= average);
+  if (progressing) return 0.2;
+  return 1 + Math.min(8, errors * 2 + slow * 2);
+}
+
+export function makeQuestion(
+  mode: Mode,
+  difficulty: Difficulty,
+  history: readonly Attempt[] = [],
+  rng = Math.random,
+): Question {
   const eligible = mode === 'mixed' ? payouts.filter(row => row.rate > 1) : PAYOUT_RATES[mode];
-  const payout = weightedPick(eligible, eligible.map(row => row.weight), rng);
-  const stake = STAKES[Math.floor(rng() * STAKES.length)];
-  return { stake, rate: payout.rate, answer: Math.round(stake * payout.rate * 100) / 100 };
+  const modeHistory = history.filter(attempt => attempt.mode === mode && attempt.difficulty === difficulty);
+  const recentlySeen = new Set(modeHistory.slice(-3).map(attempt => `${attempt.stake}:${attempt.rate}`));
+  const candidates = eligible.flatMap(payout => stakesFor(difficulty).map(stake => ({ payout, stake })));
+  const fresh = candidates.filter(({ payout, stake }) => !recentlySeen.has(`${stake}:${payout.rate}`));
+  const pool = fresh.length ? fresh : candidates;
+  const focusWeights = pool.map(({ payout, stake }) => focusWeight(stake, payout.rate, modeHistory));
+  const weights = pool.map(({ payout }, index) => payout.weight * focusWeights[index]);
+  const focused = pool.filter((_, index) => focusWeights[index] > 1);
+  const useFocus = focused.length > 0 && rng() < 0.3;
+  const selectedPool = useFocus ? focused : pool;
+  const selectedWeights = useFocus
+    ? selectedPool.map(({ payout, stake }) => payout.weight * focusWeight(stake, payout.rate, modeHistory))
+    : weights;
+  const selected = weightedPick(selectedPool, selectedWeights, rng);
+  return {
+    stake: selected.stake,
+    rate: selected.payout.rate,
+    answer: Math.round(selected.stake * selected.payout.rate * 100) / 100,
+  };
 }
 
 export function parseAnswer(raw: string): number | null {
@@ -91,12 +154,39 @@ export function isCorrectAnswer(raw: string, answer: number): boolean {
 
 export function summarize(attempts: readonly Attempt[]) {
   const total = attempts.length;
+  const mistakes = attempts.reduce((sum, attempt) => sum + attempt.mistakes, 0);
   return {
     total,
-    mistakes: attempts.reduce((sum, attempt) => sum + attempt.mistakes, 0),
+    mistakes,
+    accuracy: total + mistakes ? Math.round(total / (total + mistakes) * 100) : 0,
     average: total ? attempts.reduce((sum, attempt) => sum + attempt.seconds, 0) / total : 0,
     fastest: total ? Math.min(...attempts.map(attempt => attempt.seconds)) : null,
   };
+}
+
+export function difficultPairs(attempts: readonly Attempt[]) {
+  const baseline = attempts.length
+    ? attempts.reduce((sum, attempt) => sum + attempt.seconds, 0) / attempts.length
+    : 0;
+  const pairs = new Map<string, Attempt[]>();
+  for (const attempt of attempts) {
+    const key = `${attempt.stake}:${attempt.rate}`;
+    const rows = pairs.get(key) ?? [];
+    rows.push(attempt);
+    pairs.set(key, rows);
+  }
+  return [...pairs.values()]
+    .map(rows => ({
+      stake: rows[0].stake,
+      rate: rows[0].rate,
+      total: rows.length,
+      mistakes: rows.reduce((sum, attempt) => sum + attempt.mistakes, 0),
+      average: rows.reduce((sum, attempt) => sum + attempt.seconds, 0) / rows.length,
+    }))
+    .filter(pair => pair.stake > 0 && pair.rate > 1)
+    .filter(pair => pair.mistakes > 0 || (pair.total >= 2 && baseline > 0 && pair.average > baseline * 1.25))
+    .sort((a, b) => b.mistakes - a.mistakes || b.average - a.average)
+    .slice(0, 5);
 }
 
 export function loadProgress(raw: string | null): Progress {
@@ -110,11 +200,15 @@ export function loadProgress(raw: string | null): Progress {
         if (!row || typeof row !== 'object') return [];
         const value = row as Partial<Attempt> & { correct?: unknown };
         const mode = typeof value.mode === 'string' && Object.hasOwn(MODES, value.mode) ? value.mode as Mode : 'mixed';
+        const difficulty = typeof value.difficulty === 'string' && Object.hasOwn(DIFFICULTIES, value.difficulty)
+          ? value.difficulty as Difficulty : 'easy';
         const mistakes = Number.isInteger(value.mistakes)
           ? Math.max(0, value.mistakes as number)
           : value.correct === false ? 1 : 0;
         if (!Number.isFinite(value.date) || !Number.isFinite(value.seconds) || (value.seconds as number) < 0) return [];
-        return [{ date: value.date as number, mode, seconds: value.seconds as number, mistakes }];
+        const stake = Number.isFinite(value.stake) ? value.stake as number : 0;
+        const rate = Number.isFinite(value.rate) ? value.rate as number : 0;
+        return [{ date: value.date as number, mode, difficulty, stake, rate, seconds: value.seconds as number, mistakes }];
       }).slice(-5000),
     };
   } catch {
