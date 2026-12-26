@@ -97,12 +97,6 @@ export function MentalMathPage() {
                 <input type="checkbox" checked={blackjackPriority} onChange={event => setBlackjackPriority(event.target.checked)} />
                 <span>Блэкджек · 70% заданий с коэффициентом ×1,5</span>
               </label>
-              {mode === 'chips' && (
-                <label>
-                  <input type="checkbox" checked={chipAnswer} onChange={event => setChipAnswer(event.target.checked)} />
-                  <span>Отвечать фишками</span>
-                </label>
-              )}
             </div>
           </section>
 
@@ -145,6 +139,7 @@ export function MentalMathPage() {
           difficulty={difficulty}
           blackjackPriority={blackjackPriority}
           chipAnswer={chipAnswer}
+          onChipAnswerChange={setChipAnswer}
           history={progress.attempts}
           solved={stats.total}
           onRecord={record}
@@ -159,11 +154,12 @@ function Metric({ label, value }: { label: string; value: string }) {
   return <div className={styles.metric}><small>{label}</small><strong>{value}</strong></div>;
 }
 
-function Drill({ mode, difficulty, blackjackPriority, chipAnswer, history, solved, onRecord, onExit }: {
+function Drill({ mode, difficulty, blackjackPriority, chipAnswer, onChipAnswerChange, history, solved, onRecord, onExit }: {
   mode: Mode;
   difficulty: Difficulty;
   blackjackPriority: boolean;
   chipAnswer: boolean;
+  onChipAnswerChange: (enabled: boolean) => void;
   history: Attempt[];
   solved: number;
   onRecord: (attempt: Attempt) => void;
@@ -253,6 +249,12 @@ function Drill({ mode, difficulty, blackjackPriority, chipAnswer, history, solve
           <p>{format(question.stake, 0)} <span>×</span> {format(question.rate, 2)}</p>
         )}
       </div>
+      {mode === 'chips' && (
+        <label className={styles.chipAnswerToggle}>
+          <input type="checkbox" checked={chipAnswer} onChange={event => onChipAnswerChange(event.target.checked)} />
+          <span>Отвечать фишками</span>
+        </label>
+      )}
       {mode === 'chips' && chipAnswer ? (
         <div className={styles.chipResponse}>
           <ProfitChips locale="ru" stack={chipStack} onChange={setChipStack} showTotal={false} />
@@ -302,7 +304,7 @@ function ChipBet({ amount }: { amount: number }) {
             max={count}
             width={56}
           />
-          <strong aria-hidden="true">×{count}</strong>
+          <strong aria-hidden="true">× {count}</strong>
         </div>
       ))}
     </div>

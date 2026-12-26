@@ -14,19 +14,21 @@
 .option > span { display: grid; gap: 2px; }
 .option small { color: var(--ink-3); font: 400 .7rem var(--font-mono); }
 .levels .option:has(input:checked) { border-color: var(--ink); background: var(--band); }
-.levels input[type=checkbox], .trainingOptions input[type=checkbox] {
+.levels input[type=checkbox], .trainingOptions input[type=checkbox], .chipAnswerToggle input[type=checkbox] {
   appearance: none; flex: 0 0 18px; width: 18px; height: 18px; margin: 0;
   display: grid; place-items: center; background: var(--ground); border: 1px solid var(--hair-2);
   cursor: pointer;
 }
-.levels input[type=checkbox]:checked, .trainingOptions input[type=checkbox]:checked { background: var(--ink); border-color: var(--ink); }
-.levels input[type=checkbox]:checked::after, .trainingOptions input[type=checkbox]:checked::after {
+.levels input[type=checkbox]:checked, .trainingOptions input[type=checkbox]:checked, .chipAnswerToggle input[type=checkbox]:checked { background: var(--ink); border-color: var(--ink); }
+.levels input[type=checkbox]:checked::after, .trainingOptions input[type=checkbox]:checked::after, .chipAnswerToggle input[type=checkbox]:checked::after {
   content: '✓'; color: var(--ground); font: 600 13px/1 var(--font-sans);
 }
 .trainingOptions { display: grid; gap: 8px; }
 .trainingOptions label { display: flex; align-items: center; gap: 9px; min-height: 32px; color: var(--ink-2); font-size: .79rem; cursor: pointer; }
 .trainingOptions input[type=checkbox] { flex-basis: 16px; width: 16px; height: 16px; }
 .trainingOptions input[type=checkbox]:checked::after { font-size: 11px; }
+.chipAnswerToggle { display: flex; align-items: center; gap: 9px; min-height: 36px; margin-bottom: 12px; color: var(--ink-2); font-size: .82rem; cursor: pointer; }
+.chipAnswerToggle input[type=checkbox] { flex-basis: 18px; width: 18px; height: 18px; }
 .analytics { margin-top: 23px; padding-top: 14px; border-top: 1px solid var(--hair); }
 .analyticsHead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .analyticsHead h2 { margin: 0; font-size: .92rem; font-weight: 600; }
@@ -55,8 +57,8 @@
 .problem span { padding: 0 .12em; color: var(--ink-3); font-family: var(--font-serif); font-weight: 400; }
 .chipProblem { display: grid; justify-items: center; gap: 17px; }
 .chipProblem > span { color: var(--ink); font: 500 clamp(34px, 8vw, 54px)/1.1 var(--font-mono); font-variant-numeric: tabular-nums; }
-.chipBet { display: flex; justify-content: center; align-items: flex-end; flex-wrap: wrap; gap: 9px 16px; min-height: 82px; width: 100%; padding: 13px; background: #16362b; border: 1px solid #365b47; }
-.chipPile { display: grid; justify-items: center; gap: 3px; min-width: 52px; }
+.chipBet { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 9px 16px; min-height: 82px; width: 100%; padding: 13px; background: #16362b; border: 1px solid #365b47; }
+.chipPile { display: flex; align-items: center; gap: 5px; }
 .chipPile svg { display: block; width: 56px; height: auto; }
 .chipPile strong { color: #e5f2e9; font: 600 .78rem/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
 .answerLabel { display: block; margin-bottom: 7px; color: var(--ink-2); font-size: .8rem; }
@@ -65,7 +67,7 @@
 .chipResponse { display: grid; gap: 12px; }
 .chipResponse > :first-child { width: min(100%, 460px); margin-inline: auto; }
 .checkAnswer { min-height: 46px; padding: 10px 14px; color: var(--ground); font: inherit; font-weight: 600; background: var(--ink); border: 1px solid var(--ink); cursor: pointer; }
-.page button:focus-visible, .answer:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.page button:focus-visible, .answer:focus-visible, .chipAnswerToggle input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .hint { min-height: 1.4em; margin: 9px 0 0; color: var(--ink-3); font-size: .76rem; }
 
 @media (max-width: 560px) {
