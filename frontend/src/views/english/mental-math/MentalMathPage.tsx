@@ -292,16 +292,18 @@ function ChipBet({ amount }: { amount: number }) {
     piles.set(denomination, (piles.get(denomination) ?? 0) + 1);
   }
   return (
-    <div className={styles.chipBet} role="img" aria-label="Ставка показана фишками">
+    <div className={styles.chipBet} role="list" aria-label="Фишки ставки">
       <TableDefs />
       {[...piles.entries()].map(([denomination, count]) => (
-        <ChipStack
-          key={denomination}
-          amount={denomination * count}
-          denominations={[denomination]}
-          max={count}
-          width={48}
-        />
+        <div key={denomination} className={styles.chipPile} role="listitem" aria-label={`${count} фишек`}>
+          <ChipStack
+            amount={denomination * count}
+            denominations={[denomination]}
+            max={count}
+            width={56}
+          />
+          <strong aria-hidden="true">×{count}</strong>
+        </div>
       ))}
     </div>
   );

@@ -55,8 +55,10 @@
 .problem span { padding: 0 .12em; color: var(--ink-3); font-family: var(--font-serif); font-weight: 400; }
 .chipProblem { display: grid; justify-items: center; gap: 17px; }
 .chipProblem > span { color: var(--ink); font: 500 clamp(34px, 8vw, 54px)/1.1 var(--font-mono); font-variant-numeric: tabular-nums; }
-.chipBet { display: flex; justify-content: center; align-items: flex-end; gap: 9px; min-height: 82px; width: 100%; padding: 13px; background: #16362b; border: 1px solid #365b47; }
-.chipBet svg { flex: 0 0 auto; max-width: 24%; height: auto; }
+.chipBet { display: flex; justify-content: center; align-items: flex-end; flex-wrap: wrap; gap: 9px 16px; min-height: 82px; width: 100%; padding: 13px; background: #16362b; border: 1px solid #365b47; }
+.chipPile { display: grid; justify-items: center; gap: 3px; min-width: 52px; }
+.chipPile svg { display: block; width: 56px; height: auto; }
+.chipPile strong { color: #e5f2e9; font: 600 .78rem/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
 .answerLabel { display: block; margin-bottom: 7px; color: var(--ink-2); font-size: .8rem; }
 .answer { display: block; width: 100%; min-height: 58px; padding: 10px 14px; color: var(--ink); font: 500 1.5rem/1.2 var(--font-mono); background: var(--ground); border: 1px solid var(--hair-2); font-variant-numeric: tabular-nums; }
 .answer::placeholder { color: var(--ink-3); }
