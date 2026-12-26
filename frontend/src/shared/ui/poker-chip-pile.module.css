@@ -1,0 +1,6 @@
+.chip { display: block; width: 100%; height: auto; color: #945321; }
+.chip[data-value="5"] { color: #ad263a; }
+.chip[data-value="25"] { color: #087843; }
+.chip[data-value="100"] { color: #171719; }
+.chip[data-value="500"] { color: #743993; }
+.chip[data-value="1000"] { color: #a14a0c; }

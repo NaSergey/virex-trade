@@ -15,7 +15,9 @@ export const DIFFICULTIES = {
 
 export type Mode = keyof typeof MODES;
 export type Difficulty = keyof typeof DIFFICULTIES;
+export type ChipPile = { value: number; count: number };
 type Game = 'russian' | 'ultimate';
+const MAX_CHIPS_PER_PILE = 4;
 
 type Payout = { game: Game; rate: number; weight: number };
 export type Question = { stake: number; rate: number; answer: number };
@@ -86,6 +88,16 @@ function weightedPick<T>(items: readonly T[], weights: readonly number[], rng: (
 function stakesFor(difficulty: Difficulty) {
   const { minBet, maxBet } = DIFFICULTIES[difficulty];
   return Array.from({ length: (maxBet - minBet) / 5 + 1 }, (_, index) => minBet + index * 5);
+}
+
+export function chipPilesOf(chips: readonly number[]): ChipPile[] {
+  const piles: ChipPile[] = [];
+  for (const value of chips) {
+    const last = piles[piles.length - 1];
+    if (last?.value === value && last.count < MAX_CHIPS_PER_PILE) last.count++;
+    else piles.push({ value, count: 1 });
+  }
+  return piles;
 }
 
 function samePair(attempt: Attempt, stake: number, rate: number) {

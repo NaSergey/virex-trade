@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chipsFor } from '@/widgets/card-table';
 import {
-  difficultPairs, DIFFICULTIES, focusWeight, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, rateWeight,
+  chipPilesOf, difficultPairs, DIFFICULTIES, focusWeight, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, rateWeight,
   PAYOUT_RATES, summarize, type Attempt, type Difficulty, type Mode,
 } from './model';
 
@@ -42,6 +42,16 @@ describe('mental arithmetic questions', () => {
     const task = makeQuestion('chips', 'hard');
     expect(task.rate).toBeGreaterThan(1);
     expect(chipsFor(task.stake, 20).reduce((sum, denomination) => sum + denomination, 0)).toBe(task.stake);
+  });
+
+  it('splits casino chip piles into stacks of at most four', () => {
+    expect(chipPilesOf([100, 25, 25, 25, 25, 25, 5, 5, 5, 5, 5])).toEqual([
+      { value: 100, count: 1 },
+      { value: 25, count: 4 },
+      { value: 25, count: 1 },
+      { value: 5, count: 4 },
+      { value: 5, count: 1 },
+    ]);
   });
 
   it('assigns 70% to x1.5 while keeping the other 30% from selected game tables', () => {

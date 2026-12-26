@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
-import {
-  chipsFor, ChipStack, TableDefs,
-} from '@/widgets/card-table';
+import { chipsFor } from '@/widgets/card-table';
+import { PokerChipPile } from '@/shared/ui/PokerChipPile';
 import { ProfitChips } from '../russian-poker/ProfitChips';
 import { summary as chipSummary, type Stack } from '../russian-poker/profit-chips';
 import {
-  difficultPairs, DIFFICULTIES, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, summarize,
+  chipPilesOf, difficultPairs, DIFFICULTIES, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, summarize,
   type Attempt, type Difficulty, type Mode, type Progress, type Question,
 } from './model';
 import styles from './mental-math.module.css';
@@ -289,13 +288,12 @@ function Drill({ mode, difficulty, blackjackPriority, chipAnswer, onChipAnswerCh
 }
 
 function ChipBet({ amount }: { amount: number }) {
-  const chips = chipsFor(amount, 20);
+  const stacks = chipPilesOf(chipsFor(amount, 20));
   return (
     <div className={styles.chipBet} role="list" aria-label="Фишки ставки">
-      <TableDefs />
-      {chips.map((denomination, index) => (
-        <span key={`${denomination}-${index}`} role="listitem" aria-label="Одна фишка">
-          <ChipStack amount={denomination} denominations={[denomination]} max={1} width={45} />
+      {stacks.map(({ value, count }, index) => (
+        <span key={`${value}-${index}`} className={styles.chipPile} role="listitem">
+          <PokerChipPile value={value} count={count} showValue={false} label={`${count} фишек`} />
         </span>
       ))}
     </div>
