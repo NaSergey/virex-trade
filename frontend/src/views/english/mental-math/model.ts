@@ -3,8 +3,6 @@ import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { BONUS_ROWS } from '../russian-poker/otium';
 
 export const MODES = {
-  russian: 'Русский покер',
-  ultimate: 'Ultimate Poker',
   mixed: 'Смешанная тренировка',
   chips: 'Умножение фишек',
 } as const;
@@ -147,9 +145,7 @@ export function makeQuestion(
   rng = Math.random,
   blackjackPriority = false,
 ): Question {
-  const eligible = mode === 'russian' || mode === 'ultimate'
-    ? PAYOUT_RATES[mode]
-    : payouts.filter(row => row.rate > 1);
+  const eligible = payouts.filter(row => row.rate > 1);
   const modeHistory = history.filter(attempt => attempt.mode === mode && attempt.difficulty === difficulty);
   const recentlySeen = new Set(modeHistory.slice(-8).map(attempt => `${attempt.stake}:${attempt.rate}`));
   const rates = blackjackPriority

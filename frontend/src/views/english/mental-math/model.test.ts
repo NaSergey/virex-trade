@@ -6,8 +6,8 @@ import {
 } from './model';
 
 describe('mental arithmetic questions', () => {
-  it('offers four exercise modes and three stake levels', () => {
-    expect(Object.keys(MODES)).toEqual(['russian', 'ultimate', 'mixed', 'chips']);
+  it('offers mixed multiplication and chip multiplication with three stake levels', () => {
+    expect(Object.keys(MODES)).toEqual(['mixed', 'chips']);
     expect(DIFFICULTIES).toMatchObject({
       easy: { minBet: 10, maxBet: 100 },
       medium: { minBet: 50, maxBet: 200 },
@@ -33,11 +33,7 @@ describe('mental arithmetic questions', () => {
         expect(question.stake % 5).toBe(0);
         expect(question.rate).toBeGreaterThan(1);
         expect(question.answer).toBe(Math.round(question.stake * question.rate * 100) / 100);
-        if (mode === 'russian') expect(PAYOUT_RATES.russian.some(row => row.rate === question.rate)).toBe(true);
-        if (mode === 'ultimate') expect(PAYOUT_RATES.ultimate.some(row => row.rate === question.rate)).toBe(true);
-        if (mode === 'mixed' || mode === 'chips') {
-          expect([...PAYOUT_RATES.russian, ...PAYOUT_RATES.ultimate].some(row => row.rate === question.rate)).toBe(true);
-        }
+        expect([...PAYOUT_RATES.russian, ...PAYOUT_RATES.ultimate].some(row => row.rate === question.rate)).toBe(true);
       }
     }
   });
@@ -108,12 +104,12 @@ describe('mental arithmetic questions', () => {
   });
 
   it('does not repeat the same stake and multiplier within eight solved examples', () => {
-    const first = makeQuestion('russian', 'easy', [], () => 0);
+    const first = makeQuestion('mixed', 'easy', [], () => 0);
     const history = Array.from({ length: 8 }, (_, index): Attempt => ({
-      date: index, mode: 'russian', difficulty: 'easy', stake: first.stake,
+      date: index, mode: 'mixed', difficulty: 'easy', stake: first.stake,
       rate: first.rate, seconds: 2, mistakes: index === 0 ? 1 : 0,
     }));
-    const next = makeQuestion('russian', 'easy', history, () => 0);
+    const next = makeQuestion('mixed', 'easy', history, () => 0);
     expect(`${next.stake}:${next.rate}`).not.toBe(`${first.stake}:${first.rate}`);
   });
 
@@ -142,10 +138,10 @@ describe('mental arithmetic questions', () => {
     };
     let seen = 0;
     for (let index = 0; index < 300; index++) {
-      const question = makeQuestion('russian', 'easy', history, rng);
+      const question = makeQuestion('mixed', 'easy', history, rng);
       if (question.stake === target.stake && question.rate === target.rate) seen++;
       history.push({
-        date: index + 5, mode: 'russian', difficulty: 'easy',
+        date: index + 5, mode: 'mixed', difficulty: 'easy',
         stake: question.stake, rate: question.rate, seconds: 2,
         mistakes: question.stake === target.stake && question.rate === target.rate ? 1 : 0,
       });
@@ -168,8 +164,8 @@ describe('answers and analytics', () => {
 
   it('summarizes correct solutions, accuracy, errors and time', () => {
     const attempts: Attempt[] = [
-      { date: 1, mode: 'russian', difficulty: 'easy', stake: 20, rate: 3, seconds: 3, mistakes: 0 },
-      { date: 2, mode: 'russian', difficulty: 'easy', stake: 30, rate: 4, seconds: 5, mistakes: 2 },
+      { date: 1, mode: 'mixed', difficulty: 'easy', stake: 20, rate: 3, seconds: 3, mistakes: 0 },
+      { date: 2, mode: 'mixed', difficulty: 'easy', stake: 30, rate: 4, seconds: 5, mistakes: 2 },
     ];
     expect(summarize(attempts)).toEqual({
       total: 2, mistakes: 2, accuracy: 50, average: 4, fastest: 3,
@@ -184,12 +180,13 @@ describe('answers and analytics', () => {
       attempts: [
         { date: 10, mode: 'mixed', difficulty: 'hard', stake: 125, rate: 10, seconds: 4, mistakes: 2 },
         { date: 11, mode: 'exam', seconds: 3, correct: false },
-        { date: 12, mode: 'russian', seconds: 'fast', mistakes: 0 },
+        { date: 12, mode: 'ultimate', difficulty: 'medium', stake: 30, rate: 3, seconds: 2, mistakes: 0 },
       ],
     }))).toEqual({
       attempts: [
         { date: 10, mode: 'mixed', difficulty: 'hard', stake: 125, rate: 10, seconds: 4, mistakes: 2 },
         { date: 11, mode: 'mixed', difficulty: 'easy', stake: 0, rate: 0, seconds: 3, mistakes: 1 },
+        { date: 12, mode: 'mixed', difficulty: 'medium', stake: 30, rate: 3, seconds: 2, mistakes: 0 },
       ],
     });
     expect(loadProgress('{')).toEqual({ attempts: [] });

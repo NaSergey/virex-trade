@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import {
-  chipsFor, ChipStack, TableDefs, type Denom,
+  chipsFor, ChipStack, TableDefs,
 } from '@/widgets/card-table';
 import { ProfitChips } from '../russian-poker/ProfitChips';
 import { summary as chipSummary, type Stack } from '../russian-poker/profit-chips';
@@ -289,23 +289,14 @@ function Drill({ mode, difficulty, blackjackPriority, chipAnswer, onChipAnswerCh
 }
 
 function ChipBet({ amount }: { amount: number }) {
-  const piles = new Map<Denom, number>();
-  for (const denomination of chipsFor(amount, 20)) {
-    piles.set(denomination, (piles.get(denomination) ?? 0) + 1);
-  }
+  const chips = chipsFor(amount, 20);
   return (
     <div className={styles.chipBet} role="list" aria-label="Фишки ставки">
       <TableDefs />
-      {[...piles.entries()].map(([denomination, count]) => (
-        <div key={denomination} className={styles.chipPile} role="listitem" aria-label={`${count} фишек`}>
-          <ChipStack
-            amount={denomination * count}
-            denominations={[denomination]}
-            max={count}
-            width={56}
-          />
-          <strong aria-hidden="true">× {count}</strong>
-        </div>
+      {chips.map((denomination, index) => (
+        <span key={`${denomination}-${index}`} role="listitem" aria-label="Одна фишка">
+          <ChipStack amount={denomination} denominations={[denomination]} max={1} width={45} />
+        </span>
       ))}
     </div>
   );
