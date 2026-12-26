@@ -6,6 +6,7 @@ export const MODES = {
   russian: 'Русский покер',
   ultimate: 'Ultimate Poker',
   mixed: 'Смешанная тренировка',
+  chips: 'Умножение фишек',
 } as const;
 
 export const DIFFICULTIES = {
@@ -144,11 +145,21 @@ export function makeQuestion(
   difficulty: Difficulty,
   history: readonly Attempt[] = [],
   rng = Math.random,
+  blackjackPriority = false,
 ): Question {
-  const eligible = mode === 'mixed' ? payouts.filter(row => row.rate > 1) : PAYOUT_RATES[mode];
+  const eligible = mode === 'russian' || mode === 'ultimate'
+    ? PAYOUT_RATES[mode]
+    : payouts.filter(row => row.rate > 1);
   const modeHistory = history.filter(attempt => attempt.mode === mode && attempt.difficulty === difficulty);
   const recentlySeen = new Set(modeHistory.slice(-8).map(attempt => `${attempt.stake}:${attempt.rate}`));
-  const candidates = eligible.flatMap(payout => stakesFor(difficulty).map(stake => ({ payout, stake })));
+  const rates = blackjackPriority
+    ? eligible.filter(payout => payout.rate !== 1.5)
+    : eligible;
+  const targetRate = blackjackPriority && rng() < 0.7 ? 1.5 : null;
+  const candidateRates = targetRate === 1.5
+    ? [{ game: 'ultimate' as const, rate: 1.5, weight: 1 }]
+    : rates;
+  const candidates = candidateRates.flatMap(payout => stakesFor(difficulty).map(stake => ({ payout, stake })));
   const fresh = candidates.filter(({ payout, stake }) => !recentlySeen.has(`${stake}:${payout.rate}`));
   const pool = fresh.length ? fresh : candidates;
   const focusWeights = pool.map(({ payout, stake }) => focusWeight(stake, payout.rate, modeHistory));

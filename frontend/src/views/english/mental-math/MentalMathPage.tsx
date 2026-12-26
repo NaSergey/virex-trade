@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import {
+  chipsFor, ChipStack, TableDefs, type Denom,
+} from '@/widgets/card-table';
+import { ProfitChips } from '../russian-poker/ProfitChips';
+import { summary as chipSummary, type Stack } from '../russian-poker/profit-chips';
+import {
   difficultPairs, DIFFICULTIES, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, summarize,
   type Attempt, type Difficulty, type Mode, type Progress, type Question,
 } from './model';
@@ -16,6 +21,8 @@ const format = (value: number, maximumFractionDigits = 1) =>
 export function MentalMathPage() {
   const [mode, setMode] = useState<Mode>('mixed');
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
+  const [blackjackPriority, setBlackjackPriority] = useState(false);
+  const [chipAnswer, setChipAnswer] = useState(false);
   const [progress, setProgress] = useState(EMPTY_PROGRESS);
   const [active, setActive] = useState(false);
   const [storageWarning, setStorageWarning] = useState(false);
@@ -75,13 +82,27 @@ export function MentalMathPage() {
                 {(Object.keys(DIFFICULTIES) as Difficulty[]).map(id => {
                   const item = DIFFICULTIES[id];
                   return (
-                    <button key={id} className={styles.option} aria-pressed={difficulty === id} onClick={() => setDifficulty(id)}>
+                    <label key={id} className={styles.option}>
                       <span>{item.title}<small>{item.minBet}–{item.maxBet}</small></span>
-                      {difficulty === id && <Check size={16} aria-hidden="true" />}
-                    </button>
+                      <input type="checkbox" checked={difficulty === id} onChange={event => {
+                        if (event.target.checked) setDifficulty(id);
+                      }} />
+                    </label>
                   );
                 })}
               </div>
+            </div>
+            <div className={styles.trainingOptions}>
+              <label>
+                <input type="checkbox" checked={blackjackPriority} onChange={event => setBlackjackPriority(event.target.checked)} />
+                <span>Блэкджек · 70% заданий с коэффициентом ×1,5</span>
+              </label>
+              {mode === 'chips' && (
+                <label>
+                  <input type="checkbox" checked={chipAnswer} onChange={event => setChipAnswer(event.target.checked)} />
+                  <span>Отвечать фишками</span>
+                </label>
+              )}
             </div>
           </section>
 
@@ -122,6 +143,8 @@ export function MentalMathPage() {
           key={`${mode}:${difficulty}`}
           mode={mode}
           difficulty={difficulty}
+          blackjackPriority={blackjackPriority}
+          chipAnswer={chipAnswer}
           history={progress.attempts}
           solved={stats.total}
           onRecord={record}
@@ -136,16 +159,19 @@ function Metric({ label, value }: { label: string; value: string }) {
   return <div className={styles.metric}><small>{label}</small><strong>{value}</strong></div>;
 }
 
-function Drill({ mode, difficulty, history, solved, onRecord, onExit }: {
+function Drill({ mode, difficulty, blackjackPriority, chipAnswer, history, solved, onRecord, onExit }: {
   mode: Mode;
   difficulty: Difficulty;
+  blackjackPriority: boolean;
+  chipAnswer: boolean;
   history: Attempt[];
   solved: number;
   onRecord: (attempt: Attempt) => void;
   onExit: () => void;
 }) {
-  const [question, setQuestion] = useState<Question>(() => makeQuestion(mode, difficulty, history));
+  const [question, setQuestion] = useState<Question>(() => makeQuestion(mode, difficulty, history, Math.random, blackjackPriority));
   const [answer, setAnswer] = useState('');
+  const [chipStack, setChipStack] = useState<Stack>({});
   const [notice, setNotice] = useState('');
   const [questionNo, setQuestionNo] = useState(solved + 1);
   const questionRef = useRef(question);
@@ -158,8 +184,8 @@ function Drill({ mode, difficulty, history, solved, onRecord, onExit }: {
     startAt.current = performance.now();
   }, []);
 
-  function acceptAnswer(raw: string) {
-    if (!isCorrectAnswer(raw, questionRef.current.answer)) return;
+  function acceptAnswer(value: number) {
+    if (Math.abs(value - questionRef.current.answer) >= 0.005) return;
     const seconds = Math.max(0, (performance.now() - startAt.current) / 1000);
     const attempt: Attempt = {
       date: Date.now(), mode, difficulty, stake: questionRef.current.stake, rate: questionRef.current.rate,
@@ -167,12 +193,13 @@ function Drill({ mode, difficulty, history, solved, onRecord, onExit }: {
     };
     attemptsRef.current = [...attemptsRef.current, attempt].slice(-5000);
     onRecord(attempt);
-    const next = makeQuestion(mode, difficulty, attemptsRef.current);
+    const next = makeQuestion(mode, difficulty, attemptsRef.current, Math.random, blackjackPriority);
     questionRef.current = next;
     startAt.current = performance.now();
     mistakes.current = 0;
     answerRef.current = '';
     setQuestion(next);
+    setChipStack({});
     setAnswer('');
     setQuestionNo(value => value + 1);
     setNotice('');
@@ -182,13 +209,26 @@ function Drill({ mode, difficulty, history, solved, onRecord, onExit }: {
     answerRef.current = raw;
     setAnswer(raw);
     setNotice('');
-    if (parseAnswer(raw) !== null) acceptAnswer(raw);
+    const parsed = parseAnswer(raw);
+    if (parsed !== null) acceptAnswer(parsed);
   }
 
   function submitAnswer() {
+    if (mode === 'chips' && chipAnswer) {
+      const total = chipSummary(chipStack).dollars;
+      if (Math.abs(total - questionRef.current.answer) < 0.005) {
+        acceptAnswer(total);
+        return;
+      }
+      mistakes.current += 1;
+      setChipStack({});
+      setNotice('Не совпало — попробуй ещё раз.');
+      return;
+    }
     if (!answerRef.current.trim()) return;
-    if (isCorrectAnswer(answerRef.current, questionRef.current.answer)) {
-      acceptAnswer(answerRef.current);
+    const parsed = parseAnswer(answerRef.current);
+    if (parsed !== null && isCorrectAnswer(answerRef.current, questionRef.current.answer)) {
+      acceptAnswer(parsed);
       return;
     }
     mistakes.current += 1;
@@ -204,26 +244,65 @@ function Drill({ mode, difficulty, history, solved, onRecord, onExit }: {
         <span>{MODES[mode]} · {DIFFICULTIES[difficulty].title} · {questionNo}</span>
       </div>
       <div className={styles.problem}>
-        <p>{format(question.stake, 0)} <span>×</span> {format(question.rate, 2)}</p>
+        {mode === 'chips' ? (
+          <div className={styles.chipProblem}>
+            <ChipBet amount={question.stake} />
+            <span>× {format(question.rate, 2)}</span>
+          </div>
+        ) : (
+          <p>{format(question.stake, 0)} <span>×</span> {format(question.rate, 2)}</p>
+        )}
       </div>
-      <label className={styles.answerLabel} htmlFor="mental-math-answer">Ответ</label>
-      <input
-        id="mental-math-answer"
-        className={styles.answer}
-        autoFocus
-        inputMode="decimal"
-        autoComplete="off"
-        placeholder="0"
-        value={answer}
-        onChange={event => changeAnswer(event.target.value)}
-        onKeyDown={event => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            submitAnswer();
-          }
-        }}
-      />
-      <p className={styles.hint} aria-live="polite">{notice || 'Верный ответ — следующий пример сразу. Enter фиксирует ошибку.'}</p>
+      {mode === 'chips' && chipAnswer ? (
+        <div className={styles.chipResponse}>
+          <ProfitChips locale="ru" stack={chipStack} onChange={setChipStack} showTotal={false} />
+          <button type="button" className={styles.checkAnswer} onClick={submitAnswer}>Проверить фишки</button>
+        </div>
+      ) : (
+        <>
+          <label className={styles.answerLabel} htmlFor="mental-math-answer">Ответ</label>
+          <input
+            id="mental-math-answer"
+            className={styles.answer}
+            autoFocus
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="0"
+            value={answer}
+            onChange={event => changeAnswer(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                submitAnswer();
+              }
+            }}
+          />
+        </>
+      )}
+      <p className={styles.hint} aria-live="polite">{notice || (mode === 'chips' && chipAnswer
+        ? 'Собери сумму выплаты фишками и проверь.'
+        : 'Верный ответ — следующий пример сразу. Enter фиксирует ошибку.')}</p>
     </section>
+  );
+}
+
+function ChipBet({ amount }: { amount: number }) {
+  const piles = new Map<Denom, number>();
+  for (const denomination of chipsFor(amount, 20)) {
+    piles.set(denomination, (piles.get(denomination) ?? 0) + 1);
+  }
+  return (
+    <div className={styles.chipBet} role="img" aria-label="Ставка показана фишками">
+      <TableDefs />
+      {[...piles.entries()].map(([denomination, count]) => (
+        <ChipStack
+          key={denomination}
+          amount={denomination * count}
+          denominations={[denomination]}
+          max={count}
+          width={48}
+        />
+      ))}
+    </div>
   );
 }

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { chipsFor } from '@/widgets/card-table';
 import {
   difficultPairs, DIFFICULTIES, focusWeight, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, rateWeight,
   PAYOUT_RATES, summarize, type Attempt, type Difficulty, type Mode,
 } from './model';
 
 describe('mental arithmetic questions', () => {
-  it('offers three game modes and three stake levels', () => {
-    expect(Object.keys(MODES)).toEqual(['russian', 'ultimate', 'mixed']);
+  it('offers four exercise modes and three stake levels', () => {
+    expect(Object.keys(MODES)).toEqual(['russian', 'ultimate', 'mixed', 'chips']);
     expect(DIFFICULTIES).toMatchObject({
       easy: { minBet: 10, maxBet: 100 },
       medium: { minBet: 50, maxBet: 200 },
@@ -34,11 +35,38 @@ describe('mental arithmetic questions', () => {
         expect(question.answer).toBe(Math.round(question.stake * question.rate * 100) / 100);
         if (mode === 'russian') expect(PAYOUT_RATES.russian.some(row => row.rate === question.rate)).toBe(true);
         if (mode === 'ultimate') expect(PAYOUT_RATES.ultimate.some(row => row.rate === question.rate)).toBe(true);
-        if (mode === 'mixed') {
+        if (mode === 'mixed' || mode === 'chips') {
           expect([...PAYOUT_RATES.russian, ...PAYOUT_RATES.ultimate].some(row => row.rate === question.rate)).toBe(true);
         }
       }
     }
+  });
+
+  it('uses the standard mixed payout set for chip exercises and can show stake as poker chips', () => {
+    const task = makeQuestion('chips', 'hard');
+    expect(task.rate).toBeGreaterThan(1);
+    expect(chipsFor(task.stake, 20).reduce((sum, denomination) => sum + denomination, 0)).toBe(task.stake);
+  });
+
+  it('assigns 70% to x1.5 while keeping the other 30% from selected game tables', () => {
+    let draw = 0;
+    let firstDraw = true;
+    const rng = () => {
+      if (firstDraw) {
+        firstDraw = false;
+        return draw++ / 1000;
+      }
+      firstDraw = true;
+      return 0;
+    };
+    let x15 = 0;
+    const total = 1000;
+    for (let index = 0; index < total; index++) {
+      const task = makeQuestion('mixed', 'easy', [], rng, true);
+      if (task.rate === 1.5) x15++;
+      else expect([...PAYOUT_RATES.russian, ...PAYOUT_RATES.ultimate].some(row => row.rate === task.rate)).toBe(true);
+    }
+    expect(x15).toBe(700);
   });
 
   it('raises the weight of errors and slower answers, then lowers it after progress', () => {
