@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { chipsFor } from '@/widgets/card-table';
+import { chipPilesOf } from '@/shared/ui/PokerChipPile';
 import {
-  chipPilesOf, difficultPairs, DIFFICULTIES, focusWeight, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, rateWeight,
+  difficultPairs, DIFFICULTIES, focusWeight, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, rateWeight,
   PAYOUT_RATES, summarize, type Attempt, type Difficulty, type Mode,
 } from './model';
 

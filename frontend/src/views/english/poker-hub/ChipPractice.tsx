@@ -7,7 +7,7 @@ import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { deal, levels, nextTask, readAttempts, type Level } from './chip-training';
 import { ProfitChips } from '../russian-poker/ProfitChips';
 import { summary, values, type Stack } from '../russian-poker/profit-chips';
-import { PokerChipPile } from '@/shared/ui/PokerChipPile';
+import { PokerChipPile, chipPilesFor } from '@/shared/ui/PokerChipPile';
 import s from './chips.module.css';
 
 type Props={storageKey:string; level:Level; onLevel:(level:Level)=>void};
@@ -148,7 +148,16 @@ function Payout({storageKey,level,onLevel}:Props) {
   }
   return <section className={s.practice+' '+s.payout}>
     <div className={s.score}>
-      <h1>{stake} × {rate}</h1>
+      <div className={s.chipTask} aria-label={`Ставка ${stake}, коэффициент ${rate}`}>
+        <div className={s.stakeChips}>
+          {chipPilesFor(stake).map(({value,count},index)=>(
+            <span className={s.stakePile} key={`${value}-${index}`}>
+              <PokerChipPile value={value} count={count} showValue={false} label={`${count} фишек номиналом ${value}`}/>
+            </span>
+          ))}
+        </div>
+        <strong>× {rate}</strong>
+      </div>
       <LevelSelect level={level} onLevel={onLevel}/>
       <div className={s.total}>
         <label>

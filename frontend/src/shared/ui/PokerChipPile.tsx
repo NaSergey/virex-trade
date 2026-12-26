@@ -1,4 +1,22 @@
 import styles from './poker-chip-pile.module.css';
+import { chipsFor, type Denom } from '@/widgets/card-table';
+
+export type ChipPile = { value: Denom; count: number };
+
+export function chipPilesOf(chips: readonly number[], maxPerPile = 4): ChipPile[] {
+  const piles: ChipPile[] = [];
+  for (const chip of chips) {
+    const value = chip as Denom;
+    const last = piles[piles.length - 1];
+    if (last?.value === value && last.count < maxPerPile) last.count++;
+    else piles.push({ value, count: 1 });
+  }
+  return piles;
+}
+
+export function chipPilesFor(amount: number, maxChips = 20, maxPerPile = 4): ChipPile[] {
+  return chipPilesOf(chipsFor(amount, maxChips), maxPerPile);
+}
 
 export function PokerChipPile({
   value,

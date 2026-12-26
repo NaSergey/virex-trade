@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
-import { chipsFor } from '@/widgets/card-table';
-import { PokerChipPile } from '@/shared/ui/PokerChipPile';
+import { PokerChipPile, chipPilesFor } from '@/shared/ui/PokerChipPile';
 import { ProfitChips } from '../russian-poker/ProfitChips';
 import { summary as chipSummary, type Stack } from '../russian-poker/profit-chips';
 import {
-  chipPilesOf, difficultPairs, DIFFICULTIES, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, summarize,
+  difficultPairs, DIFFICULTIES, isCorrectAnswer, loadProgress, makeQuestion, MODES, parseAnswer, summarize,
   type Attempt, type Difficulty, type Mode, type Progress, type Question,
 } from './model';
 import styles from './mental-math.module.css';
@@ -288,7 +287,7 @@ function Drill({ mode, difficulty, blackjackPriority, chipAnswer, onChipAnswerCh
 }
 
 function ChipBet({ amount }: { amount: number }) {
-  const stacks = chipPilesOf(chipsFor(amount, 20));
+  const stacks = chipPilesFor(amount);
   return (
     <div className={styles.chipBet} role="list" aria-label="Фишки ставки">
       {stacks.map(({ value, count }, index) => (

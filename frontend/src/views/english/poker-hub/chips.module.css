@@ -51,6 +51,10 @@
   .payout p { font-size:14px; line-height:1.25; }
 }
 .score { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.chipTask { display:flex; align-items:center; gap:8px; min-width:0; }
+.stakeChips { display:flex; align-items:flex-end; gap:3px; min-width:0; }
+.stakePile { display:block; width:clamp(28px,4.6vw,42px); }
+.chipTask strong { flex:none; font:600 clamp(24px,5vw,38px)/1 var(--font-serif); font-variant-numeric:tabular-nums; }
 .payout > *, .pad, .pad * { min-width:0; box-sizing:border-box; }
 .payout .pad { width:100%; max-width:460px; container-type:inline-size; }
 .pad div,.pad button,.pad span { grid-auto-columns:minmax(0,1fr); max-width:100%; }
