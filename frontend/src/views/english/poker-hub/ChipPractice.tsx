@@ -147,38 +147,43 @@ function Payout({storageKey,level,onLevel}:Props) {
     setChecked(false);
   }
   return <section className={s.practice+' '+s.payout}>
-    <div className={s.score}>
-      <div className={s.chipTask} aria-label={`Ставка ${stake}, коэффициент ${rate}`}>
-        <div className={s.stakeChips}>
-          {chipPilesFor(stake).map(({value,count},index)=>(
-            <span className={s.stakePile} key={`${value}-${index}`}>
-              <PokerChipPile value={value} count={count} showValue={false} label={`${count} фишек номиналом ${value}`}/>
-            </span>
-          ))}
-        </div>
-        <strong>× {rate}</strong>
-      </div>
+    <div className={s.payoutScore}>
+      <span>Выплата фишками</span>
       <LevelSelect level={level} onLevel={onLevel}/>
-      <div className={s.total}>
-        <label>
-          <input type="checkbox" checked={hideTotal} onChange={e=>toggleTotal(e.target.checked)}/>
-          Скрыть сумму
-        </label>
-        {!hideTotal && <output aria-label="Выложено" aria-live="polite">${given.toLocaleString('en-US')}</output>}
-      </div>
     </div>
 
-    <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
-      <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
-    </fieldset>
+    <div className={s.chipTask} aria-label={`Ставка фишками, коэффициент ${rate}`}>
+      <div className={s.stakeChips}>
+        {chipPilesFor(stake).map(({value,count},index)=>(
+          <span className={s.stakePile} key={`${value}-${index}`}>
+            <PokerChipPile value={value} count={count} showValue={false} label={`${count} фишек номиналом ${value}`}/>
+          </span>
+        ))}
+      </div>
+      <strong>× {rate}</strong>
+    </div>
+
     {checked && <div role="status" className={s.result}>
       <p>✗ Выложено {given}. {given<total?'Не хватает ':'Переплата '}{Math.abs(total-given)}. {stake} × {rate} = {total}</p>
     </div>}
     {!!count && <Table stacks={stacks}/>}
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
     {stats.panel}
-    <TrainingActions>
-      <button className={action.primary} type="button" disabled={!checked && !count} onClick={submit}>{checked?'Следующее задание':'Проверить'}</button>
-    </TrainingActions>
+
+    <div className={s.payoutDock}>
+      <div className={s.payoutDockHead}>
+        <label className={s.hideTotal}>
+          <input type="checkbox" checked={hideTotal} onChange={e=>toggleTotal(e.target.checked)}/>
+          Скрыть сумму
+        </label>
+        {!hideTotal && <output aria-label="Выложено" aria-live="polite">${given.toLocaleString('en-US')}</output>}
+      </div>
+      <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
+        <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
+      </fieldset>
+      <button className={action.primary+' '+s.payoutCheck} type="button" disabled={!checked && !count} onClick={submit}>
+        {checked?'Следующее задание':'Проверить'}
+      </button>
+    </div>
   </section>;
 }

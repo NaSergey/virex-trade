@@ -31,19 +31,8 @@
 .total input:checked { background:#91d4ae; border-color:#91d4ae; }
 .total input:checked::after { content:'✓'; color:#092a20; font:bold 13px/1 sans-serif; }
 .total input:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
-.payout { gap:8px; width:100%; min-width:0; max-width:900px; margin-inline:auto; }
+.payout { gap:8px; width:100%; min-width:0; max-width:900px; margin-inline:auto; padding-bottom:190px; }
 .payout h1,.payout p { margin:0; }
-.payout .felt {
-  --table-height:clamp(108px,18svh,142px);
-  box-sizing:border-box; height:var(--table-height); min-height:0;
-  display:grid; align-items:end; justify-items:center;
-  padding:5px 6px; gap:3px;
-  min-width:0;
-}
-.payout .pile { width:min(100%,66px,calc((var(--table-height) - 12px) * .65)); min-width:0; text-align:center; }
-.payout .pile:has(b) { width:min(100%,60px,calc((var(--table-height) - 32px) * .65)); }
-.payout .pile b { display:block; font:600 12px/18px system-ui; }
-.payout .felt > span { align-self:center; text-align:center; font-size:14px; }
 .payout > button,.payout .result { width:min(100%,460px); margin-inline:auto; }
 @media(max-height:720px) {
   .payout { gap:5px; }
@@ -51,10 +40,21 @@
   .payout p { font-size:14px; line-height:1.25; }
 }
 .score { display:flex; align-items:center; justify-content:space-between; gap:4px; }
-.chipTask { display:flex; align-items:center; gap:8px; min-width:0; }
-.stakeChips { display:flex; align-items:flex-end; gap:3px; min-width:0; }
-.stakePile { display:block; width:clamp(28px,4.6vw,42px); }
-.chipTask strong { flex:none; font:600 clamp(24px,5vw,38px)/1 var(--font-serif); font-variant-numeric:tabular-nums; }
+.payoutScore { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; }
+.payoutScore > span { color:var(--ink-2); font-size:.78rem; }
+.chipTask { display:flex; justify-content:center; align-items:center; gap:18px; min-height:clamp(150px,24svh,220px); width:100%; padding:18px 20px; background:#16362b; border:1px solid #365b47; }
+.stakeChips { display:flex; align-items:flex-end; justify-content:center; flex-wrap:wrap; gap:6px; max-width:calc(100% - 90px); }
+.stakePile { display:block; width:clamp(48px,7.5vw,78px); }
+.chipTask strong { flex:none; color:#f0f7f2; font:600 clamp(38px,7vw,64px)/1 var(--font-serif); font-variant-numeric:tabular-nums; }
+.payoutDock { position:fixed; z-index:40; left:0; right:0; bottom:calc(var(--tab-h,0px) + env(safe-area-inset-bottom)); display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:8px; align-items:end; max-height:220px; padding:8px max(10px,calc((100vw - 900px)/2)) 10px; background:var(--ground); border-top:1px solid var(--hair); box-shadow:0 -8px 24px #0002; }
+.payoutDockHead { position:absolute; right:max(168px,calc((100vw - 900px)/2)); top:8px; display:flex; align-items:center; gap:8px; color:var(--ink-2); font-size:.75rem; }
+.payoutDockHead output { font:600 1rem/1 var(--font-mono); color:var(--ink); }
+.hideTotal { display:flex; align-items:center; gap:5px; cursor:pointer; }
+.hideTotal input { appearance:none; display:grid; place-items:center; width:16px; height:16px; margin:0; background:var(--ground); border:1px solid var(--hair-2); cursor:pointer; }
+.hideTotal input:checked { background:var(--ink); border-color:var(--ink); }
+.hideTotal input:checked::after { content:'✓'; color:var(--ground); font-size:11px; }
+.payoutDock .pad { width:100%; max-width:none; }
+.payoutCheck { align-self:end; min-height:46px; padding:10px 12px; }
 .payout > *, .pad, .pad * { min-width:0; box-sizing:border-box; }
 .payout .pad { width:100%; max-width:460px; container-type:inline-size; }
 .pad div,.pad button,.pad span { grid-auto-columns:minmax(0,1fr); max-width:100%; }
@@ -66,7 +66,14 @@
   .caption { display:none; }
   .payout { gap:6px; padding-bottom:8px; }
   .score h1 { font-size:clamp(21px,6vw,28px); }
-  .payout .felt { --table-height:clamp(74px,14svh,114px); }
+  .chipTask { min-height:clamp(120px,22svh,180px); padding:12px 10px; gap:10px; }
+  .stakePile { width:clamp(42px,12vw,58px); }
+  .chipTask strong { font-size:clamp(34px,10vw,48px); }
+  .payoutDock { grid-template-columns:1fr; gap:5px; max-height:240px; padding:6px 8px 8px; }
+  .payoutDockHead { position:static; justify-self:end; grid-row:1; }
+  .payoutDock .pad { grid-row:2; }
+  .payoutCheck { grid-row:3; width:100%; min-height:44px; }
+  .payout { padding-bottom:250px; }
   .payout .result { padding:4px; font-size:13px; }
 }
 .practice:not(.payout) .felt { gap:12px 6px; padding:16px 6px; }
