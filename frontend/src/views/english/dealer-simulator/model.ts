@@ -1,102 +1,42 @@
-import DealerRules from '../dealer/practice/rules.js';
-import { bonusProfit } from '../russian-poker/otium';
-import type { HandId as RussianHand } from '../russian-poker/model';
-import type { HandId as UltimateHand } from '../poker-dealer/model';
+export type Game = 'russian' | 'ultimate';
+export type PlayerAction = 'add' | 'exchange' | null;
 
-export type Outcome = 'win' | 'tie' | 'lose';
-export type PayoutLine = {
-  name: string;
-  stake: number;
-  profit: number;
-  returned: number;
-  total: number;
-};
-export type Payout = {
-  lines: PayoutLine[];
-  totalStake: number;
-  totalReturn: number;
-  net: number;
+export type PlayerRound = {
+  id: number;
+  ante: string;
+  sideBet: string;
+  cards: string[];
+  action: PlayerAction;
+  actionCount: number;
+  hand: string;
+  multiplier: string;
+  winnings: string;
+  bonusWin: string;
 };
 
-const handKey = (hand: string) => hand === 'fullHouse' ? 'full' : hand;
+export type Round = {
+  deck: string[];
+  players: PlayerRound[];
+  community: string[];
+  dealt: boolean;
+};
 
-function payout(lines: PayoutLine[], totalStake: number): Payout {
-  const totalReturn = lines.reduce((sum, line) => sum + line.total, 0);
-  return { lines, totalStake, totalReturn, net: totalReturn - totalStake };
-}
+const ANTES = [10, 15, 20, 25, 50, 75, 100];
+const SIDE_BETS = [5, 10, 15, 20, 25, 50];
 
-export function russianPayout(input: {
-  ante: number;
-  bonus: number;
-  hand: RussianHand;
-  dealerHand: RussianHand;
-  outcome: Outcome;
-  request: 'stand' | 'exchange' | 'sixth';
-  folded: boolean;
-}): Payout {
-  const { ante, bonus, hand, dealerHand, outcome, request, folded } = input;
-  const bet = folded ? 0 : ante * 2;
-  const lines = DealerRules.settle('russian', {
-    ante,
-    bet,
-    play: 0,
-    side: 0,
-    hand: handKey(hand),
-    result: folded ? 'lose' : outcome,
-    qualifies: folded || dealerHand !== 'noGame',
-    odds: '',
-  }) as PayoutLine[];
-  const bonusWin = request === 'exchange' || !bonus
-    ? 0
-    : bonusProfit(hand, bonus, request === 'sixth' ? '30' : '100');
-  if (bonus) {
-    lines.push({
-      name: 'Bonus',
-      stake: bonus,
-      profit: bonusWin,
-      returned: bonusWin ? bonus : 0,
-      total: bonusWin ? bonus + bonusWin : 0,
-    });
+export const deckOf = () =>
+  [...'23456789TJQKA'].flatMap(rank => [...'shdc'].map(suit => rank + suit));
+
+function shuffle<T>(items: T[], random: () => number): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
   }
-  if (request === 'exchange') {
-    lines.push({ name: 'Обмен карт', stake: ante, profit: 0, returned: 0, total: 0 });
-  }
-  return payout(lines, ante + bet + bonus + (request === 'exchange' ? ante : 0));
+  return items;
 }
-
-export function ultimatePayout(input: {
-  ante: number;
-  trips: number;
-  playMultiplier: 0 | 1 | 2 | 3 | 4;
-  hand: UltimateHand;
-  dealerHand: UltimateHand;
-  outcome: Outcome;
-  folded: boolean;
-}): Payout {
-  const { ante, trips, playMultiplier, hand, dealerHand, outcome, folded } = input;
-  const play = ante * playMultiplier;
-  const lines = DealerRules.settle('texas', {
-    ante,
-    bet: 0,
-    play,
-    side: trips,
-    hand: handKey(hand),
-    result: folded ? 'lose' : outcome,
-    qualifies: folded || dealerHand !== 'high',
-    odds: '',
-  }) as PayoutLine[];
-  return payout(lines, ante * 2 + play + trips);
-}
-
-export const deckOf = () => [...'23456789TJQKA'].flatMap(rank => [...'shdc'].map(suit => rank + suit));
 
 export function shuffledDeck(random = Math.random): string[] {
-  const deck = deckOf();
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
+  return shuffle(deckOf(), random);
 }
 
 export function dealFrom(deck: string[], count: number): { cards: string[]; deck: string[] } {
@@ -104,4 +44,87 @@ export function dealFrom(deck: string[], count: number): { cards: string[]; deck
     throw new Error('Недостаточно карт в колоде.');
   }
   return { cards: deck.slice(0, count), deck: deck.slice(count) };
+}
+
+export function newRound(random = Math.random): Round {
+  const antes = shuffle([...ANTES], random).slice(0, 3);
+  const sideBets = shuffle([...SIDE_BETS], random).slice(0, 3);
+  return {
+    deck: shuffledDeck(random),
+    dealt: false,
+    community: [],
+    players: antes.map((ante, index) => ({
+      id: index + 1,
+      ante: String(ante),
+      sideBet: String(sideBets[index]),
+      cards: [],
+      action: null,
+      actionCount: 0,
+      hand: '',
+      multiplier: '',
+      winnings: '',
+      bonusWin: '',
+    })),
+  };
+}
+
+export function dealRound(round: Round, game: Game): Round {
+  if (round.dealt) return round;
+
+  let deck = round.deck;
+  const cardsPerPlayer = game === 'russian' ? 5 : 2;
+  const players = round.players.map(player => {
+    const draw = dealFrom(deck, cardsPerPlayer);
+    deck = draw.deck;
+    return { ...player, cards: draw.cards };
+  });
+  let community: string[] = [];
+
+  if (game === 'ultimate') {
+    const draw = dealFrom(deck, 5);
+    community = draw.cards;
+    deck = draw.deck;
+  }
+
+  return { ...round, deck, players, community, dealt: true };
+}
+
+export function addRandomCard(round: Round, playerId: number, game: Game): Round {
+  const player = round.players.find(item => item.id === playerId);
+  if (!round.dealt || game !== 'russian' || !player || player.action) return round;
+
+  const draw = dealFrom(round.deck, 1);
+  return {
+    ...round,
+    deck: draw.deck,
+    players: round.players.map(item => item.id === playerId
+      ? { ...item, cards: [...item.cards, ...draw.cards], action: 'add', actionCount: 1 }
+      : item),
+  };
+}
+
+export function exchangeRandomCards(round: Round, playerId: number, random = Math.random): Round {
+  const player = round.players.find(item => item.id === playerId);
+  if (!round.dealt || !player || player.action || !player.cards.length) return round;
+
+  const count = 1 + Math.floor(random() * player.cards.length);
+  const indexes = shuffle(player.cards.map((_, index) => index), random).slice(0, count);
+  const draw = dealFrom(round.deck, count);
+  let nextCard = 0;
+  const cards = player.cards.map((card, index) =>
+    indexes.includes(index) ? draw.cards[nextCard++] : card,
+  );
+
+  return {
+    ...round,
+    deck: draw.deck,
+    players: round.players.map(item => item.id === playerId
+      ? { ...item, cards, action: 'exchange', actionCount: count }
+      : item),
+  };
+}
+
+export function chipAmount(value: string): number {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
 }
