@@ -13,6 +13,13 @@ import { rankHand } from '../russian-poker/model';
 import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { bestHand } from '../dealer/rank';
 
+function expectedRussianHandId(cards: string[]) {
+  const ranked = rankHand(cards);
+  return MULTIPLIER_ITEMS.find(item =>
+    item.first === ranked.hand && item.second === ranked.second?.hand,
+  )?.id ?? (ranked.second ? `${ranked.hand}+${ranked.second.hand}` : ranked.hand);
+}
+
 describe('dealer simulator round', () => {
   function seeded(seed: number) {
     return () => {
@@ -30,10 +37,11 @@ describe('dealer simulator round', () => {
     expect(round.players.every(player => player.cards.length === 0)).toBe(true);
   });
 
-  it('deals five private cards in Russian Poker and two plus a board in Ultimate', () => {
-    const russian = dealRound(newRound(() => 0.5), 'russian');
+  it('automatically applies Russian Poker actions on deal and deals Ultimate cards normally', () => {
+    const russian = dealRound(newRound(() => 0.5), 'russian', () => 0.5);
     expect(russian.players.map(player => player.cards)).toHaveLength(3);
     expect(russian.players.every(player => player.cards.length === 5)).toBe(true);
+    expect(russian.players.every(player => player.action === 'exchange')).toBe(true);
     expect(russian.community).toEqual([]);
 
     const ultimate = dealRound(newRound(() => 0.5), 'ultimate');
@@ -42,7 +50,8 @@ describe('dealer simulator round', () => {
 
     for (const round of [russian, ultimate]) {
       const cards = [...round.players.flatMap(player => player.cards), ...round.community, ...round.deck];
-      expect(new Set(cards).size).toBe(52);
+      expect(new Set(cards).size).toBe(cards.length);
+      if (round === ultimate) expect(cards).toHaveLength(52);
     }
   });
 
@@ -51,10 +60,7 @@ describe('dealer simulator round', () => {
     for (let attempt = 0; attempt < 40; attempt++) {
       const round = dealRound(newRound(random), 'russian', random);
       expect(round.players.every(player => {
-        const target = MULTIPLIER_ITEMS.find(item => item.id === player.expectedHand);
-        const ranked = rankHand(player.cards);
-        if (player.expectedHand === 'noGame') return ranked.hand === 'noGame';
-        return target?.first === ranked.hand && target.second === ranked.second?.hand;
+        return player.expectedHand === expectedRussianHandId(player.cards);
       })).toBe(true);
       const allCards = round.players.flatMap(player => player.cards);
       expect(new Set(allCards).size).toBe(allCards.length);
@@ -75,50 +81,25 @@ describe('dealer simulator round', () => {
     }
   });
 
-  it('randomly exchanges cards or adds one, and allows only one action per player', () => {
+  it('automatically and randomly adds or exchanges cards for every Russian Poker player', () => {
     const random = seeded(9331);
-    const dealt = dealRound(newRound(random), 'russian', random);
-    const withAnswers = {
-      ...dealt,
-      players: dealt.players.map(player => player.id === 1
-        ? { ...player, hand: 'pair', multiplier: '1', winnings: '15', bonusWin: '5' }
-        : player),
-    };
-    const exchanged = exchangeRandomCards(withAnswers, 1, random);
-    expect(exchanged.players[0].action).toBe('exchange');
-    expect(exchanged.players[0].actionCount).toBeGreaterThanOrEqual(1);
-    expect(exchanged.players[0].actionCount).toBeLessThanOrEqual(5);
-    expect(exchanged.players[0].cards).toHaveLength(5);
-    expect(exchanged.players[0].hand).toBe('');
-    expect(exchanged.players[0].multiplier).toBe('');
-    expect(exchanged.players[0].winnings).toBe('');
-    expect(exchanged.players[0].bonusWin).toBe('');
-    const exchangedTarget = MULTIPLIER_ITEMS.find(item => item.id === exchanged.players[0].expectedHand);
-    const exchangedRank = rankHand(exchanged.players[0].cards);
-    if (exchanged.players[0].expectedHand === 'noGame') {
-      expect(exchangedRank.hand).toBe('noGame');
-    } else {
-      expect(exchangedTarget?.first).toBe(exchangedRank.hand);
-      expect(exchangedTarget?.second).toBe(exchangedRank.second?.hand);
-    }
-    expect(addRandomCard(exchanged, 1, 'russian')).toBe(exchanged);
+    const actions = new Set<string>();
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const dealt = dealRound(newRound(random), 'russian', random);
+      for (const player of dealt.players) {
+        actions.add(player.action ?? '');
+        expect(player.actionCount).toBeGreaterThanOrEqual(1);
+        expect(player.actionCount).toBeLessThanOrEqual(player.action === 'add' ? 1 : 5);
+        expect(player.cards).toHaveLength(player.action === 'add' ? 6 : 5);
+        expect(player.expectedHand).toBe(expectedRussianHandId(player.cards));
+        expect(addRandomCard(dealt, player.id, 'russian')).toBe(dealt);
+        expect(exchangeRandomCards(dealt, player.id)).toBe(dealt);
+      }
 
-    const added = addRandomCard(exchanged, 2, 'russian', random);
-    expect(added.players[1].action).toBe('add');
-    expect(added.players[1].cards).toHaveLength(6);
-    expect(added.players[1].hand).toBe('');
-    const addedTarget = MULTIPLIER_ITEMS.find(item => item.id === added.players[1].expectedHand);
-    const addedRank = rankHand(added.players[1].cards);
-    if (added.players[1].expectedHand === 'noGame') {
-      expect(addedRank.hand).toBe('noGame');
-    } else {
-      expect(addedTarget?.first).toBe(addedRank.hand);
-      expect(addedTarget?.second).toBe(addedRank.second?.hand);
+      const cards = [...dealt.players.flatMap(player => player.cards), ...dealt.deck];
+      expect(new Set(cards).size).toBe(cards.length);
     }
-    expect(exchangeRandomCards(added, 2, () => 0.5)).toBe(added);
-
-    const cards = [...added.players.flatMap(player => player.cards), ...added.deck];
-    expect(new Set(cards).size).toBe(cards.length);
+    expect(actions).toEqual(new Set(['add', 'exchange']));
   });
 
   it('shuffles and deals a standard deck without duplicates and rejects impossible draws', () => {

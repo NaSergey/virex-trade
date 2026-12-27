@@ -267,52 +267,12 @@
   min-height: 62px;
 }
 
-.actions {
-  display: grid;
-  gap: 6px;
-}
-
-.action {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 9px;
-  min-height: 42px;
-  padding: 5px 9px;
-  color: #edf1eb;
-  background: #ffffff0b;
-  border: 1px solid #ffffff20;
-  cursor: pointer;
-  text-align: left;
-}
-
-.actionChip {
-  display: block;
-  flex: 0 0 34px;
-  width: 34px;
-}
-
-.actionChip :global(svg) {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.action[data-color="red"] {
-  border-left: 3px solid #d8423d;
-}
-
-.action[data-color="yellow"] {
-  border-left: 3px solid #e2ad35;
-}
-
-.action[data-color="yellow"] .actionChip :global(svg[data-value="1000"]) {
-  color: #e2ad35;
-}
-
 .actionResult {
+  justify-self: start;
+  padding: 5px 8px;
   color: #d8c58f;
-  font-size: .72rem;
+  background: #ffffff0b;
+  font-size: .7rem;
 }
 
 .fields {

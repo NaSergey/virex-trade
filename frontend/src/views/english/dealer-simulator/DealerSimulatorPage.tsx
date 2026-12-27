@@ -6,11 +6,9 @@ import { HANDS as RUSSIAN_HANDS } from '../russian-poker/model';
 import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { HANDS as ULTIMATE_HANDS } from '../poker-dealer/model';
 import {
-  addRandomCard,
   chipAmount,
   checkPlayerAnswer,
   dealRound,
-  exchangeRandomCards,
   newRound,
   shuffledDeck,
   type AnswerCheck,
@@ -22,18 +20,32 @@ import css from './dealer-simulator.module.css';
 
 const INITIAL_ROUND = newRound(() => 0.5);
 const SUITS: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
-const gameHands = (game: Game) => game === 'russian'
-  ? [
+function russianHandLabel(id: string) {
+  if (id === 'noGame') return 'Нет комбинации';
+  const item = MULTIPLIER_ITEMS.find(hand => hand.id === id);
+  if (item) {
+    return [
+      RUSSIAN_HANDS.find(hand => hand.id === item.first)?.ru ?? item.first,
+      item.second ? RUSSIAN_HANDS.find(hand => hand.id === item.second)?.ru ?? item.second : '',
+    ].filter(Boolean).join(' + ');
+  }
+  return id.split('+').map(part => RUSSIAN_HANDS.find(hand => hand.id === part)?.ru ?? part).join(' + ');
+}
+function gameHands(game: Game, expectedHand = '') {
+  if (game === 'russian') {
+    const hands = [
     { id: 'noGame', label: 'Нет комбинации' },
     ...MULTIPLIER_ITEMS.map(item => ({
       id: item.id,
-      label: [
-        RUSSIAN_HANDS.find(hand => hand.id === item.first)?.ru ?? item.first,
-        item.second ? RUSSIAN_HANDS.find(hand => hand.id === item.second)?.ru ?? item.second : '',
-      ].filter(Boolean).join(' + '),
+      label: russianHandLabel(item.id),
     })),
-  ]
-  : ULTIMATE_HANDS.map(hand => ({ id: hand.id, label: hand.ru }));
+    ];
+    return expectedHand && !hands.some(hand => hand.id === expectedHand)
+      ? [...hands, { id: expectedHand, label: russianHandLabel(expectedHand) }]
+      : hands;
+  }
+  return ULTIMATE_HANDS.map(hand => ({ id: hand.id, label: hand.ru }));
+}
 const handLabel = (game: Game, id: string) => gameHands(game).find(hand => hand.id === id)?.label ?? id;
 
 export function DealerSimulatorPage() {
@@ -76,49 +88,6 @@ export function DealerSimulatorPage() {
             <PokerChipPile value={value} count={count} showValue={false} label={`${count} фишек`} />
           </span>
         ))}
-      </div>
-    );
-  }
-
-  function playerActions(player: PlayerRound) {
-    if (!round.dealt || game !== 'russian') return null;
-    return (
-      <div className={css.actions}>
-        <button
-          type="button"
-          className={css.action}
-          data-color="red"
-          disabled={player.action !== null}
-          onClick={() => {
-            setChecks(null);
-            setRound(current => addRandomCard(current, player.id, game));
-          }}
-        >
-          <span className={css.actionChip}>
-            <PokerChipPile value={5} count={1} showValue={false} label="Красная фишка" />
-          </span>
-          <span>Добавить карту</span>
-        </button>
-        <button
-          type="button"
-          className={css.action}
-          data-color="yellow"
-          disabled={player.action !== null}
-          onClick={() => {
-            setChecks(null);
-            setRound(current => exchangeRandomCards(current, player.id));
-          }}
-        >
-          <span className={css.actionChip}>
-            <PokerChipPile value={1000} count={1} showValue={false} label="Жёлтая фишка" />
-          </span>
-          <span>Поменять карты</span>
-        </button>
-        {player.action && (
-          <span className={css.actionResult} role="status">
-            {player.action === 'add' ? 'Добавлена 1 карта' : `Заменено карт: ${player.actionCount}`}
-          </span>
-        )}
       </div>
     );
   }
@@ -199,14 +168,18 @@ export function DealerSimulatorPage() {
                       {player.cards.map((card, index) => <PlayingCard key={`${card}-${index}`} card={card} />)}
                     </div>
 
-                    {playerActions(player)}
+                    {game === 'russian' && player.action && (
+                      <span className={css.actionResult} data-action={player.action} role="status">
+                        {player.action === 'add' ? 'Автоматически добавлена карта' : `Автоматически заменено карт: ${player.actionCount}`}
+                      </span>
+                    )}
 
                     <div className={css.fields}>
                       <label className={css.field}>
                         Комбинация
                         <select value={player.hand} onChange={event => updatePlayer(player.id, { hand: event.target.value })}>
                           <option value="">Выбрать</option>
-                          {gameHands(game).map(hand => (
+                          {gameHands(game, player.expectedHand).map(hand => (
                             <option key={hand.id} value={hand.id}>{hand.label}</option>
                           ))}
                         </select>

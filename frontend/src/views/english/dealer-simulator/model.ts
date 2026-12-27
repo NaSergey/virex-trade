@@ -86,9 +86,11 @@ function randomRussianHand(available: string[], random: () => number): { hand: s
 function handOf(cards: string[], game: Game): string {
   if (game === 'russian') {
     const ranked = rankRussianHand(cards);
-    return MULTIPLIER_ITEMS.find(item =>
+    const item = MULTIPLIER_ITEMS.find(item =>
       item.first === ranked.hand && item.second === ranked.second?.hand,
-    )?.id ?? ranked.hand;
+    );
+    if (item) return item.id;
+    return ranked.second ? `${ranked.hand}+${ranked.second.hand}` : ranked.hand;
   }
   const best = bestHand(cards);
   return best.category === 'straightFlush' && Math.min(...best.best.map(rankOf)) === 10
@@ -144,15 +146,22 @@ export function dealRound(round: Round, game: Game, random = Math.random): Round
   }
 
   const dealt = { ...round, deck, players, community, dealt: true };
-  return game === 'ultimate'
-    ? {
+  if (game === 'ultimate') {
+    return {
       ...dealt,
       players: dealt.players.map(player => ({
         ...player,
         expectedHand: handOf([...player.cards, ...community], game),
       })),
-    }
-    : dealt;
+    };
+  }
+
+  return dealt.players.reduce(
+    (current, player) => random() < 0.5
+      ? addRandomCard(current, player.id, game, random)
+      : exchangeRandomCards(current, player.id, random),
+    dealt,
+  );
 }
 
 export function addRandomCard(round: Round, playerId: number, game: Game, random = Math.random): Round {
