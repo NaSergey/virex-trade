@@ -3,14 +3,17 @@
 import { useState } from 'react';
 import { PokerChipPile, chipPilesFor } from '@/shared/ui/PokerChipPile';
 import { HANDS as RUSSIAN_HANDS } from '../russian-poker/model';
+import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { HANDS as ULTIMATE_HANDS } from '../poker-dealer/model';
 import {
   addRandomCard,
   chipAmount,
+  checkPlayerAnswer,
   dealRound,
   exchangeRandomCards,
   newRound,
   shuffledDeck,
+  type AnswerCheck,
   type Game,
   type PlayerRound,
   type Round,
@@ -19,13 +22,27 @@ import css from './dealer-simulator.module.css';
 
 const INITIAL_ROUND = newRound(() => 0.5);
 const SUITS: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
-const gameHands = (game: Game) => game === 'russian' ? RUSSIAN_HANDS : ULTIMATE_HANDS;
+const gameHands = (game: Game) => game === 'russian'
+  ? [
+    { id: 'noGame', label: 'Нет комбинации' },
+    ...MULTIPLIER_ITEMS.map(item => ({
+      id: item.id,
+      label: [
+        RUSSIAN_HANDS.find(hand => hand.id === item.first)?.ru ?? item.first,
+        item.second ? RUSSIAN_HANDS.find(hand => hand.id === item.second)?.ru ?? item.second : '',
+      ].filter(Boolean).join(' + '),
+    })),
+  ]
+  : ULTIMATE_HANDS.map(hand => ({ id: hand.id, label: hand.ru }));
+const handLabel = (game: Game, id: string) => gameHands(game).find(hand => hand.id === id)?.label ?? id;
 
 export function DealerSimulatorPage() {
   const [game, setGame] = useState<Game>('russian');
   const [round, setRound] = useState<Round>(INITIAL_ROUND);
+  const [checks, setChecks] = useState<Record<number, AnswerCheck> | null>(null);
 
   function updatePlayer(id: number, patch: Partial<PlayerRound>) {
+    setChecks(null);
     setRound(current => ({
       ...current,
       players: current.players.map(player => player.id === id ? { ...player, ...patch } : player),
@@ -33,12 +50,21 @@ export function DealerSimulatorPage() {
   }
 
   function startNewRound() {
+    setChecks(null);
     setRound(newRound());
   }
 
   function selectGame(next: Game) {
+    setChecks(null);
     setGame(next);
     setRound(newRound());
+  }
+
+  function checkAnswers() {
+    setChecks(Object.fromEntries(round.players.map(player => [
+      player.id,
+      checkPlayerAnswer(game, player),
+    ])));
   }
 
   function chipPiles(amount: string, label: string) {
@@ -63,7 +89,10 @@ export function DealerSimulatorPage() {
           className={css.action}
           data-color="red"
           disabled={player.action !== null}
-          onClick={() => setRound(current => addRandomCard(current, player.id, game))}
+          onClick={() => {
+            setChecks(null);
+            setRound(current => addRandomCard(current, player.id, game));
+          }}
         >
           <span className={css.actionChip}>
             <PokerChipPile value={5} count={1} showValue={false} label="Красная фишка" />
@@ -75,7 +104,10 @@ export function DealerSimulatorPage() {
           className={css.action}
           data-color="yellow"
           disabled={player.action !== null}
-          onClick={() => setRound(current => exchangeRandomCards(current, player.id))}
+          onClick={() => {
+            setChecks(null);
+            setRound(current => exchangeRandomCards(current, player.id));
+          }}
         >
           <span className={css.actionChip}>
             <PokerChipPile value={1000} count={1} showValue={false} label="Жёлтая фишка" />
@@ -119,9 +151,10 @@ export function DealerSimulatorPage() {
             <span>{round.dealt ? 'Комбинации и выплаты' : 'Ставки перед раздачей'}</span>
           </div>
           {!round.dealt && (
-            <button type="button" className={css.primaryButton} onClick={() => setRound(current =>
-              dealRound({ ...current, deck: shuffledDeck() }, game),
-            )}>
+            <button type="button" className={css.primaryButton} onClick={() => {
+              setChecks(null);
+              setRound(current => dealRound({ ...current, deck: shuffledDeck() }, game));
+            }}>
               Раздать карты
             </button>
           )}
@@ -174,31 +207,9 @@ export function DealerSimulatorPage() {
                         <select value={player.hand} onChange={event => updatePlayer(player.id, { hand: event.target.value })}>
                           <option value="">Выбрать</option>
                           {gameHands(game).map(hand => (
-                            <option key={hand.id} value={hand.id}>{hand.ru}</option>
+                            <option key={hand.id} value={hand.id}>{hand.label}</option>
                           ))}
                         </select>
-                      </label>
-                      <label className={css.field}>
-                        Ставка
-                        <input
-                          type="number"
-                          min="0"
-                          step="5"
-                          inputMode="numeric"
-                          value={player.ante}
-                          onChange={event => updatePlayer(player.id, { ante: event.target.value })}
-                        />
-                      </label>
-                      <label className={css.field}>
-                        {game === 'russian' ? 'Бонусная ставка' : 'Trips'}
-                        <input
-                          type="number"
-                          min="0"
-                          step="5"
-                          inputMode="numeric"
-                          value={player.sideBet}
-                          onChange={event => updatePlayer(player.id, { sideBet: event.target.value })}
-                        />
                       </label>
                       <label className={css.field}>
                         Коэффициент
@@ -250,12 +261,38 @@ export function DealerSimulatorPage() {
                           </div>
                         : <span className={css.emptyPayout}>—</span>}
                     </div>
+                    {checks?.[player.id] && (
+                      <div className={css.answerResult} data-correct={checks[player.id].correct}>
+                        <strong>
+                          {checks[player.id].correct
+                            ? 'Верно'
+                            : `Ошибка: ${checks[player.id].errors.join(', ')}`}
+                        </strong>
+                        {!checks[player.id].correct && (
+                          <span>
+                            Правильно: {handLabel(game, checks[player.id].expected.hand)} · коэффициент {checks[player.id].expected.multiplier} · выигрыш {checks[player.id].expected.winnings} · бонус {checks[player.id].expected.bonusWin}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </>
                 )}
               </article>
             );
           })}
         </div>
+        {round.dealt && (
+          <footer className={css.checkPanel}>
+            <button type="button" className={css.primaryButton} onClick={checkAnswers}>
+              Проверить расчёты
+            </button>
+            {checks && (
+              <strong data-all-correct={Object.values(checks).every(result => result.correct)}>
+                {Object.values(checks).filter(result => result.correct).length} из {round.players.length} верно
+              </strong>
+            )}
+          </footer>
+        )}
       </section>
     </main>
   );

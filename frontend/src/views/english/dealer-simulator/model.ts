@@ -1,7 +1,9 @@
 import { bestHand, rankOf } from '../dealer/rank';
-import { rankHand as rankRussianHand } from '../russian-poker/model';
+import { multiplier as russianMultiplier, rankHand as rankRussianHand } from '../russian-poker/model';
 import { MULTIPLIER_ITEMS, cardsForMultiplier } from '../russian-poker/multiplier-model';
 import type { HandId as UltimateHand } from '../poker-dealer/model';
+import DealerRules from '../dealer/practice/rules.js';
+import { bonusProfit } from '../russian-poker/otium';
 
 export type Game = 'russian' | 'ultimate';
 export type PlayerAction = 'add' | 'exchange' | null;
@@ -14,6 +16,7 @@ export type PlayerRound = {
   action: PlayerAction;
   actionCount: number;
   hand: string;
+  expectedHand: string;
   multiplier: string;
   winnings: string;
   bonusWin: string;
@@ -27,7 +30,7 @@ export type Round = {
 };
 
 const ANTES = [10, 15, 20, 25, 50, 75, 100];
-const SIDE_BETS = [5, 10, 15, 20, 25, 50];
+const SIDE_BETS = [5, 10];
 const HAND_WEIGHTS = [
   'noGame', 'noGame', 'pair', 'pair', 'pair', 'twoPair', 'twoPair', 'trips',
   'straight', 'flush', 'fullHouse', 'quads', 'straightFlush', 'royal',
@@ -81,7 +84,12 @@ function randomRussianHand(available: string[], random: () => number): { hand: s
 }
 
 function handOf(cards: string[], game: Game): string {
-  if (game === 'russian') return rankRussianHand(cards).hand;
+  if (game === 'russian') {
+    const ranked = rankRussianHand(cards);
+    return MULTIPLIER_ITEMS.find(item =>
+      item.first === ranked.hand && item.second === ranked.second?.hand,
+    )?.id ?? ranked.hand;
+  }
   const best = bestHand(cards);
   return best.category === 'straightFlush' && Math.min(...best.best.map(rankOf)) === 10
     ? 'royal'
@@ -90,7 +98,7 @@ function handOf(cards: string[], game: Game): string {
 
 export function newRound(random = Math.random): Round {
   const antes = shuffle([...ANTES], random).slice(0, 3);
-  const sideBets = shuffle([...SIDE_BETS], random).slice(0, 3);
+  const sideBets = Array.from({ length: 3 }, () => SIDE_BETS[Math.floor(random() * SIDE_BETS.length)]);
   return {
     deck: shuffledDeck(random),
     dealt: false,
@@ -103,6 +111,7 @@ export function newRound(random = Math.random): Round {
       action: null,
       actionCount: 0,
       hand: '',
+      expectedHand: '',
       multiplier: '',
       winnings: '',
       bonusWin: '',
@@ -119,12 +128,12 @@ export function dealRound(round: Round, game: Game, random = Math.random): Round
       const generatedHand = randomRussianHand(deck, random);
       const used = new Set(generatedHand.cards);
       deck = deck.filter(card => !used.has(card));
-      return { ...player, cards: generatedHand.cards, hand: generatedHand.hand };
+      return { ...player, cards: generatedHand.cards, expectedHand: generatedHand.hand };
     })
     : round.players.map(player => {
       const draw = dealFrom(deck, 2);
       deck = draw.deck;
-      return { ...player, cards: draw.cards, hand: '' };
+      return { ...player, cards: draw.cards, expectedHand: '' };
     });
   let community: string[] = [];
 
@@ -140,7 +149,7 @@ export function dealRound(round: Round, game: Game, random = Math.random): Round
       ...dealt,
       players: dealt.players.map(player => ({
         ...player,
-        hand: handOf([...player.cards, ...community], game),
+        expectedHand: handOf([...player.cards, ...community], game),
       })),
     }
     : dealt;
@@ -161,7 +170,14 @@ export function addRandomCard(round: Round, playerId: number, game: Game, random
   return {
     ...updated,
     players: updated.players.map(item => item.id === playerId
-      ? { ...item, hand: handOf(item.cards, game) }
+      ? {
+        ...item,
+        hand: '',
+        expectedHand: handOf(item.cards, game),
+        multiplier: '',
+        winnings: '',
+        bonusWin: '',
+      }
       : item),
   };
 }
@@ -188,9 +204,55 @@ export function exchangeRandomCards(round: Round, playerId: number, random = Mat
   return {
     ...updated,
     players: updated.players.map(item => item.id === playerId
-      ? { ...item, hand: handOf(item.cards, 'russian') }
+      ? {
+        ...item,
+        hand: '',
+        expectedHand: handOf(item.cards, 'russian'),
+        multiplier: '',
+        winnings: '',
+        bonusWin: '',
+      }
       : item),
   };
+}
+
+export type AnswerCheck = {
+  correct: boolean;
+  errors: string[];
+  expected: { hand: string; multiplier: number; winnings: number; bonusWin: number };
+};
+
+export function checkPlayerAnswer(game: Game, player: PlayerRound): AnswerCheck {
+  const wager = Number(player.ante);
+  const sideBet = Number(player.sideBet);
+  const russian = game === 'russian';
+  const tableHand = player.expectedHand === 'fullHouse' ? 'full' : player.expectedHand;
+  let handMultiplier: number;
+  let bonusWin: number;
+  if (russian) {
+    if (sideBet !== 5 && sideBet !== 10) throw new Error('Некорректная бонусная ставка Русского покера.');
+    const ranked = rankRussianHand(player.cards);
+    handMultiplier = russianMultiplier(ranked);
+    bonusWin = player.action === 'exchange'
+      ? 0
+      : bonusProfit(ranked.hand, sideBet, player.action === 'add' ? '30' : '100');
+  } else {
+    handMultiplier = (DealerRules.blind as Record<string, number>)[tableHand] ?? 0;
+    const bonusMultiplier = (DealerRules.trips as Record<string, number>)[tableHand] ?? 0;
+    bonusWin = Math.round(sideBet * bonusMultiplier);
+  }
+  const expected = {
+    hand: player.expectedHand,
+    multiplier: handMultiplier,
+    winnings: Math.round(wager * handMultiplier),
+    bonusWin,
+  };
+  const errors: string[] = [];
+  if (player.hand !== expected.hand) errors.push('Комбинация');
+  if (player.multiplier.trim() === '' || Number(player.multiplier) !== expected.multiplier) errors.push('Коэффициент');
+  if (player.winnings.trim() === '' || Number(player.winnings) !== expected.winnings) errors.push('Выигрыш');
+  if (player.bonusWin.trim() === '' || Number(player.bonusWin) !== expected.bonusWin) errors.push('Бонус');
+  return { correct: errors.length === 0, errors, expected };
 }
 
 export function chipAmount(value: string): number {
