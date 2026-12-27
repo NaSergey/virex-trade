@@ -188,15 +188,32 @@
   letter-spacing: .06em;
 }
 
-.chipStack {
-  display: inline-flex;
+.chipPiles,
+.payoutChips {
+  display: flex;
+  align-items: center;
   justify-content: center;
-  min-height: 30px;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
 }
 
-.chipStack :global(.ct-stack-svg),
-.payout :global(.ct-stack-svg) {
-  max-height: 42px;
+.chipPile {
+  display: block;
+  flex: 0 1 48px;
+  width: 48px;
+  min-width: 32px;
+}
+
+.chipPile :global(svg) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.payoutChips {
+  justify-content: flex-end;
+  max-width: 78%;
 }
 
 .cards {
@@ -269,12 +286,28 @@
   text-align: left;
 }
 
+.actionChip {
+  display: block;
+  flex: 0 0 34px;
+  width: 34px;
+}
+
+.actionChip :global(svg) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .action[data-color="red"] {
   border-left: 3px solid #d8423d;
 }
 
 .action[data-color="yellow"] {
   border-left: 3px solid #e2ad35;
+}
+
+.action[data-color="yellow"] .actionChip :global(svg[data-value="1000"]) {
+  color: #e2ad35;
 }
 
 .actionResult {

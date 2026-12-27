@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChipStack } from '@/widgets/card-table/components/ChipStack';
-import { TableDefs } from '@/widgets/card-table/components/TableDefs';
+import { PokerChipPile, chipPilesFor } from '@/shared/ui/PokerChipPile';
 import { HANDS as RUSSIAN_HANDS } from '../russian-poker/model';
 import { HANDS as ULTIMATE_HANDS } from '../poker-dealer/model';
 import {
@@ -42,11 +41,16 @@ export function DealerSimulatorPage() {
     setRound(newRound());
   }
 
-  function chipStack(amount: string, label: string, width = 48) {
+  function chipPiles(amount: string, label: string) {
+    const piles = chipPilesFor(chipAmount(amount));
     return (
-      <span className={css.chipStack} role="img" aria-label={`${label}: ${chipAmount(amount)}`}>
-        <ChipStack amount={chipAmount(amount)} width={width} max={6} />
-      </span>
+      <div className={css.chipPiles} role="list" aria-label={label}>
+        {piles.map(({ value, count }, index) => (
+          <span className={css.chipPile} role="listitem" key={`${value}-${index}`}>
+            <PokerChipPile value={value} count={count} showValue={false} label={`${count} фишек`} />
+          </span>
+        ))}
+      </div>
     );
   }
 
@@ -61,7 +65,9 @@ export function DealerSimulatorPage() {
           disabled={player.action !== null}
           onClick={() => setRound(current => addRandomCard(current, player.id, game))}
         >
-          <ChipStack amount={5} denominations={[5]} width={30} max={1} />
+          <span className={css.actionChip}>
+            <PokerChipPile value={5} count={1} showValue={false} label="Красная фишка" />
+          </span>
           <span>Добавить карту</span>
         </button>
         <button
@@ -71,7 +77,9 @@ export function DealerSimulatorPage() {
           disabled={player.action !== null}
           onClick={() => setRound(current => exchangeRandomCards(current, player.id))}
         >
-          <ChipStack amount={1000} denominations={[1000]} width={30} max={1} />
+          <span className={css.actionChip}>
+            <PokerChipPile value={1000} count={1} showValue={false} label="Жёлтая фишка" />
+          </span>
           <span>Поменять карты</span>
         </button>
         {player.action && (
@@ -85,7 +93,6 @@ export function DealerSimulatorPage() {
 
   return (
     <main className={css.page}>
-      <TableDefs />
       <header className={css.heading}>
         <div>
           <span className={css.kicker}>DEALER SIMULATOR</span>
@@ -145,11 +152,11 @@ export function DealerSimulatorPage() {
                 <div className={css.wagers}>
                   <div className={css.wager}>
                     <span>ANTE</span>
-                    {chipStack(player.ante, `Ставка игрока ${player.id}`)}
+                    {chipPiles(player.ante, `Ставка игрока ${player.id}`)}
                   </div>
                   <div className={css.wager}>
                     <span>{game === 'russian' ? 'BONUS' : 'TRIPS'}</span>
-                    {chipStack(player.sideBet, `Бонусная ставка игрока ${player.id}`)}
+                    {chipPiles(player.sideBet, `Бонусная ставка игрока ${player.id}`)}
                   </div>
                 </div>
 
@@ -234,7 +241,13 @@ export function DealerSimulatorPage() {
                     <div className={css.payout}>
                       <span>К выдаче</span>
                       {payoutAmount > 0
-                        ? <ChipStack amount={payoutAmount} width={52} max={6} />
+                        ? <div className={css.payoutChips} role="list" aria-label={`Выплата игрока ${player.id}`}>
+                            {chipPilesFor(payoutAmount, 40).map(({ value, count }, index) => (
+                              <span className={css.chipPile} role="listitem" key={`${value}-${index}`}>
+                                <PokerChipPile value={value} count={count} showValue={false} label={`${count} фишек`} />
+                              </span>
+                            ))}
+                          </div>
                         : <span className={css.emptyPayout}>—</span>}
                     </div>
                   </>
