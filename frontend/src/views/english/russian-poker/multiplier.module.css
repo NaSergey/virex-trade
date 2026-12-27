@@ -283,6 +283,10 @@
 .chipPad button:disabled { opacity:.35; cursor:default; }
 .chipTotal button { font:inherit; font-size:.8rem; text-decoration:underline; }
 .chipGrid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+.chipPadCompact .chipGrid { grid-template-columns:repeat(7,minmax(0,1fr)); }
+@media(max-width:720px) {
+  .chipPadCompact .chipGrid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
 .chipRow { display:grid; grid-template-rows:1fr auto; background:var(--band); border:1px solid var(--hair-2); }
 .chipRow[data-active=true] { background:#16362b; border-color:#52846b; color:#fff; }
 .chipRow button:first-child {

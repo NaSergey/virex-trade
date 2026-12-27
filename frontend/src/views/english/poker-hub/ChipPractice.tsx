@@ -153,10 +153,15 @@ function Payout({storageKey,level,onLevel}:Props) {
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
 
     <div className={s.payoutDock}>
-      <output className={s.payoutGiven} aria-live="polite">${given.toLocaleString('en-US')}</output>
-      <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
-        <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
-      </fieldset>
+      <div className={s.payoutDockMain}>
+        <div className={s.payoutDockHead}>
+          <span>Выложено</span>
+          <output aria-live="polite">${given.toLocaleString('en-US')}</output>
+        </div>
+        <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
+          <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false} compact/>
+        </fieldset>
+      </div>
       <button className={action.primary+' '+s.payoutCheck} type="button" disabled={!checked && !count} onClick={submit}>
         {checked?'Следующее задание':'Проверить'}
       </button>

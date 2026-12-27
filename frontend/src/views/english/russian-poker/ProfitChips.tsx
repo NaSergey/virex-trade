@@ -9,10 +9,10 @@ const money=(amount:number)=>'$'+amount.toLocaleString('en-US',{
   maximumFractionDigits:2,
 });
 
-export function ProfitChips({stack,onChange,locale,showTotal=true}:{showTotal?:boolean;stack:Stack;onChange:(stack:Stack)=>void;locale:Locale}) {
+export function ProfitChips({stack,onChange,locale,showTotal=true,compact=false}:{showTotal?:boolean;compact?:boolean;stack:Stack;onChange:(stack:Stack)=>void;locale:Locale}) {
   const {t}=russianCopy(locale);
   const {count,dollars}=summary(stack);
-  return <div className={s.chipPad}>
+  return <div className={s.chipPad+(compact?' '+s.chipPadCompact:'')}>
     <TableDefs/>
     {showTotal && <div className={s.chipTotal}>
       <output aria-live="polite">{t('chips')} × {count} · {money(dollars)}</output>
