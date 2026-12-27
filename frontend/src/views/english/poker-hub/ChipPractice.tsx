@@ -6,7 +6,7 @@ import { handName } from '../russian-poker/model';
 import { MULTIPLIER_ITEMS } from '../russian-poker/multiplier-model';
 import { deal, levels, nextTask, readAttempts, type Level } from './chip-training';
 import { ProfitChips } from '../russian-poker/ProfitChips';
-import { summary, values, type Stack } from '../russian-poker/profit-chips';
+import { summary, type Stack } from '../russian-poker/profit-chips';
 import { PokerChipPile, chipPilesFor } from '@/shared/ui/PokerChipPile';
 import s from './chips.module.css';
 
@@ -100,16 +100,6 @@ export function ChipPractice({storageKey,payout}:{storageKey:string; payout:bool
 
 function Payout({storageKey,level,onLevel}:Props) {
   const stats=useTrainingStats(storageKey,'payout','Выплата фишками');
-  const hideKey=storageKey+'.chip-payout.hide-total';
-  const [hideTotal,setHideTotal]=useState(()=>{
-    try { return localStorage.getItem(hideKey)==='1'; }
-    catch { return false; }
-  });
-  function toggleTotal(hidden:boolean) {
-    setHideTotal(hidden);
-    try { localStorage.setItem(hideKey,hidden?'1':'0'); }
-    catch { /* Keep the selection for this session. */ }
-  }
   const hands = standard;
   const rates = [...new Set(hands.map(h=>h.rate).filter(n=>n>0 && Number.isInteger(n)))];
   const key = storageKey+'.chip-payout.'+JSON.stringify(hands);
@@ -119,12 +109,6 @@ function Payout({storageKey,level,onLevel}:Props) {
   const [checked,setChecked] = useState(false);
   const [warning,setWarning] = useState(false);
   const {count,dollars:given} = summary(stack);
-  const compact = values.reduce((n,v)=>n+Math.ceil((stack[v]??0)/10),0)>8;
-  const stacks = values.flatMap(value=>{
-    const n = stack[value] ?? 0;
-    if (compact && n) return [{value,count:Math.min(n,10),quantity:n}];
-    return Array.from({length:Math.ceil(n/10)},(_,i)=>({value,count:Math.min(10,n-i*10)}));
-  });
   const {rate,stake} = task;
   const total = rate*stake;
 
@@ -152,7 +136,7 @@ function Payout({storageKey,level,onLevel}:Props) {
       <LevelSelect level={level} onLevel={onLevel}/>
     </div>
 
-    <div className={s.chipTask} aria-label={`Ставка фишками, коэффициент ${rate}`}>
+    <div className={s.chipTask} data-checked={checked?'true':undefined} aria-label={`Ставка фишками, коэффициент ${rate}`}>
       <div className={s.stakeChips}>
         {chipPilesFor(stake).map(({value,count},index)=>(
           <span className={s.stakePile} key={`${value}-${index}`}>
@@ -161,23 +145,15 @@ function Payout({storageKey,level,onLevel}:Props) {
         ))}
       </div>
       <strong>× {rate}</strong>
+      {checked && <p role="status" className={s.payoutFeedback}>
+        {given===total?'Выплата верна':'Нужно '+(given<total?'ещё ':'убрать ')+' '+Math.abs(total-given)}
+      </p>}
     </div>
 
-    {checked && <div role="status" className={s.result}>
-      <p>✗ Выложено {given}. {given<total?'Не хватает ':'Переплата '}{Math.abs(total-given)}. {stake} × {rate} = {total}</p>
-    </div>}
-    {!!count && <Table stacks={stacks}/>}
     {warning && <p>История ошибок доступна только в текущей сессии.</p>}
-    {stats.panel}
 
     <div className={s.payoutDock}>
-      <div className={s.payoutDockHead}>
-        <label className={s.hideTotal}>
-          <input type="checkbox" checked={hideTotal} onChange={e=>toggleTotal(e.target.checked)}/>
-          Скрыть сумму
-        </label>
-        {!hideTotal && <output aria-label="Выложено" aria-live="polite">${given.toLocaleString('en-US')}</output>}
-      </div>
+      <output className={s.payoutGiven} aria-live="polite">${given.toLocaleString('en-US')}</output>
       <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
         <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false}/>
       </fieldset>
