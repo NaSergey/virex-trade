@@ -9,6 +9,7 @@ import { ProfitChips } from '../russian-poker/ProfitChips';
 import { summary, type Stack } from '../russian-poker/profit-chips';
 import { PokerChipPile, chipPilesFor } from '@/shared/ui/PokerChipPile';
 import s from './chips.module.css';
+import m from '../russian-poker/multiplier.module.css';
 
 type Props={storageKey:string; level:Level; onLevel:(level:Level)=>void};
 
@@ -131,39 +132,52 @@ function Payout({storageKey,level,onLevel}:Props) {
     setChecked(false);
   }
   return <section className={s.practice+' '+s.payout}>
-    <div className={s.payoutScore}>
-      <span>Выплата фишками</span>
-      <LevelSelect level={level} onLevel={onLevel}/>
-    </div>
-
-    <div className={s.chipTask} data-checked={checked?'true':undefined} aria-label={`Ставка фишками, коэффициент ${rate}`}>
-      <div className={s.stakeChips}>
-        {chipPilesFor(stake).map(({value,count},index)=>(
-          <span className={s.stakePile} key={`${value}-${index}`}>
-            <PokerChipPile value={value} count={count} showValue={false} label={`${count} фишек номиналом ${value}`}/>
-          </span>
-        ))}
+    <header className={m.heading}>
+      <div>
+        <div className={m.eyebrow}>OTIUM · Фишки · Практика</div>
+        <h2>Multiplier & payout</h2>
       </div>
-      <strong>× {rate}</strong>
-      {checked && <p role="status" className={s.payoutFeedback}>
-        {given===total?'Выплата верна':'Нужно '+(given<total?'ещё ':'убрать ')+' '+Math.abs(total-given)}
-      </p>}
-    </div>
+      <LevelSelect level={level} onLevel={onLevel}/>
+    </header>
 
-    {warning && <p>История ошибок доступна только в текущей сессии.</p>}
-
-    <div className={s.payoutDock}>
-      <div className={s.payoutDockMain}>
-        <div className={s.payoutDockHead}>
-          <span>Выложено</span>
-          <output aria-live="polite">${given.toLocaleString('en-US')}</output>
+    <div className={m.layout}>
+      <section className={m.game}>
+        <div className={m.board} data-checked={checked?'true':undefined} aria-label={`Ставка фишками, коэффициент ${rate}`}>
+          <div className={m.boardHead}>
+            <span>Ставка на столе</span>
+            <span className={m.bet}>Multiplier <b>{rate}:1</b></span>
+          </div>
+          <div className={s.chipTask}>
+            <div className={s.stakeChips}>
+              {chipPilesFor(stake).map(({value,count},index)=>(
+                <span className={s.stakePile} key={`${value}-${index}`}>
+                  <PokerChipPile value={value} count={count} showValue={false} label={`${count} фишек номиналом ${value}`}/>
+                </span>
+              ))}
+            </div>
+            <strong>× {rate}</strong>
+          </div>
+          {checked && <p role="status" className={m.feedback} data-correct={given===total}>
+            <strong>{given===total?'Всё верно':'Есть ошибка'}</strong>
+            <span>{stake} × {rate} = {total}</span>
+          </p>}
         </div>
-        <fieldset className={s.pad} disabled={checked} aria-label="Фишки для выплаты">
+
+        {warning && <p role="status">История ошибок доступна только в текущей сессии.</p>}
+
+        <fieldset className={s.payoutFields} disabled={checked} aria-label="Фишки для выплаты">
+          <span className={m.fieldLabel}>Выплата <small>выложить фишками</small></span>
           <ProfitChips stack={stack} onChange={setStack} locale="ru" showTotal={false} compact/>
         </fieldset>
-      </div>
-      <button className={action.primary+' '+s.payoutCheck} type="button" disabled={!checked && !count} onClick={submit}>
-        {checked?'Следующее задание':'Проверить'}
+      </section>
+    </div>
+
+    <div className={m.actions+' '+s.payoutActions}>
+      <button className={action.primary+' '+m.actionButton+' '+s.payoutCheck} type="button" disabled={!checked && !count} onClick={submit}>
+        {checked && <strong className={m.actionResult} data-correct={given===total}>
+          {given===total?'Выплата верна':`Нужно ${given<total?'ещё':'убрать'} ${Math.abs(total-given)}`}
+        </strong>}
+        <span>{checked?'Следующее задание':'Проверить'}</span>
       </button>
     </div>
   </section>;
