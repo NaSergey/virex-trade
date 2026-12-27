@@ -28,6 +28,8 @@
 .expanded .screenBar { position:sticky; top:0; z-index:10; background:var(--ground); padding: max(4px,env(safe-area-inset-top)) 0 4px; }
 :global(body):has(.expanded) { overflow:hidden; }
 .hub { position:relative; }
+.simulatorLink { display:inline-flex; align-items:center; min-height:38px; margin:0 0 12px; padding:6px 10px; border:1px solid var(--hair-2); color:var(--ink); background:var(--ground); font-size:.82rem; text-decoration:none; }
+.simulatorLink:hover { background:var(--band); }
 .windowed { min-width:0; }
 .hub > .windowed > .screenBar button,
 .expanded .screenBar button {

@@ -60,6 +60,8 @@ function Hub({initial,storageKey,mode}:{initial:Game;storageKey:string;mode:stri
   return <div className={s.hub} data-dealer-unsaved={dirty?'true':undefined}>
     <GameScreen enabled={!editing} adminTools={tools} immersive={(game==='russian-poker' || game==='ultimate-poker') && !drill}>
       {warning && <p role="alert">{warning}</p>}
+      {!editing && !chips && (game==='russian-poker' || game==='ultimate-poker') &&
+        <a className={s.simulatorLink} href="/english/dealer-simulator">Открыть симулятор дилера →</a>}
       {chips ? <ChipPractice payout={mode==='pay'} storageKey={storageKey}/>
         : editing ? <Editor game={game} rows={rows} save={save} markDirty={()=>setDirty(true)}/>
         : game==='nova'||drill ? <Practice storageKey={storageKey} game={game} rows={rows} custom={!!tables[game]}/>

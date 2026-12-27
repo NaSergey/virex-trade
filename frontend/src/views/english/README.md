@@ -39,6 +39,10 @@ Friends Starter (SB + WB). Спека — `docs/superpowers/specs/2026-10-21-eng
   `dealer/practice/rules.js`, `russian-poker/multiplier-model.ts` и `russian-poker/otium.ts`;
   генерация и аналитика — `mental-math/model.ts`.
   Миграций и новых API нет.
+- `dealer-simulator/` — отдельный симулятор дилера на одной странице
+  (`/english/dealer-simulator`) с переключением между Русским покером и Ultimate Poker.
+  За столом три игрока; дилер вручную раздаёт карты, принимает решения об обмене/дополнительной
+  карте или ставках, выбирает комбинации и считает выплаты по таблицам правил проекта.
 - `api/hooks.ts` — запросы к `/api/admin/english/*`.
 - `*Page.tsx`, `Layout.tsx`, `components/`, `english.css` — страницы и стили. На телефоне
   раздел — приложение: страницы — бургером справа в общей шапке админки (портал в `#adm-m-slot`), низ экрана —
