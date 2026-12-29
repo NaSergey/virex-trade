@@ -88,3 +88,60 @@ it('keeps easy tasks small when switching from high payouts',()=>{
     expect(rate).toBeLessThanOrEqual(9);
   }
 });
+
+it('uses the chosen custom stake range and generates exact ×1.5 payouts',()=>{
+  const task=nextTask([],'custom',{
+    minStake:25,
+    maxStake:55,
+    rateMode:'one-point-five',
+    adaptive:false,
+    rng:()=>0,
+  });
+  expect(task.stake).toBeGreaterThanOrEqual(25);
+  expect(task.stake).toBeLessThanOrEqual(55);
+  expect(task.stake%5).toBe(0);
+  expect(task.rate).toBe(1.5);
+  expect(Number.isInteger(task.stake*task.rate)).toBe(false);
+  expect(task.stake*task.rate).toBeLessThanOrEqual(5000);
+});
+
+it('supports a single-value custom range and rejects invalid ranges',()=>{
+  expect(nextTask([],'custom',{minStake:35,maxStake:35,rng:()=>0})).toMatchObject({stake:35});
+  expect(()=>nextTask([],'custom',{minStake:40,maxStake:35})).toThrow('Задайте диапазон');
+});
+
+it('adapts toward multipliers answered incorrectly or slowly',()=>{
+  let seed=20261229;
+  const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const history:Attempt[]=[
+    ...Array.from({length:8},()=>({stake:50,rate:5,payout:true,durationMs:10000})),
+    ...Array.from({length:80},(_,index)=>({
+      stake:50,
+      rate:[2,3,4,6,7,8,9,10,20,50][index%10],
+      payout:true,
+      durationMs:500,
+    })),
+  ];
+  let adaptiveRateCount=0;
+  let regularRateCount=0;
+  for(let i=0;i<500;i++) {
+    if(nextTask(history,'custom',{minStake:50,maxStake:50,adaptive:true,rng}).rate===5) adaptiveRateCount++;
+    if(nextTask(history,'custom',{minStake:50,maxStake:50,adaptive:false,rng}).rate===5) regularRateCount++;
+  }
+  expect(adaptiveRateCount).toBeGreaterThan(regularRateCount);
+});
+
+it('repeats an exact weak stake instead of always suppressing recent amounts',()=>{
+  let seed=87;
+  const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const history:Attempt[]=Array.from({length:8},()=>({
+    stake:50,rate:1.5,payout:false,durationMs:10000,
+  }));
+  let weakStakeCount=0;
+  for(let i=0;i<200;i++) {
+    if(nextTask(history,'custom',{
+      minStake:50,maxStake:100,rateMode:'one-point-five',adaptive:true,rng,
+    }).stake===55) weakStakeCount++;
+  }
+  expect(weakStakeCount).toBeGreaterThan(0);
+});
